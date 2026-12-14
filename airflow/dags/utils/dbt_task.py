@@ -5,7 +5,7 @@ import os
 from airflow.providers.standard.operators.bash import BashOperator
 
 # one slot, so one dbt task of the dags runs at a time: load_dataset's never meets setup_warehouse's
-# - every dbt task, so a new one that alters the warehouse cannot leave it out. reset_database's drop of it too
+# - every dbt task, so a new one that alters the warehouse cannot leave it out. reset_database's drops too
 # - created by airflow-init (docker/compose.yaml)
 PUBLISH_POOL = "publish"
 

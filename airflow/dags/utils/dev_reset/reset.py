@@ -1,48 +1,40 @@
-# a dev database brought back to new (dag reset_database)
+# dev's catalog brought back to new (dag reset_database)
 # - imported as utils.dev_reset.reset: the dags folder is on the python path
 import os
-from pathlib import Path
 
-import psycopg
-from psycopg import sql
-
-from utils.database import connect, read_query
+from utils.database import connect, query, read_query
 
 # the queries, in sql/ next to this file
-_DROP_DATABASE = read_query(__file__, "drop_database")
-_CREATE_DATABASE = read_query(__file__, "create_database")
+_RELATIONS = read_query(__file__, "relations")
 
-# dev's release (DBT_STATE_DIR is /dbt-state/<release>): the only one whose database may be reset
-_DEV_RELEASE = "dev"
-
-# the ddl of bronze and dw_control, which postgres-init runs on every up (docker/compose.yaml)
-# - from the repo, mounted in dev: prod's image has no postgres/ folder, and refuses the reset anyway
-_DDL = Path("/usr/app/postgres/01_create_schemas_and_tables.sql")
+# the only catalog that may be reset
+_DEV_CATALOG = "dev"
 
 
 def assert_dev(action: str) -> None:
-    # raises outside dev: DBT_STATE_DIR is set on the scheduler only, which runs the task, so the check is in the task
-    # and not when the dag is parsed
-    # action: what is refused, for the message, such as "the database is reset"
-    release = Path(os.environ["DBT_STATE_DIR"]).name
-    if release != _DEV_RELEASE:
-        raise RuntimeError(f"release {release}: {action} only in {_DEV_RELEASE}")
+    # raises outside dev: the catalog is the one the dags write to (DBT_CATALOG, docker/compose.yaml)
+    # action: what is refused, for the message, such as "the warehouse is reset"
+    catalog = os.environ["DBT_CATALOG"]
+    if catalog != _DEV_CATALOG:
+        raise RuntimeError(f"catalog {catalog}: {action} only in {_DEV_CATALOG}")
 
 
-def reset_database() -> None:
-    # the warehouse dropped and created again, empty, then its ddl: bronze and dw_control
-    # - on the postgres database, in autocommit: a database is dropped and created outside a transaction
-    # - with (force): every connection to the warehouse is closed first, excel's and vs code's too
-    # - the ddl in autocommit too: it has its own begin and commit
-    assert_dev("the database is reset")
-    database = sql.Identifier(os.environ["DBT_DBNAME"])
-    try:
-        with connect("postgres", autocommit=True) as connection:
-            connection.execute(sql.SQL(_DROP_DATABASE).format(database=database))
-            connection.execute(sql.SQL(_CREATE_DATABASE).format(database=database))
-        with connect(autocommit=True) as connection:
-            connection.execute(_DDL.read_text(encoding="utf-8"))
-    except psycopg.Error as error:
-        print(f"{os.environ['DBT_DBNAME']} not reset: {error}")
-        raise
-    print(f"{os.environ['DBT_DBNAME']} dropped and created again, with bronze and dw_control")
+def _quote(name: str) -> str:
+    # a name from information_schema, quoted for databricks sql: a backtick inside it written twice
+    return "`" + name.replace("`", "``") + "`"
+
+
+def reset_warehouse() -> None:
+    # every table and view of the warehouse's schemas dropped: bronze and ctl_loads too, so every load is gone
+    # - the schemas and the landing volumes stay: they are the bundle's, which airflow cannot deploy again. the files
+    #   in the volumes stay, to be loaded again
+    # - a dropped table takes the foreign keys that point at it along, and can be undropped for 7 days
+    # - one statement at a time, each committed on its own: a failure leaves the rest, and the next reset drops them
+    assert_dev("the warehouse is reset")
+    with connect() as connection:
+        relations = query(connection, _RELATIONS)
+        for relation in relations:
+            kind = "view" if relation["is_view"] else "table"
+            name = f"{_quote(relation['table_schema'])}.{_quote(relation['table_name'])}"
+            query(connection, f"drop {kind} if exists {name}")
+    print(f"{len(relations)} tables and views dropped from {os.environ['DBT_CATALOG']}'s dw_ schemas")

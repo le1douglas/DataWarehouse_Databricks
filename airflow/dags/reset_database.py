@@ -1,9 +1,8 @@
 # dev only, started by hand: the warehouse back to new, empty and set up, so it can be loaded again from the files
-# - refuses outside dev (utils.dev_reset.reset), and while a run of load_dataset is queued or running
-# - drops and creates the warehouse database: everything in it is lost, bronze and ctl_loads too, and every connection
-#   to it closes, excel's and vs code's too
-# - then its ddl, from the mounted repo, and a run of setup_warehouse, waited for
-# - the webapps read bronze's columns only as they start: restart them when the ddl changed those
+# - refuses outside the dev catalog (utils.dev_reset.reset), and while a run of load_dataset is queued or running
+# - drops every table and view of dev's dw_ schemas: everything in them is lost, bronze and ctl_loads too
+# - keeps the schemas and the landing volumes, the bundle's, with their files
+# - then a run of setup_warehouse, waited for: its ddl and the setup build make every relation again, empty
 from datetime import datetime
 
 from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
@@ -27,17 +26,17 @@ _LOAD_DAG_ID = "load_dataset"
     tags=["dev"],
 )
 def reset_database():
-    # in the publish pool, so no dbt task of a load runs while the database is dropped
+    # in the publish pool, so no dbt task of a load runs while the warehouse is dropped
     @task(pool=PUBLISH_POOL)
-    def drop_and_create() -> None:
-        reset.assert_dev("the database is reset")
+    def drop_relations() -> None:
+        reset.assert_dev("the warehouse is reset")
         # a load between two of its tasks holds no pool slot: refused, not waited for
         active = get_current_context()["ti"].get_dr_count(dag_id=_LOAD_DAG_ID, states=["queued", "running"])
         if active:
             raise AirflowFailException(f"{active} run(s) of {_LOAD_DAG_ID} queued or running: the reset is refused")
-        reset.reset_database()
+        reset.reset_warehouse()
 
-    # every relation of the empty warehouse, as on a new database. the reset fails when it does
+    # every relation of the empty warehouse, as in a new catalog. the reset fails when it does
     set_up = TriggerDagRunOperator(
         task_id="set_up",
         trigger_dag_id="setup_warehouse",
@@ -45,7 +44,7 @@ def reset_database():
         poke_interval=10,
     )
 
-    drop_and_create() >> set_up
+    drop_relations() >> set_up
 
 
 reset_database()
