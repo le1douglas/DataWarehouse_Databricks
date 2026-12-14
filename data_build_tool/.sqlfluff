@@ -1,17 +1,14 @@
-# sqlfluff lints and formats the dbt sql. run from the repo root, where this file is:
-#   sqlfluff format data_build_tool/models data_build_tool/tests      (layout only: indentation, line breaks, case)
-#   sqlfluff lint data_build_tool/models                               (every rule, reported, not fixed)
-# - the dbt templater compiles each model as dbt does, so the database must be up
-# - profiles.yml is found through DBT_PROFILES_DIR, set in the dev container
+# dbt lint and dbt format read this file, sqlfluff's format: they find it in the project folder, where it is
+#   dbt format      (layout only: indentation, line breaks, case)
+#   dbt lint        (every rule, reported, not fixed)
 #
 # dbt Labs' own config, as in their style guide (https://docs.getdbt.com/best-practices/how-we-style/2-how-we-style-our-sql),
 # from https://github.com/dbt-labs/jaffle-shop/blob/main/.sqlfluff, changed only where this repo differs:
 # - templater dbt, not dbt-cloud (that one is for the dbt Cloud IDE)
-# - dialect postgres, not snowflake
-# - project_dir set, and profiles_dir left to DBT_PROFILES_DIR
+# - dialect databricks, not snowflake
 [sqlfluff]
 templater = dbt
-dialect = postgres
+dialect = databricks
 runaway_limit = 10
 max_line_length = 120
 indent_unit = space
@@ -19,9 +16,6 @@ indent_unit = space
 # - joins use using, not on: using merges the join keys, so a select * after a join has each key once
 # - a model's final select names every column with as, even unchanged (docs/CODING_STANDARDS.md)
 exclude_rules = structure.using, aliasing.self_alias.column
-
-[sqlfluff:templater:dbt]
-project_dir = data_build_tool
 
 [sqlfluff:indentation]
 tab_space_size = 4
@@ -55,6 +49,10 @@ capitalisation_policy = lower
 [sqlfluff:rules:layout.long_lines]
 ignore_comment_lines = True
 
-# number in group by
+# not dbt Labs' choice: names in group by and order by, not numbers, as a name says what it groups by
 [sqlfluff:rules:ambiguous.column_references]
-group_by_and_order_by_style = implicit
+group_by_and_order_by_style = explicit
+
+# not in dbt Labs' config: casts with ::, not cast()
+[sqlfluff:rules:convention.casting_style]
+preferred_type_casting_style = shorthand

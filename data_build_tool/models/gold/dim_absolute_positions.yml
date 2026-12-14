@@ -21,9 +21,9 @@ models:
         data_type: string
         description: The room, as text so 1.30 keeps its zero.
       - name: floor_number
-        data_type: bigint
+        data_type: int
       - name: bench
-        data_type: bigint
+        data_type: int
         description: The bench in the room, from 1 to the benches_total of the room.
       - name: depth
         data_type: string

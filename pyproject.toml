@@ -3,7 +3,7 @@
 [tool.pytest.ini_options]
 testpaths = ["python/tests"]
 
-# the dbt sql is linted and formatted by sqlfluff, configured in .sqlfluff
+# the dbt sql is linted and formatted by dbt lint and dbt format, configured in data_build_tool/.sqlfluff
 
 # lint:   ruff check        (add --fix to apply the safe fixes)
 # format: ruff format       (add --diff to only see what would change)

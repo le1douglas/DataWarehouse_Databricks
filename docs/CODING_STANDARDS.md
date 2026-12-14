@@ -1,6 +1,6 @@
 # Coding standards
 
-How code in this repository is named and written. Domain terms are defined in `docs/GLOSSARY.md`; formatting is done by `sqlfluff` (config in `.sqlfluff`) and `ruff` (config in `pyproject.toml`) and is not repeated here.
+How code in this repository is named and written. Domain terms are defined in `docs/GLOSSARY.md`; formatting is done by `dbt format` and `dbt lint` (config in `data_build_tool/.sqlfluff`, SQLFluff's format) and `ruff` (config in `pyproject.toml`) and is not repeated here.
 
 ## Which rules win
 
@@ -42,14 +42,14 @@ How code in this repository is named and written. Domain terms are defined in `d
 - dbt models: small CTEs joined back together, not a chain where each CTE carries every column forward with `select *`:
   - First, one import CTE per `ref()`, named after the model it reads (`journal_entries`, `plants_batches`).
   - Then CTEs named with a verb (`assign_room`, `assign_dates`), each doing one thing, with a lowercase `--` comment saying why. Each one returns `row_id` and only the columns it adds. It can build on another one, as `assign_plants_batch` reads `assign_room`.
-  - The final select starts from the import CTE, left joins each of these CTEs on `row_id`, so no row is dropped, and lists its columns explicitly, so helper columns are not exposed. Every column there has an `as`, even when the name does not change (`assign_load.dataset as dataset`), so the output's names read in one column. Inside a CTE `as` is optional. sqlfluff's `aliasing.self_alias.column` is off for this (`.sqlfluff`).
+  - The final select starts from the import CTE, left joins each of these CTEs on `row_id`, so no row is dropped, and lists its columns explicitly, so helper columns are not exposed. Every column there has an `as`, even when the name does not change (`assign_load.dataset as dataset`), so the output's names read in one column. Inside a CTE `as` is optional. The linter's `aliasing.self_alias.column` is off for this (`data_build_tool/.sqlfluff`).
   - Each of these CTEs must return at most one row per `row_id`, or the join repeats the row.
 - Do not repeat logic across CTEs: compute a value once and reuse it.
 - Before writing SQL or Jinja for a common pattern (pivot, unpivot, date spine, surrogate key, union of relations, deduplication, a column list from a relation), check the installed packages (`packages.yml`) for a macro that does it, dbt_utils first, and use it, with a short comment when an argument is not obvious. Write it by hand only when no macro fits, and say why in a comment (such as `pivot` writing its own alias, so nothing can wrap it). Example: `fct_journal_entries__daily` pivots with `dbt_utils.pivot`. The same holds for data tests (dbt_expectations, dbt_utils, Elementary, above) before a test in `tests/generic/`.
 - Repeated column lists go in a Jinja `{% set %}` list and a loop.
 - Hand-written DDL (`airflow/dags/utils/warehouse_setup/sql/create_tables.sql`): uppercase keywords, `CREATE TABLE IF NOT EXISTS`, never `CREATE OR REPLACE` (append-only tables refuse it). It is not formatted by any tool.
 - A bronze table declares the load metadata columns first (`docs/GLOSSARY.md`), then only the columns the source sends, every one `STRING`, with `TBLPROPERTIES ('delta.appendOnly' = 'true')`. Databricks has no table inheritance and enforces no key. The list of the load metadata columns is declared three times, once per language, each naming the other two: bronze's DDL, `LOAD_METADATA_COLUMNS` in `airflow/dags/utils/database.py` and the `load_metadata_columns` var in `data_build_tool/dbt_project.yml`.
-- `sqlfluff` is the only SQL tool, linter and formatter: do not add another formatter next to it. The hand-written DDL is not formatted by any tool.
+- `dbt format` (layout) and `dbt lint` (every rule, reported) are the only SQL tools, run from `data_build_tool/`: do not add another formatter next to them. They read `data_build_tool/.sqlfluff`, SQLFluff's format and rule codes, as SQLFluff does not run on dbt v2 (D21). A cast is `::`, not `cast()`; `group by` and `order by` name their columns, never a number. The hand-written DDL is not formatted by any tool.
 
 
 ## Python style
@@ -58,7 +58,7 @@ How code in this repository is named and written. Domain terms are defined in `d
 - Database errors are caught per exception type, printed with context, and re-raised.
 - A function used only inside its module starts with `_`.
 - A function is named with a verb, where one fits: `get_bronze_column_names`, `read_query`, `draw_walk_page`.
-- A query is a `.sql` file of its own in a `sql/` folder next to the module that runs it, read once at import with `read_query` (`airflow/dags/utils/database.py`), its comment as `--` lines at the top. A query more than one goal reads is a string in `database.py` instead, with a function of its own (`get_bronze_column_names`). Values are psycopg parameters, `%(name)s`, never pasted into the text; a table that changes per call is a `{name}` filled with `psycopg.sql.Identifier`. Only SQL that code puts together (the `copy` of `ingest`, with the header's columns) stays in Python. sqlfluff lints them from `airflow/dags` (`cd airflow/dags && sqlfluff lint .`), whose `.sqlfluff` swaps the dbt templater for psycopg's parameters; a new parameter gets a sample value there.
+- A query is a `.sql` file of its own in a `sql/` folder next to the module that runs it, read once at import with `read_query` (`airflow/dags/utils/database.py`), its comment as `--` lines at the top. A query more than one goal reads is a string in `database.py` instead, with a function of its own (`get_bronze_column_names`). Values are psycopg parameters, `%(name)s`, never pasted into the text; a table that changes per call is a `{name}` filled with `psycopg.sql.Identifier`. Only SQL that code puts together (the `copy` of `ingest`, with the header's columns) stays in Python. No tool lints them: `dbt lint` reads only the dbt project, and SQLFluff went with Postgres (D21).
 
 ## Web apps
 
