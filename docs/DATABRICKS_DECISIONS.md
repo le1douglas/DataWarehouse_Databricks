@@ -222,6 +222,9 @@ Databricks has no table inheritance, so `brnz_load_metadata_columns` goes, with 
 ## D34. Airflow reaches Databricks through the Databricks provider (decided, 2026-12-13)
 `apache-airflow-providers-databricks`, Airflow's official package for Databricks, in place of psycopg: its `DatabricksSqlHook` in Python tasks (`ingest`, the `ctl_loads` writes, the failure reports), its `DatabricksSqlOperator` for a task that is SQL alone. The dbt tasks stay `BashOperator`s, by design: Airflow's dbt provider (`apache-airflow-providers-dbt-cloud`) only triggers jobs on the dbt platform, and Astronomer's Cosmos, the known option for local dbt, makes one task per model, where `audit` and `publish` are one `dbt build` each. The credential stays in `.env` (D26): Airflow reads the connection from an environment variable (`AIRFLOW_CONN_DATABRICKS_DEFAULT`) built from it. The provider's job operators (`DatabricksRunNowOperator`, `DatabricksSubmitRunOperator`) are there if a job is ever chosen (S1). The provider goes in `requirements-airflow.in` (D24's way).
 
+## D35. No Dependabot (decided, 2026-12-14)
+`.github/dependabot.yml` is deleted, and the new repo has no Dependabot branches. Its security alerts and automatic security fixes are off in the repo settings. The base and uv images in `docker/Dockerfile` keep their pinned digests, which now change only by hand.
+
 ## Possible simplifications
 Not decided. Each one is checked against the docs and settled in the phase named.
 

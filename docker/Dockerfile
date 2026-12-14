@@ -18,8 +18,7 @@
 # - dev: every venv, the dbt packages, the dev tools, git and psql. the dev container only
 
 # one base for every image. its env is the pipeline's, which the web apps ignore
-# - by digest, the multi-platform index: every build gets the same base until the digest is changed here.
-#   dependabot proposes each new one (.github/dependabot.yml)
+# - by digest, the multi-platform index: every build gets the same base until the digest is changed here, by hand
 FROM python:3.14-slim@sha256:a2b82f3c48559aa0a8446d9af49826b6e2b2016f4cd2afabfe6013ec53729170 AS base
 
 # - PATH: airflow and dbt from any folder, each with the python of its own venv
@@ -37,7 +36,7 @@ ENV PATH=/opt/venvs/airflow/bin:/opt/venvs/dbt/bin:$PATH \
     UV_PYTHON_DOWNLOADS=never
 
 # uv: its binary only, mounted by each install and copied into the dev container
-# - by digest, as the base: dependabot proposes each new one
+# - by digest, as the base: changed here by hand
 FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
 
 # one venv each: airflow's constraints would otherwise force their versions on dbt
