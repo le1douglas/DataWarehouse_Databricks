@@ -47,9 +47,9 @@ How code in this repository is named and written. Domain terms are defined in `d
 - Do not repeat logic across CTEs: compute a value once and reuse it.
 - Before writing SQL or Jinja for a common pattern (pivot, unpivot, date spine, surrogate key, union of relations, deduplication, a column list from a relation), check the installed packages (`packages.yml`) for a macro that does it, dbt_utils first, and use it, with a short comment when an argument is not obvious. Write it by hand only when no macro fits, and say why in a comment (such as `pivot` writing its own alias, so nothing can wrap it). Example: `fct_journal_entries__daily` pivots with `dbt_utils.pivot`. The same holds for data tests (dbt_expectations, dbt_utils, Elementary, above) before a test in `tests/generic/`.
 - Repeated column lists go in a Jinja `{% set %}` list and a loop.
-- `postgres/*.sql` (hand-written DDL): uppercase keywords, `CREATE ... IF NOT EXISTS`. These scripts are not formatted by any tool.
-- A bronze table declares only the columns the source sends, its primary key on `row_id`, and `INHERITS (dw_bronze.brnz_load_metadata_columns)`, which gives it the load metadata columns (`docs/GLOSSARY.md`). The list of those columns is declared three times, once per language, each naming the other two: the parent table, `LOAD_METADATA_COLUMNS` in `airflow/dags/utils/database.py` and the `load_metadata_columns` var in `dbt_project.yml`. A change to one is a change to all three.
-- `sqlfluff` is the only SQL tool, linter and formatter: do not add another formatter next to it. The scripts in `postgres` are not formatted by any tool.
+- Hand-written DDL (`airflow/dags/utils/warehouse_setup/sql/create_tables.sql`): uppercase keywords, `CREATE TABLE IF NOT EXISTS`, never `CREATE OR REPLACE` (append-only tables refuse it). It is not formatted by any tool.
+- A bronze table declares the load metadata columns first (`docs/GLOSSARY.md`), then only the columns the source sends, every one `STRING`, with `TBLPROPERTIES ('delta.appendOnly' = 'true')`. Databricks has no table inheritance and enforces no key. The list of the load metadata columns is declared three times, once per language, each naming the other two: bronze's DDL, `LOAD_METADATA_COLUMNS` in `airflow/dags/utils/database.py` and the `load_metadata_columns` var in `data_build_tool/dbt_project.yml`.
+- `sqlfluff` is the only SQL tool, linter and formatter: do not add another formatter next to it. The hand-written DDL is not formatted by any tool.
 
 
 ## Python style

@@ -167,7 +167,7 @@ SQLFluff is not natively compatible with dbt v2: it works only through the v1 te
 - **A Python job on serverless** that every load goes through: a real v7 in file order, for every route. It adds a job to the bundle, a start-and-wait step in the DAG, and a second kind of compute (see S1). To check: serverless's Python version, for `uuid.uuid7()`.
 - **Databricks' `uuid()`** (apparently v4): the simplest, and it meets every requirement below. It gives up only sorting, see the performance note. **Chosen.**
 
-`load_record_number` still needs the row's place in the file from `read_files` (S1): the failure views and the webapps' review grid read it.
+`load_record_number` is no longer the pipeline's: a row's place is the source's to give (D37).
 
 **What `row_id` must satisfy** (from the Postgres codebase, read 2026-12-13):
 1. **Unique across every bronze table and every load,** not only within a dataset. `ctl_failures__rows` joins a failing row to a `union all` of every `brnz_` table, and to `brnz_load_metadata_columns`, on `row_id` alone. This rules out an identity column, which numbers each table on its own.
@@ -254,6 +254,17 @@ Airflow, dbt and the Databricks CLI sign in as one service principal, with an OA
 - **In `.env` and `.env.prod` (D26):** `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID`, `DATABRICKS_CLIENT_SECRET` (the names the CLI and SDK read, [env vars](https://docs.databricks.com/aws/en/dev-tools/auth/env-vars)), and `DATABRICKS_SQL_WAREHOUSE_HTTP_PATH`. `docker/setup/01_setup_env.ps1` does not write them yet (Phase 0, question 4).
 - **dbt v2: confirmed with `dbt debug --connection` (dbt 2.0.19, 2026-12-14).** Its [Databricks setup](https://docs.getdbt.com/docs/core/connect-data-platform/databricks-setup) page (updated 2026-12-09) documents `auth_type: oauth` only as a browser sign-in, and no `client_secret` key. dbt v2 takes dbt v1's keys anyway: `auth_type: oauth` with `client_id` and `client_secret`, from `DATABRICKS_CLIENT_ID` and `DATABRICKS_CLIENT_SECRET`, fetches a token and connects. `auth_type: databricks_cli` fails before connecting (`missing field 'token'`). Because the keys are undocumented, a dbt upgrade runs `dbt debug --connection` again before anything else. The profile also strips the trailing `/` from `DATABRICKS_HOST`.
 
+## D37. A row's place is the source's to give (decided, 2026-12-14)
+The row number is a property of the source, and only the source can provide it (owner, 2026-12-14). `load_record_number` stops being a load metadata column: bronze's metadata is `row_id` and `load_id`, both given by the pipeline (D22).
+- **Why it existed:** to trace a failure back to the row it came from. The webapps place each failure on their grid by it (`python/src/_shared/ui/work_in_progress_grid.py`), and `ctl_failures__rows` and the failures report carry it for that.
+- **Why the pipeline cannot give it on Databricks:** `read_files` gives no row position for a CSV and documents no row order (Phase 2, question 1). Under D27 the file never passes through Python.
+- **Each source:**
+  - a webapp knows its rows and sends the row number as a column of the dataset's own, as D22 allows for "an id the source has of its own". `plants_batches` included, once it has a webapp;
+  - an API read by Airflow: the response's order is the source's, and the ingest code records it as it reads;
+  - a file placed by hand: its order is the source's too, but nothing on Databricks reads it, so its load has no row number unless the file carries one as a column. A failure still shows its `row_id`, the field and the text the file sent.
+- **The column's name** is set with the first source that sends one, with the webapps (Phase 8). Their failure placement and `ctl_failures__rows` (Phase 3) read it from there.
+- **Consequence:** ingest can be SQL on the warehouse alone, as S1 proposed and D27 decided.
+
 ## Possible simplifications
 Not decided. Each one is checked against the docs and settled in the phase named.
 
@@ -263,7 +274,7 @@ D27 leaves the choice open. SQL on the warehouse goes through the connector Airf
 - **Header check:** the file's first line, compared with `brnz_<dataset>`'s columns.
 - **Into bronze:** `INSERT … SELECT FROM read_files(...)`, every column as text.
 
-To check first: whether `read_files` gives a CSV row's place in the file (for example `_metadata.row_index`). `load_record_number` depends on it. If it does not, that is a reason for the job, and the owner decides.
+Checked (Phase 2, question 1): `read_files` gives no row position, so the owner decided that a row's place is the source's to give (D37), and nothing is left for a job.
 
 ### S2. One Airflow stack for dev and prod (after the migration)
 For now the two stacks stay (owner, 2026-12-13): prod keeps running only code from a git tag as a separate build. This is reconsidered once the migration is finished.

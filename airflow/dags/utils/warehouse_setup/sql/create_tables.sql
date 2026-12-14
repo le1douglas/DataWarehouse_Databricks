@@ -14,12 +14,13 @@
 -- - first the load metadata columns (docs/GLOSSARY.md), which every bronze table declares and the source never sends:
 --   the same list as LOAD_METADATA_COLUMNS (airflow/dags/utils/database.py) and the load_metadata_columns var
 --   (data_build_tool/dbt_project.yml). ctl_failures__rows reads them from every brnz_ table, found by its name
--- - then the dataset's columns. a dataset a web app writes: reading_status the first of them, so the first of the
---   file's (CLAUDE.md, Data rules)
+-- - then the dataset's columns, the ones its source sends. a dataset a web app writes: reading_status the first of
+--   them, so the first of the file's (CLAUDE.md, Data rules)
+-- - no row number of the pipeline's: a row's place is the source's to give, as a column of its own, when it has one.
+--   a file placed by hand has none: nothing on databricks reads a csv row's place in the file
 CREATE TABLE IF NOT EXISTS dw_bronze.brnz_journal_entries (
     row_id STRING NOT NULL COMMENT 'given by ingest, uuid(): see brnz_plants_batches',
     load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from the load dag',
-    load_record_number INT NOT NULL COMMENT 'the row''s place in the file, given by ingest',
     reading_status STRING,
     date_time STRING,
     device STRING,
@@ -47,7 +48,6 @@ TBLPROPERTIES ('delta.appendOnly' = 'true');
 CREATE TABLE IF NOT EXISTS dw_bronze.brnz_plants_batches (
     row_id STRING NOT NULL COMMENT 'given by ingest, uuid(): unique across bronze, new on every arrival, never changed',
     load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from the load dag',
-    load_record_number INT NOT NULL COMMENT 'the row''s place in the file, given by ingest',
     room STRING,
     strain STRING,
     pp_number STRING,
@@ -62,7 +62,6 @@ TBLPROPERTIES ('delta.appendOnly' = 'true');
 CREATE TABLE IF NOT EXISTS dw_bronze.brnz_grosens_readings (
     row_id STRING NOT NULL COMMENT 'given by ingest, uuid(): see brnz_plants_batches',
     load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from the load dag',
-    load_record_number INT NOT NULL COMMENT 'the row''s place in the file, given by ingest',
     reading_status STRING,
     date_time STRING,
     room STRING,

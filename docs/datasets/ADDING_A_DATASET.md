@@ -114,19 +114,14 @@ The dataset loadable on dev from a file, before any code writes one. Gate: each 
 
 Bronze is the file as sent, not the model: one column per header name.
 
-- `postgres/01_create_schemas_and_tables.sql`: `CREATE TABLE IF NOT EXISTS dw_bronze.brnz_<dataset>`, with:
-  - one `TEXT` column per header name, spelled as the file spells it: `ingest` refuses a header that is not these columns, each once, in any order.
-  - `CONSTRAINT pk_brnz_<dataset> PRIMARY KEY (row_id)` and `INHERITS (dw_bronze.brnz_load_metadata_columns)`.
+- `airflow/dags/utils/warehouse_setup/sql/create_tables.sql`: `CREATE TABLE IF NOT EXISTS dw_bronze.brnz_<dataset>`, with:
+  - the load metadata columns first, `row_id` and `load_id`, as the other bronze tables declare them.
+  - one `STRING` column per header name, spelled as the file spells it: `ingest` refuses a header that is not these columns, each once, in any order. A row number, when the source sends one, is one of them.
+  - `TBLPROPERTIES ('delta.appendOnly' = 'true')`.
   - a column staging derives is not here (`journal_entries`' `absolute_position`, `local_date`), a column staging drops is (`room`, `bench`, `spot`).
 - `data_build_tool/models/sources.yml`: the table, with a description (what the file is, one row per what).
-- Applied to dev's database from the dev container (its `PG*` variables point at dev's; the script refuses any other database):
-
-  ```bash
-  psql -v ON_ERROR_STOP=1 -f postgres/01_create_schemas_and_tables.sql
-  ```
-
-  The next `up` would run it too (`postgres-init`).
-- `IF NOT EXISTS` never changes a table that exists. While the header is still being settled on dev, a changed column list needs the table dropped by hand on dev first, with its test rows. Once the table is in prod, changing it is not covered yet.
+- Applied to dev by the DAG `setup_warehouse`, its task `create_tables`.
+- `IF NOT EXISTS` never changes a table that exists. While the header is still being settled on dev, a changed column list needs the table dropped by hand on dev first, with its test rows (append-only allows a `DROP TABLE`). Once the table is in prod, changing it is an `ALTER TABLE` next to the create, not covered yet.
 
 Nothing else knows the dataset yet: `load_dataset` and `get_bronze_columns` list the datasets from the staging models (`airflow/dags/utils/datasets.py`), so the dataset appears in their dropdowns with step 2.4, after its table exists.
 

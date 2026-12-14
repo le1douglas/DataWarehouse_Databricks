@@ -129,7 +129,7 @@ One file of one dataset going into the warehouse: it is landed in bronze, judged
 _Avoid_: Upload
 
 **Load metadata columns**:
-The columns bronze adds to every row of every dataset, which the source never sends: `row_id` (the row), `load_id` (its load) and `load_record_number` (its place in the load, as the source sent it: a csv's row, a json array's element, 0 for the first, as the web apps' grids number rows; 1 in a load before release 1.2.0). They are filled when the load lands, and every bronze table inherits them from `dw_bronze.brnz_load_metadata_columns`. Nothing to do with OpenMetadata.
+The columns bronze adds to every row of every dataset, which the source never sends: `row_id` (the row) and `load_id` (its load). They are filled when the load lands, and every bronze table declares them first. A row's place in what the source sent is not one of them: it is the source's to give, as a column of the dataset's own, and a file placed by hand has none. Nothing to do with OpenMetadata.
 _Avoid_: Generated columns, system columns (Postgres terms for something else), audit columns, load columns
 
 **Refused**:

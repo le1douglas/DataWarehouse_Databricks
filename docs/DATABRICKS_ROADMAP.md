@@ -35,6 +35,7 @@ Updated as each step is done. A phase is done when its "Done when" is met.
     - Needs an option: a doubled quote inside a quoted value is read raw unless `escape => '"'` (the CSV reader's default escape is a backslash). The options are on the DataFrameReader page, not `read_files`'.
     - A file whose name starts with `_` (or `.`) reads as empty: Spark skips it as hidden. Ingest refuses such a name.
     - **No row position:** `_metadata` has six fields, no `row_index` (`FIELD_NOT_FOUND` on the warehouse), and no page documents the order `read_files` returns rows in. Splitting the decoded file into lines (`posexplode(split(decode(content, 'UTF-8'), '\n'))`) numbers lines, not rows: a quoted value with a line break splits its row. `load_record_number` therefore has no documented SQL source, which S1 and D27 leave to the owner.
+    - Decided (owner, 2026-12-14): a row's place is the source's to give (D37). `load_record_number` leaves bronze's load metadata, and ingest is SQL on the warehouse (S1).
 - **Phases 3 to 8:** not started.
 
 ## What is already known (from the docs, read 2026-12-13)
