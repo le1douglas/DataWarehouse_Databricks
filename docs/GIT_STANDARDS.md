@@ -379,7 +379,7 @@ In the repository: **Settings → Rules → Rulesets**. Add the maintainer (or t
 The same three rulesets, created with [`gh`](https://cli.github.com/). Run in Git Bash, logged in as the repository owner (`gh auth login`). The bypass actor `RepositoryRole` 5 is the *Repository admin* role.
 
 ```sh
-REPO=le1douglas/DataWarehouse
+REPO=le1douglas/DataWarehouse_Databricks
 
 # Create the ruleset named $1 from the JSON on stdin,
 # or replace it if a ruleset with that name already exists.
