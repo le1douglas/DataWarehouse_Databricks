@@ -13,7 +13,7 @@ x-work-in-progress-mount: &work_in_progress_mount /work_in_progress
 x-airflow-db-user: &airflow_db_user airflow
 x-airflow-db-password: &airflow_db_password ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the env file}
 
-# the postgres image, its version written only here: the dev image installs the client of its major (docker/Dockerfile)
+# the postgres image of airflow's database, its version written only here
 # - by digest, the multi-platform index: 18.7 when pinned. a minor release within 18 keeps the data files, a new major
 #   does not (pg_upgrade or a dump)
 # - airflow's documented compose runs postgres:16. 18 is kept: airflow 3.4 has run its database on it here
@@ -183,8 +183,6 @@ services:
       context: .. # the repo root. Dockerfile.dockerignore keeps only what the images need
       dockerfile: docker/Dockerfile
       target: dev
-      args:
-        POSTGRES_IMAGE: *postgres_image
     image: dev:dev
     # the services' mounts, so a load, a build or a reading behaves the same here
     volumes:

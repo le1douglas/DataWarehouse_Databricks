@@ -12,9 +12,6 @@
   "overrideCommand": true,
   // closing the window leaves the containers running: airflow's stack is shared with the windows side
   "shutdownAction": "none",
-  // the diagram's server (dbterd.serverPort): its tab runs in VS Code on windows and reaches it only through this
-  // forward. 8080/8081 and 5432/5433 are taken by NiceGUI and postgres
-  "forwardPorts": [8790],
   // Claude Code's command line needs node
   "features": {
     "ghcr.io/devcontainers/features/node:1": {},
@@ -25,20 +22,14 @@
   "customizations": {
     "vscode": {
       "extensions": [
-        // python, and pytest in the testing panel. dbt Power User needs it too
+        // python, and pytest in the testing panel
         "ms-python.python",
         "charliermarsh.ruff",
-        // dbt, and the colours of the jinja in the sql
-        "innoverio.vscode-dbt-power-user",
+        // dbt labs' extension (D14), on the image's dbt v2 (dbt.dbtPath below). the colours of the jinja in the sql
+        "dbtLabsInc.dbt",
         "samuelcolvin.jinjahtml",
-        // lints and formats the dbt sql with sqlfluff (.sqlfluff): dbt Power User formats only with sqlfmt
-        "sqlfluff.vscode-sqlfluff",
-        // the entity relationship diagram of the dbt models
-        "datnguye.dbterd-vscode",
         // compose files and dbt's yml
         "redhat.vscode-yaml",
-        // the database in a sidebar. backup and restore use the dev stage's pg_dump and pg_restore
-        "cweijan.vscode-postgresql-client2",
         // csv files as a table
         "ReprEng.csv",
         // the .ps1 scripts of docker/: syntax, completion and analysis. needs pwsh, from the feature above
@@ -46,21 +37,16 @@
         "anthropic.claude-code"
       ],
       "settings": {
-        // keep the image's C.UTF-8: the terminal's default en_US.UTF-8 is not in the image, and perl (psql's wrapper)
-        // warns about it on every call
+        // keep the image's C.UTF-8: the terminal's default en_US.UTF-8 is not in the image, and perl warns about it on
+        // every call
         "terminal.integrated.detectLocale": "off",
-        // the web apps' python, where pytest is. dbt Power User uses the dbt venv's python instead
+        // the web apps' python, where pytest is
         "python.defaultInterpreterPath": "/opt/venvs/webapps/bin/python",
-        "dbt.dbtPythonPathOverride": "/opt/venvs/dbt/bin/python",
-        "dbt.perspectiveTheme": "Vintage",
-        "dbt.lineage.defaultExpansion": 13,
-        // the diagram reads <this path>/target, refreshed by
-        //   dbt docs generate --target-path $DBT_METADATA_EXPORT_DIR/target --log-path $DBT_METADATA_EXPORT_DIR/logs
-        // - not the project, so clicking a model does not open its .sql file
-        // - the extension makes its server's venv on first use, and again after a container rebuild
-        "dbterd.dbtProjectPath": "/dbt-state/metadata-export",
-        // fixed, for forwardPorts above: 0 would pick a new one on every restart, and the forward would not follow
-        "dbterd.serverPort": 8790,
+        // the dbt of docker/pipeline/requirements-dbt.txt, the dags' version: without it the extension downloads its own
+        // into ~/.local/bin. a python script, not the binary: its "dbt lsp" is the language server the extension starts
+        // - dbtPath, not the fusionPath of dbt's docs: the setting extension 0.132.0 declares
+        // - the server's linter (dbt.lsp.linter.enabled) is off, its default: dbt lint and dbt format run on their own (D21)
+        "dbt.dbtPath": "/opt/venvs/dbt/bin/dbt",
         "python.testing.pytestEnabled": true,
         "python.testing.unittestEnabled": false,
         "python.testing.pytestArgs": ["python/tests"],
@@ -68,17 +54,6 @@
         "ruff.path": ["/opt/venvs/tools/bin/ruff"],
         "[python]": {
           "editor.defaultFormatter": "charliermarsh.ruff"
-        },
-        // the sqlfluff of docker/pipeline/requirements-sqlfluff.txt, in the dbt venv: the formatter of the dbt sql instead of
-        // dbt Power User
-        // - executeInTerminal: the extension formats with the dbt templater only this way (experimental)
-        // - lint on save, not on type: the dbt templater compiles the model against the database on every run
-        "sqlfluff.executablePath": "/opt/venvs/dbt/bin/sqlfluff",
-        "sqlfluff.experimental.format.executeInTerminal": true,
-        "sqlfluff.linter.run": "onSave",
-        "sqlfluff.linter.diagnosticSeverity": "hint",
-        "[jinja-sql]": {
-          "editor.defaultFormatter": "sqlfluff.vscode-sqlfluff"
         }
       }
     }

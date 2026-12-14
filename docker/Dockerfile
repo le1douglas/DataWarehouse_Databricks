@@ -14,7 +14,7 @@
 # - runtime: pipeline-deps plus the projects. prod's
 # - webapps-deps: the webapps venv, no code. dev's web apps, with the repo mounted
 # - webapps: webapps-deps plus the web apps' code. prod's
-# - dev: every venv, the dbt packages, the dev tools, git and psql. the dev container only
+# - dev: every venv, the dbt packages, the dev tools, git and the databricks cli. the dev container only
 # - no sqlfluff: dbt v2 lints with dbt lint, in its own binary (D21)
 
 # one base for every image. its env is the pipeline's, which the web apps ignore
@@ -153,28 +153,28 @@ COPY python/src/ ./python/src/
 # - node, Claude Code and pwsh come from the features of .devcontainer/dev/devcontainer.json
 FROM base AS dev
 
-# the postgres image compose runs, such as postgres:18@sha256:...: x-postgres-image in docker/compose.yaml, the one
-# place its version is written. the client below takes its major version from it, between postgres: and the digest
-ARG POSTGRES_IMAGE
-
 # the system tools, in one layer:
 # - libatomic1: node needs it, and the slim image lacks it
-# - curl and ca-certificates: to fetch the signing key of postgresql's package source
+# - curl and ca-certificates: to fetch the databricks cli below
 # - git: the dev container's
-# - psql, pg_dump and pg_restore at the server's major version, from postgresql's package source: debian has only 17
-RUN test -n "$POSTGRES_IMAGE" || { echo "build arg POSTGRES_IMAGE missing: build through compose"; exit 1; } \
-    && postgres_major="${POSTGRES_IMAGE#postgres:}" \
-    && postgres_major="${postgres_major%%@*}" \
-    && apt-get update \
+RUN apt-get update \
     && apt-get install -y --no-install-recommends libatomic1 curl ca-certificates git \
-    && install -d /usr/share/postgresql-common/pgdg \
-    && curl --fail -sSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
-    && . /etc/os-release \
-    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $VERSION_CODENAME-pgdg main" \
-        > /etc/apt/sources.list.d/pgdg.list \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends "postgresql-client-${postgres_major}" \
     && rm -rf /var/lib/apt/lists/*
+
+# the databricks cli, for bundles (D4) and checks against the workspace. it signs in as the service principal from
+# DATABRICKS_HOST, DATABRICKS_CLIENT_ID and DATABRICKS_CLIENT_SECRET (D36)
+# - no pip package: the release archive (https://github.com/databricks/cli/releases), linux amd64 only
+# - pinned by version and sha256, both changed here by hand: the sha256 is the archive's line in the release's
+#   databricks_cli_<version>_SHA256SUMS
+ARG DATABRICKS_CLI_VERSION=1.31.0
+ARG DATABRICKS_CLI_SHA256=995659818ef0d55b6f7727927237b7ae0eed403e1fb93e723697e28118dbc18b
+RUN archive="databricks_cli_${DATABRICKS_CLI_VERSION}_linux_amd64.tar.gz" \
+    && curl --fail -sSLo "/tmp/$archive" \
+        "https://github.com/databricks/cli/releases/download/v${DATABRICKS_CLI_VERSION}/$archive" \
+    && echo "$DATABRICKS_CLI_SHA256  /tmp/$archive" | sha256sum -c - \
+    && tar -xzf "/tmp/$archive" -C /usr/local/bin databricks \
+    && rm "/tmp/$archive" \
+    && databricks --version
 
 COPY --from=venv-airflow-pytest /opt/venvs/airflow /opt/venvs/airflow
 COPY --from=venv-dbt /opt/venvs/dbt /opt/venvs/dbt
@@ -187,7 +187,7 @@ COPY --from=uv /uv /uvx /usr/local/bin/
 # webapps first, so "python" and "pytest" are the web apps'. each tool still runs with its own venv's python
 ENV PATH=/opt/venvs/webapps/bin:/opt/venvs/tools/bin:$PATH
 
-# - LANG: the slim image sets no locale, so psql, perl and less would fall back to ascii
+# - LANG: the slim image sets no locale, so perl and less would fall back to ascii
 # - PYTHONPATH: the packages in python/src run without being installed
 # - no __pycache__ in the mounted repo
 ENV LANG=C.UTF-8 \
