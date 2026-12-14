@@ -280,6 +280,7 @@ The Excel daily sheet keeps reading over ODBC: a User DSN with the Databricks OD
 - **Why:** the workbook already reads an ODBC data source, so only its DSN and its query's table change. The other documented way, the Databricks Excel Add-in ([Excel](https://docs.databricks.com/aws/en/integrations/excel), 2026-10-29), signs in by SSO and fills sheets through its own functions, so the workbook would be rebuilt around it, and on Windows it installs from a shared folder as a trusted add-in catalog.
 - **Decided (owner, 2026-12-14),** after the trial (roadmap, Phase 7): the DSN signs in and the sheet's types read right. Excel on the web, the Add-in's other reason (with its scheduled refresh, in Public Preview), is not used. The ODBC driver is current, not legacy: renamed from the Simba Spark ODBC Driver in February 2026, its download page updated 2026-12-11; only its personal access token sign-in is called legacy.
 - **Consequence:** refresh happens in Excel on the desktop only, while the file is open (on open, or every N minutes).
+- **A query is SQL, not navigation:** `Odbc.Query("dsn=<dsn>", "select * from <catalog>.dw_gold.<table>")`. Power Query's navigation (`Odbc.DataSource`) sends about 20 metadata calls a refresh, one after another, about 20 s; the SQL skips them (tried by the owner, 2026-12-14).
 
 ## Possible simplifications
 Not decided. Each one is checked against the docs and settled in the phase named.
