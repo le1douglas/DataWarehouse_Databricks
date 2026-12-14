@@ -31,7 +31,7 @@ So phase 1 answers every question, gold's and the readers' included, and the pha
 | Phase | Steps | Gate: what you judge |
 |---|---|---|
 | [1. Design](#phase-1-design) | the form, names and glossary, branch | the form: every layer, every rule, every message |
-| [2. Bronze to silver](#phase-2-bronze-to-silver) | bronze, user files folder, reference data, staging, silver, build, test loads, odd input | each test load's outcome, each message |
+| [2. Bronze to silver](#phase-2-bronze-to-silver) | bronze, landing volume, reference data, staging, silver, build, test loads, odd input | each test load's outcome, each message |
 | [3. Web app](#phase-3-web-app) (a dataset a web app writes) | the shared code, the app against bronze, its tests | the page, a real Submit on dev |
 | [4. Gold](#phase-4-gold) | the dataset's own gold models, build, test loads through gold | the gold tables |
 | [5. Readers](#phase-5-readers) | the gold models it changes, exposures, Excel, Power BI | your sheets and reports on dev |
@@ -55,13 +55,13 @@ Claude copies the form to `docs/datasets/<DATASET>.md`, fills in what the sample
 
 #### The file
 
-- **Samples**: one good file and, if there are any, real bad ones: they show what goes wrong in practice. Put them in the dev user files folder (step 2.2), where git ignores them.
+- **Samples**: one good file and, if there are any, real bad ones: they show what goes wrong in practice. Put them in dev's landing volume (step 2.2), outside git.
 - **Who writes it**. This decides how strict staging is:
   - a program of ours (`journal_entries`, the web app): anything off is an upstream fault, refused. Only what our own format needs is mapped (`spot` to relative position).
   - a person (`plants_batches`): only what is unambiguous is mapped (`PP000366` to `PP-000366`, `dd/mm/yyyy` to ISO), anything else refused and fixed in the file.
   - a program that is not ours and cannot be fixed at its end: fixed in staging with code instead of refused. Not built yet (see [Not covered yet](#not-covered-yet)).
 - **Format**: a csv with a header row, `,` as delimiter, UTF-8, `"` as quote (`airflow/dags/utils/ingestion/csv_file.py`). Anything else is not covered yet.
-- **How it arrives**: a person drops it in the user files folder and starts `load_dataset` by hand (`plants_batches`), or a program writes it and starts the load through Airflow's API (`journal_entries`).
+- **How it arrives**: a person drops it in the dataset's landing volume and starts `load_dataset` by hand (`plants_batches`), or a program writes it and starts the load through Airflow's API (`journal_entries`).
 - **How often and how big**: files per day or month, rows per file.
 
 #### The content
@@ -125,13 +125,13 @@ Bronze is the file as sent, not the model: one column per header name.
 
 Nothing else knows the dataset yet: `load_dataset` and `get_bronze_columns` list the datasets from the staging models (`airflow/dags/utils/datasets.py`), so the dataset appears in their dropdowns with step 2.4, after its table exists.
 
-### 2.2 User files folder
+### 2.2 Landing volume
 
-Where the files are dropped: a folder named after the dataset, `<dataset>/`, in each environment's user files folder. The layout and its one exception, `journal_entries__legacy/`, are in `docs/CODING_STANDARDS.md` (User files).
+Where the files are dropped: a volume named after the dataset, `/Volumes/<catalog>/dw_landing/<dataset>/`, in each environment's catalog. A file stays there, loaded or refused.
 
-- `user_files_dev/<dataset>/.gitkeep` and `user_files_prod/<dataset>/.gitkeep`: git keeps only the folders (`.gitignore`).
-- In the dev container the folder is `/user_files/<dataset>/`: the `file_path` of a load is relative to `/user_files`.
-- A dataset a web app writes: nothing more, the webapps container mounts the whole folder.
+- `databricks_bundle/databricks.yml`: the volume, under `volumes`, as `plants_batches`' is. Then a deploy from the dev container (`databricks_bundle/README.md`, step 3): `dev` now, `prod` with the release.
+- A file gets there through the workspace's UI (Catalog, the volume, Upload to this volume) or from the dev container: `databricks fs cp <file> dbfs:/Volumes/dev/dw_landing/<dataset>/<file>`.
+- The `file_name` of a load is the file's name alone. `ingest` refuses a name with a `/`, a `\`, a glob character (`* ? [ ] { }`), or one that starts with `_` or `.`, which Databricks reads as an empty file.
 
 ### 2.3 Reference data
 
@@ -195,11 +195,11 @@ From here on the dataset is in the dropdowns of `load_dataset` and `get_bronze_c
 
 ### 2.7 Test loads on dev
 
-One load at a time, each a file in `/user_files/<dataset>/`. The files are written by a script from the good sample, one bad value per row of the form's rules table, and a loop runs each load and waits for it. Both live in the scratchpad until tests are allowed (`docs/REMINDERS.md`, the test helpers).
+One load at a time, each a file in `/Volumes/dev/dw_landing/<dataset>/`. The files are written by a script from the good sample, one bad value per row of the form's rules table, and a loop runs each load and waits for it. Both live in the scratchpad until tests are allowed (`docs/REMINDERS.md`, the test helpers).
 
 ```bash
 curl -s -X POST "$AIRFLOW_API_URL/dags/load_dataset/dagRuns" -H 'Content-Type: application/json' \
-    -d '{"logical_date": null, "conf": {"dataset": "<dataset>", "file_path": "<dataset>/<file>.csv"}}'
+    -d '{"logical_date": null, "conf": {"dataset": "<dataset>", "file_name": "<file>.csv"}}'
 ```
 
 | File | Expected | Where to look |
@@ -315,13 +315,13 @@ What reads the new gold models from outside the dataset. Gate: your sheets and r
 
 ### 6.3 First load on prod
 
-The first real file in `user_files_prod/<dataset>/` (or the first Submit from prod's web app), then `load_dataset` in prod's Airflow, and its state in `ctl_loads__current`.
+The first real file in `/Volumes/prod/dw_landing/<dataset>/` (or the first Submit from prod's web app), then `load_dataset` in prod's Airflow, and its state in `ctl_loads__current`.
 
 ## Not covered yet
 
 To work out when a dataset needs it, then added here:
-- **A file that is not a csv**, such as Excel (`docs/REMINDERS.md`, Source 2): a parser next to `utils/ingestion/csv_file.py`, and a way for `load_dataset` to pick it: today every dataset is parsed by `csv_file.parse`.
-- **A delivery other than the user files folder**, such as an API or a database: a fetch next to `user_files.read`.
+- **A file that is not a csv**, such as Excel (`docs/REMINDERS.md`, Source 2): another `read_files` format in `utils/ingestion/sql/insert_bronze.sql`, and a way for `load_dataset` to pick it: today every dataset is read as csv.
+- **A delivery other than the landing volume**, such as an API or a database: another way to fill bronze next to `utils/ingestion/ingest_file.py`. Its rows' order is the source's: a row number, when it has one, is a column it sends.
 - **A source whose faults are fixed in staging**, not refused (`docs/REMINDERS.md`, Source 3).
 - **Changing a dataset already in prod**: a column added or renamed (bronze is `IF NOT EXISTS`, silver has `on_schema_change: fail` and `full_refresh: false`), a new business key (journal entries' on 2026-12-08). A deleted or renamed model leaves its relation behind (`docs/REMINDERS.md`).
 
