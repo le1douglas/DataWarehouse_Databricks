@@ -3,10 +3,10 @@ x-timezone: &timezone Europe/Amsterdam
 
 # each mount path is written only here: the anchor is both the mount target and the env var the code reads
 # - work in progress: a volume, so a program's unfinished work survives run --rm, and dev and prod each have their own.
-#   the dev container's only, until the webapps come back (Phase 8)
+#   the dev container's only, until the webapps come back as Databricks Apps
 x-work-in-progress-mount: &work_in_progress_mount /work_in_progress
 
-# airflow's own database, the one postgres of the stack: nothing of the warehouse lives in it (D6)
+# airflow's own database, the one postgres of the stack: nothing of the warehouse lives in it
 # - its service is the one of airflow's documented compose, without celery's redis: user and database airflow
 # - the password comes from the env file (.env or .env.prod), applied only when the volume is created
 # - never published to windows: only airflow reaches it, inside the docker network
@@ -43,8 +43,8 @@ x-airflow-env: &airflow_env
   # no login: whoever opens the page is admin, so the port is published on localhost only (airflow-api-server)
   AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
 
-# the sign-in to databricks, for whatever reaches it: the tasks of the scheduler, and the dev container (D36)
-# - one service principal and its oauth secret, from the env file (D26)
+# the sign-in to databricks, for whatever reaches it: the tasks of the scheduler, and the dev container
+# - one service principal and its oauth secret, from the env file
 # - the names the databricks cli and sdk read (docs.databricks.com/aws/en/dev-tools/auth/env-vars)
 # - the sql warehouse's http path: dbt and the airflow provider connect to it
 x-databricks-env: &databricks_env
@@ -55,7 +55,7 @@ x-databricks-env: &databricks_env
 
 # dbt's catalog and folders, for every airflow component that runs dbt. its connection is databricks' (x-databricks-env)
 x-dbt-env: &dbt_env
-  # the environment's catalog, dev or prod (D3): the profile's database
+  # the environment's catalog, dev or prod: the profile's database
   DBT_CATALOG: ${DBT_CATALOG:?set DBT_CATALOG in the env file}
   # what dbt writes: one folder per release, so a rollback finds its own unchanged, and per role, so no dbt command
   # overwrites what another reads. the roles:
@@ -65,7 +65,7 @@ x-dbt-env: &dbt_env
   DBT_STATE_DIR: /dbt-state/${RELEASE}
   DBT_TARGET_PATH: /dbt-state/${RELEASE}/interactive/target
   DBT_LOG_PATH: /dbt-state/${RELEASE}/interactive/logs
-  # outside the releases: written by refresh_gold's gold build. goes with OpenMetadata (D16)
+  # outside the releases: written by refresh_gold's gold build. goes with OpenMetadata
   DBT_METADATA_EXPORT_DIR: /dbt-state/metadata-export
 
 # what every airflow component shares. the logs are one volume, so the api server shows what the scheduler's tasks wrote
@@ -173,7 +173,8 @@ services:
       retries: 5
       start_period: 30s
 
-  # the webapps' service is out of the compose until Phase 8 (D17). their code stays in the repo, untouched
+  # the webapps' service is out of the compose until they come back as Databricks Apps. their code stays in the repo,
+  # untouched
 
   # the dev container: every tool of the images at the same versions, plus the dev tools and Claude Code
   # - dev only: started by .devcontainer/dev under the dev profile, never by up. in this file so it shares the anchors

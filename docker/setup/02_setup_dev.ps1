@@ -22,7 +22,7 @@ try {
     Assert-Ready 'docker\.env'
 
     # before up, so up starts the new images. the airflow services share one image, built through airflow-init
-    # - no webapps image until Phase 8 (D17)
+    # - no webapps image until they come back as Databricks Apps
     Write-Host 'building the pipeline and dev images'
     & docker @dev --profile dev build airflow-init dev
     Assert-Ok 'the build'

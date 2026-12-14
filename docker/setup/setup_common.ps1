@@ -29,7 +29,7 @@ function Assert-Ready([string]$envFile) {
 #   keeps, and what it drops in them (__pycache__, .user.yml) is gitignored, so never in the tar
 # - through cmd's pipe: powershell 5.1 would pass the tar on as text and break it
 # - the target prod runs: runtime, for the airflow services. compose.prod.yaml builds none. no webapps image until
-#   Phase 8 (D17)
+#   they come back as Databricks Apps
 function Build-Release([string]$release) {
     foreach ($image in @(@{ name = 'pipeline'; target = 'runtime' })) {
         Write-Host "building $($image.name):$release from the tag"

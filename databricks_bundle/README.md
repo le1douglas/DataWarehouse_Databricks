@@ -1,6 +1,6 @@
 # Setting up an environment in Databricks
 
-How a catalog, `dev` or `prod`, is made ready for the pipeline: once per environment, and again only in a new workspace. Why it is done this way is in `docs/DATABRICKS_DECISIONS.md` (D3, D4).
+How a catalog, `dev` or `prod`, is made ready for the pipeline: once per environment, and again only in a new workspace. Why it is done this way is in `docs/DATABRICKS_DECISIONS.md`.
 
 | Step | Who | Where |
 |---|---|---|
@@ -11,7 +11,7 @@ How a catalog, `dev` or `prod`, is made ready for the pipeline: once per environ
 
 ## 1. Create the catalog (the UI)
 
-The bundle cannot do this: on Free Edition's default storage, only the UI or SQL can create a catalog (D4).
+The bundle cannot do this: on Free Edition's default storage, only the UI or SQL can create a catalog.
 
 1. In the left sidebar, click **Catalog**.
 2. Click **Create catalog**, or **+** and then **Create a catalog**.
@@ -21,7 +21,7 @@ The bundle cannot do this: on Free Edition's default storage, only the UI or SQL
 
 ## 2. Grant the catalog (the SQL editor)
 
-Two grants on each catalog (D4):
+Two grants on each catalog:
 - **`account users`, all privileges:** the owner's access, uploading files to the landing volumes included. It also covers anyone added to the account later, which is accepted.
 - **The service principal, all privileges:** the pipeline's own grant, so it keeps working if the first is ever narrowed. The UI's grant dialog does not offer the service principal by name: in SQL it is named by its application ID, `DATABRICKS_CLIENT_ID` in `.env`, in backticks.
 
@@ -55,7 +55,7 @@ databricks bundle deploy -t prod
 databricks bundle plan -t prod
 ```
 
-Prod's schemas and volumes have `prevent_destroy`: a deploy that would drop one, such as a volume removed from `databricks.yml`, fails instead. The Phase 6 release flow decides which commit prod's bundle is deployed from (D4).
+Prod's schemas and volumes have `prevent_destroy`: a deploy that would drop one, such as a volume removed from `databricks.yml`, fails instead. Which commit prod's bundle is deployed from is not settled yet: a release's tag, as prod's images are, is the likely answer.
 
 A new dataset adds its volume to `databricks.yml`, then a deploy.
 

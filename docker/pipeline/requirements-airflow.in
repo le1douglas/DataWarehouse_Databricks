@@ -7,12 +7,12 @@
 apache-airflow[postgres]==3.4.0
 # BashOperator. its version comes from the constraints file
 apache-airflow-providers-standard
-# databricks from the dags (D34): DatabricksSqlHook in python tasks, DatabricksSqlOperator for a task that is sql alone.
+# databricks from the dags: DatabricksSqlHook in python tasks, DatabricksSqlOperator for a task that is sql alone.
 # its version comes from the constraints file, as does the databricks-sql-connector it brings
 apache-airflow-providers-databricks
 # psycopg 3: airflow's metadata connection (docker/compose.yaml). its version comes from the constraints file
 psycopg[binary]
-# the csv loader of the load dags, until ingest runs on databricks (D27, Phase 2): reads the file, every value as text.
+# the csv loader of the load dags, until ingest runs on databricks: reads the file, every value as text.
 # its version comes from the constraints file
 pandas
 # the failures feedback: which columns of the file a staging column comes from (column level lineage)

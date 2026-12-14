@@ -15,7 +15,7 @@
 # - webapps-deps: the webapps venv, no code. dev's web apps, with the repo mounted
 # - webapps: webapps-deps plus the web apps' code. prod's
 # - dev: every venv, the dbt packages, the dev tools, git and the databricks cli. the dev container only
-# - no sqlfluff: dbt v2 lints with dbt lint, in its own binary (D21)
+# - no sqlfluff: dbt v2 lints with dbt lint, in its own binary
 
 # one base for every image. its env is the pipeline's, which the web apps ignore
 # - by digest, the multi-platform index: every build gets the same base until the digest is changed here, by hand
@@ -161,8 +161,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libatomic1 curl ca-certificates git \
     && rm -rf /var/lib/apt/lists/*
 
-# the databricks cli, for bundles (D4) and checks against the workspace. it signs in as the service principal from
-# DATABRICKS_HOST, DATABRICKS_CLIENT_ID and DATABRICKS_CLIENT_SECRET (D36)
+# the databricks cli, for bundles and checks against the workspace. it signs in as the service principal from
+# DATABRICKS_HOST, DATABRICKS_CLIENT_ID and DATABRICKS_CLIENT_SECRET
 # - no pip package: the release archive (https://github.com/databricks/cli/releases), linux amd64 only
 # - pinned by version and sha256, both changed here by hand: the sha256 is the archive's line in the release's
 #   databricks_cli_<version>_SHA256SUMS

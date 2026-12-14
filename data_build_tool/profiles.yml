@@ -1,6 +1,6 @@
 # every value is an environment variable, from x-databricks-env and x-dbt-env in docker/compose.yaml
 data_build_tool:
-  # one target for every environment: each environment is its own catalog (D3)
+  # one target for every environment: each environment is its own catalog
   target: dw
   outputs:
     dw:
@@ -8,11 +8,11 @@ data_build_tool:
       # the workspace's host without its scheme or trailing slash: DATABRICKS_HOST holds the url the databricks cli reads
       host: "{{ env_var('DATABRICKS_HOST') | replace('https://', '') | replace('/', '') }}"
       http_path: "{{ env_var('DATABRICKS_SQL_WAREHOUSE_HTTP_PATH') }}"
-      # the service principal's oauth m2m sign-in (D36), the same variables the databricks cli and sdk read.
+      # the service principal's oauth m2m sign-in, the same variables the databricks cli and sdk read.
       # dbt v2 refuses auth_type databricks_cli: it asks for a token
       auth_type: oauth
       client_id: "{{ env_var('DATABRICKS_CLIENT_ID') }}"
       client_secret: "{{ env_var('DATABRICKS_CLIENT_SECRET') }}"
-      database: "{{ env_var('DBT_CATALOG') }}" # the catalog: dev or prod (D3)
-      schema: dw # the prefix of every schema dbt creates, such as dw_silver (D19)
+      database: "{{ env_var('DBT_CATALOG') }}" # the catalog: dev or prod
+      schema: dw # the prefix of every schema dbt creates, such as dw_silver
       threads: 1

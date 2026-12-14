@@ -1,5 +1,5 @@
 # edited by hand. its lock, requirements-dbt.txt, pins every package: compiled by uv, the command in its header
-# dbt v2, the free distribution (D0, D24): one self-contained binary, the databricks adapter in it
+# dbt v2, the free distribution: one self-contained binary, the databricks adapter in it
 # - on pypi a source package whose build downloads the binary's wheel for the platform from dbt's cdn
 #   (public.cdn.getdbt.com) and checks it against the sha256 the package carries: this version pins the binary too
 # - linux needs glibc 2.28 or later (manylinux_2_28): the base image has it

@@ -25,7 +25,7 @@
         // python, and pytest in the testing panel
         "ms-python.python",
         "charliermarsh.ruff",
-        // dbt labs' extension (D14), on the image's dbt v2 (dbt.dbtPath below). the colours of the jinja in the sql
+        // dbt labs' extension, on the image's dbt v2 (dbt.dbtPath below). the colours of the jinja in the sql
         "dbtLabsInc.dbt",
         "samuelcolvin.jinjahtml",
         // compose files and dbt's yml
@@ -45,7 +45,7 @@
         // the dbt of docker/pipeline/requirements-dbt.txt, the dags' version: without it the extension downloads its own
         // into ~/.local/bin. a python script, not the binary: its "dbt lsp" is the language server the extension starts
         // - dbtPath, not the fusionPath of dbt's docs: the setting extension 0.132.0 declares
-        // - the server's linter (dbt.lsp.linter.enabled) is off, its default: dbt lint and dbt format run on their own (D21)
+        // - the server's linter (dbt.lsp.linter.enabled) is off, its default: dbt lint and dbt format run on their own
         "dbt.dbtPath": "/opt/venvs/dbt/bin/dbt",
         "python.testing.pytestEnabled": true,
         "python.testing.unittestEnabled": false,

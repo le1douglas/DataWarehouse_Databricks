@@ -1,15 +1,15 @@
-# the workspace objects of the warehouse, as code (D4): the schemas of an environment's catalog and its landing volumes.
-# no table: dbt owns the models, and setup_warehouse's DDL creates bronze and ctl_loads (D20)
+# the workspace objects of the warehouse, as code: the schemas of an environment's catalog and its landing volumes.
+# no table: dbt owns the models, and setup_warehouse's DDL creates bronze and ctl_loads
 # - deployed from the dev container, from this folder: databricks bundle deploy -t dev (or prod)
 # - not the catalog: the api the bundle calls cannot create one on default storage, only sql or the ui can. the owner
-#   creates it in the ui, once per environment, with its grants (D4)
+#   creates it in the ui, once per environment, with its grants
 # - the service principal owns what it deploys. the owner owns the catalog: its grants give the owner access inside
 # - its own folder, so a deploy uploads this file only, never the repo
-# - the host and the sign-in come from the environment, the service principal's (D36): nothing of the workspace is
+# - the host and the sign-in come from the environment, the service principal's: nothing of the workspace is
 #   written here
 bundle:
   name: data_warehouse
-  # the only engine since cli 1.20.0 (D4)
+  # the only engine since cli 1.20.0
   engine: direct
 
 # the setup steps, README.md, stay in the repo
@@ -19,13 +19,13 @@ sync:
 
 variables:
   catalog:
-    description: the environment's catalog, dev or prod (D3), created by the owner in the ui
+    description: the environment's catalog, dev or prod, created by the owner in the ui
   # prod's objects are kept by a deploy that would drop them (destroy, or a resource removed from this file)
   prevent_destroy:
     description: true in prod
     default: false
 
-# no mode: development mode prefixes every resource name with [dev <user>], and the names here are fixed (D3, D19)
+# no mode: development mode prefixes every resource name with [dev <user>], and the names here are fixed
 targets:
   dev:
     default: true
@@ -37,13 +37,13 @@ targets:
       prevent_destroy: true
 
 resources:
-  # dbt's schemas, under dbt's default names: the target schema dw, then the model's (D19). dbt creates one that is
+  # dbt's schemas, under dbt's default names: the target schema dw, then the model's. dbt creates one that is
   # missing, but they are declared here so that a deploy alone gives a complete, empty environment
   schemas:
     dw_bronze:
       name: dw_bronze
       catalog_name: ${var.catalog}
-      comment: the raw data as it arrived, append only (D5), and staging's views
+      comment: the raw data as it arrived, append only, and staging's views
       lifecycle:
         prevent_destroy: ${var.prevent_destroy}
     dw_silver:
@@ -73,14 +73,14 @@ resources:
     dw_elementary:
       name: dw_elementary
       catalog_name: ${var.catalog}
-      comment: elementary's tables, every test result of every run (D13)
+      comment: elementary's tables, every test result of every run
       lifecycle:
         prevent_destroy: ${var.prevent_destroy}
-    # the bundle's alone: no dbt model. one volume per dataset, named after it (D8)
+    # the bundle's alone: no dbt model. one volume per dataset, named after it
     dw_landing:
       name: dw_landing
       catalog_name: ${var.catalog}
-      comment: the files to load, one volume per dataset. a file stays where it was put, loaded or refused (D27)
+      comment: the files to load, one volume per dataset. a file stays where it was put, loaded or refused
       lifecycle:
         prevent_destroy: ${var.prevent_destroy}
 

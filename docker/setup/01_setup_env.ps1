@@ -1,6 +1,6 @@
 # creates the env files .env (dev) and .env.prod next to compose.yaml
 # - when some exist, one question: yes overwrites them all, no creates only the missing ones
-# - asks for airflow's database password and the databricks sign-in of each environment (D36)
+# - asks for airflow's database password and the databricks sign-in of each environment
 # double-click docker\01_setup_env.cmd, or from the repo root:
 #   powershell -ExecutionPolicy Bypass -File docker\setup\01_setup_env.ps1
 $ErrorActionPreference = 'Stop'
@@ -37,7 +37,7 @@ function Read-Value([string]$prompt, [switch]$Secret) {
     }
 }
 
-# the databricks lines of an env file: the service principal and the sql warehouse (D36)
+# the databricks lines of an env file: the service principal and the sql warehouse
 # - the names the databricks cli and sdk read; docker/compose.yaml passes them on (x-databricks-env)
 # - in the workspace: the host is its url, the client id and secret the service principal's (Settings > Identity and
 #   access > Service principals), the http path the sql warehouse's (SQL Warehouses > Connection details)
@@ -47,7 +47,7 @@ function Read-Databricks([string]$environment) {
     $clientSecret = Read-Value "service principal oauth secret for $environment" -Secret
     $httpPath = Read-Value "sql warehouse http path for $environment, such as /sql/1.0/warehouses/<id>"
     return @"
-# the databricks sign-in: one service principal and its oauth secret (D36), and the sql warehouse dbt and airflow use
+# the databricks sign-in: one service principal and its oauth secret, and the sql warehouse dbt and airflow use
 DATABRICKS_HOST=$hostUrl
 DATABRICKS_CLIENT_ID=$clientId
 DATABRICKS_CLIENT_SECRET=$clientSecret
@@ -103,7 +103,7 @@ AIRFLOW_PORT=8090
 # the key the airflow components sign each other's tokens with
 AIRFLOW_JWT_SECRET=$(New-Secret)
 RELEASE=dev
-# the environment's catalog in the workspace (D3)
+# the environment's catalog in the workspace
 DBT_CATALOG=dev
 $devDatabricks
 
@@ -125,7 +125,7 @@ AIRFLOW_PORT=8091
 AIRFLOW_JWT_SECRET=$(New-Secret)
 # the git tag, the newest when this file was written. prod does not start before its image exists
 RELEASE=$release
-# the environment's catalog in the workspace (D3)
+# the environment's catalog in the workspace
 DBT_CATALOG=prod
 $prodDatabricks
 
