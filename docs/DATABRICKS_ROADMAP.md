@@ -59,6 +59,19 @@ Updated as each step is done. A phase is done when its "Done when" is met.
 - **Phase 3, in progress.**
 - **Phases 4 to 8:** not started.
 
+## To review (owner)
+Risks and consequences of how the migration turned out, for the owner to look at (2026-12-14). Not steps of the plan: each stays until the owner settles it.
+
+1. **A row's place is the source's job (D37).** Bronze no longer numbers rows. The webapps, on Databricks Apps (Phase 8), must send their own row number as a column, and their failure highlighting must read it instead of `load_record_number`. A hand-uploaded file's failures name a `row_id` and a value, never "row 12".
+2. **Ingest's refusals hang on two Databricks error names.** `CF_PATH_DOES_NOT_EXIST_FOR_READ_FILES` (no file) and `FAILED_READ_FILE` (a row with the wrong number of fields) tell a bad file from a failed warehouse. Renamed in a Databricks update, a bad file would fail the task instead of being refused with its reason: nothing lost, a worse message. An unclosed quote is not refused at ingest at all: the data tests catch the row.
+3. **The bundle manages less than planned, and the grants are broad (D4).** The catalogs are made by hand in the UI, once each; the bundle only manages what is inside them. `account users` holds `ALL PRIVILEGES` on `dev` and `prod`: revisit before anyone else joins the account. Open for Phase 6: how `reset_database` brings back schemas that are the bundle's, which Airflow cannot deploy.
+4. **Nothing in Databricks keeps a load's states from being written twice.** Postgres had a key and transactions; Databricks enforces neither. `ctl_loads` stays right only because loads run one at a time (`max_active_runs=1`, the `publish` pool of one slot). Parallel loads would need a redesign first. `appendOnly` still stops an update or a delete by mistake.
+5. **Elementary on dbt v2 is beta (D13).** It records more than its docs promised, errors with their message included, so a refused load keeps its reason. Repeat the four-test spike (pass, fail, error, skip) on every dbt or Elementary upgrade.
+6. **dbt v2 relies on undocumented behaviour (D36, Phase 0).** It signs in with profile keys its docs do not list (`client_id`, `client_secret` with `auth_type: oauth`), and downloads its Databricks driver at run time. Every dbt upgrade starts with `dbt debug --connection`, and a new container needs `public.cdn.getdbt.com`.
+7. **Gold's keys are the biggest open risk (D10, Phase 4).** dbt's docs do not confirm that dbt v2 declares primary and foreign keys on Databricks. The ERD, dropping `refresh_gold`, and Power BI's relationships depend on it. If the spike fails, the owner decides what replaces it.
+
+Temporary, not a decision: until Phase 3 every load's run ends failed, even a published one (`report_failures`), and until Phase 4 `publish` leaves gold out. Read nothing into a run's state until then.
+
 ## What is already known (from the docs, read 2026-12-13)
 
 - **Free Edition** ([limitations](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations), updated 2026-11-16). It is serverless only, with one SQL warehouse (2X-Small), at most 5 concurrent job tasks, one workspace and one metastore. It allows up to 3 Databricks Apps, which stop 24 h after a start, update or redeploy, and one Lakebase project with scale-to-zero. Outbound internet is limited to trusted domains. Exceeding the quota shuts compute down for the rest of the day, in extreme cases for the rest of the month; the data is kept. It may not be used commercially, and an inactive account may be deleted.
