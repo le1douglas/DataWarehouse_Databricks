@@ -6,6 +6,15 @@ The plan builds up in phases. Each phase ends with something that runs end to en
 
 This is a portfolio project on Databricks Free Edition: its limits are accepted, and "prod" is not a real production environment (D3).
 
+## Progress
+Updated as each step is done. A phase is done when its "Done when" is met.
+
+- **Phase 0, in progress.**
+  - Question 1, the repo: done. The new repo holds the full history, with the git standards pointed at it (D1, D35).
+  - Question 2, sign-in: the service principal and its secret exist, in `.env` and `.env.prod` with the host and the warehouse's HTTP path (2026-12-14, D36). Open: dbt v2's `dbt debug` with them, after question 4.
+  - Questions 3 to 5: not started.
+- **Phases 1 to 8:** not started.
+
 ## What is already known (from the docs, read 2026-12-13)
 
 - **Free Edition** ([limitations](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations), updated 2026-11-16). It is serverless only, with one SQL warehouse (2X-Small), at most 5 concurrent job tasks, one workspace and one metastore. It allows up to 3 Databricks Apps, which stop 24 h after a start, update or redeploy, and one Lakebase project with scale-to-zero. Outbound internet is limited to trusted domains. Exceeding the quota shuts compute down for the rest of the day, in extreme cases for the rest of the month; the data is kept. It may not be used commercially, and an inactive account may be deleted.
@@ -25,15 +34,11 @@ This is a portfolio project on Databricks Free Edition: its limits are accepted,
 
 Goal: a new repo and a Databricks workspace that a local container can reach.
 
-Decided: the repo, carried over whole (D1), the environments as catalogs (D3), bundles (D4), managed tables (D5), Airflow's own database (D6), the dbt extension (D14), no dbterd (D15), the dev container (D18), dbt's default schema names, `dev.dw_silver` (D19), `dbt lint` (D21), dbt v2 from `requirements-dbt.in` (D24).
+Decided: the repo, carried over whole (D1), the environments as catalogs (D3), bundles (D4), managed tables (D5), Airflow's own database (D6), the dbt extension (D14), no dbterd (D15), the dev container (D18), dbt's default schema names, `dev.dw_silver` (D19), `dbt lint` (D21), dbt v2 from `requirements-dbt.in` (D24), sign-in as a service principal (D36).
 
 Questions:
 1. **Repo.** Decided: everything carries over and is slimmed down as the migration goes (D1).
-2. **Auth from the local machine.** The secret is kept in `.env` (D26). One identity for dev and prod is acceptable (D3). From the docs (read 2026-12-13):
-   - **Personal access token:** "legacy"; "Databricks recommends using OAuth instead of PATs". Lifetime set per token, revoked after 90 days unused ([PAT](https://docs.databricks.com/aws/en/dev-tools/auth/pat), updated 2026-12-09). Accepted by the CLI (`DATABRICKS_TOKEN`, [env vars](https://docs.databricks.com/aws/en/dev-tools/auth/env-vars)), the Airflow provider (the connection's password, [Databricks connection](https://airflow.apache.org/docs/apache-airflow-providers-databricks/stable/connections/databricks.html)) and dbt v2 ([Databricks setup](https://docs.getdbt.com/docs/core/connect-data-platform/databricks-setup), updated 2026-12-09).
-   - **OAuth M2M, a service principal:** recommended; each token lasts an hour, a secret up to two years ([OAuth M2M](https://docs.databricks.com/aws/en/dev-tools/auth/oauth-m2m), updated 2026-12-02). Accepted by the CLI (`DATABRICKS_CLIENT_ID`, `DATABRICKS_CLIENT_SECRET`, never together with `DATABRICKS_TOKEN`) and the Airflow provider (`service_principal_oauth: true`). dbt v2's page documents no `client_id`/`client_secret` keys, only a "Service Principal token", browser OAuth and OIDC federation.
-   - **Free Edition:** its pages say nothing about tokens or service principals; it has "No access to the account console or account-level APIs", where service principals are normally added ([limitations](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations), updated 2026-11-16).
-   - **The owner prefers OAuth M2M, the recommended way** (2026-12-13), and it is tried first: can a service principal and its OAuth secret be created on Free Edition, and do dbt v2, the CLI and the Airflow provider all accept it? If any of it fails, the owner decides then what replaces it; a PAT is the one method all three tools document.
+2. **Auth from the local machine.** Decided: OAuth M2M with a service principal, created in the Free Edition workspace, its secret in `.env` (D36, D26). The CLI (`DATABRICKS_CLIENT_ID`, `DATABRICKS_CLIENT_SECRET`) and the Airflow provider (`service_principal_oauth: true`, [Databricks connection](https://airflow.apache.org/docs/apache-airflow-providers-databricks/stable/connections/databricks.html)) document it. Open: whether dbt v2 accepts `client_id` and `client_secret`, which its docs do not show; a `dbt debug` settles it once dbt v2 is in the dev container (question 4).
 3. **What a Free Edition user may create.** Catalogs, schemas, volumes and grants, deployed by a bundle (D4)? Do schemas and volumes take grants in the bundle, as catalogs do? Tables with `appendOnly`, on its SQL warehouse (D5)?
 4. **Local toolchain.**
    - **The compose:** the warehouse's Postgres, `postgres-init`, the published port and the user files mount go (D8). Airflow gets a Postgres service of its own, taken from Airflow's documented compose (D6). The webapps' container leaves until Phase 8 (D17).

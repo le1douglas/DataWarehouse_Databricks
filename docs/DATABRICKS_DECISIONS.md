@@ -175,7 +175,7 @@ dbt v2 is a package in `docker/pipeline/requirements-dbt.in`, locked with `uv pi
 Power BI is used through Power BI Desktop. Nothing is published to the Power BI service, so its Premium or Fabric capacity is not needed. "Publish to Power BI", which D10 names as the reader that keeps foreign key relationships, is therefore not used: whether Desktop imports relationships from Unity Catalog's keys is still open (Phase 7). D10's other reason, the ERD (D15), is unaffected.
 
 ## D26. The Databricks credential is in `.env` (decided, 2026-12-13)
-Which credential is open (Phase 0, question 2): the owner prefers OAuth M2M with a service principal, Databricks' recommendation, over a personal access token, if Free Edition and dbt v2 allow it.
+The credential is a service principal's OAuth secret (D36).
 
 The token that Airflow, dbt and the Databricks CLI use to reach Databricks is kept in `.env`. A Databricks secret cannot hold it: a local process must already be signed in to read one. Secret scopes are for credentials that something running inside Databricks needs, such as an app in Phase 8 ([secrets](https://docs.databricks.com/aws/en/security/secrets/), read 2026-12-13).
 
@@ -225,6 +225,14 @@ Databricks has no table inheritance, so `brnz_load_metadata_columns` goes, with 
 ## D35. No Dependabot (decided, 2026-12-14)
 `.github/dependabot.yml` is deleted, and the new repo has no Dependabot branches. Its security alerts and automatic security fixes are off in the repo settings. The base and uv images in `docker/Dockerfile` keep their pinned digests, which now change only by hand.
 
+## D36. Sign-in: OAuth M2M with a service principal (decided, 2026-12-14)
+Airflow, dbt and the Databricks CLI sign in as one service principal, with an OAuth secret, for dev and prod alike (D3). The owner chose it over a personal access token, which Databricks calls legacy.
+- **Free Edition allows it:** a workspace admin adds the service principal and generates its secret in the workspace (Settings > Identity and access > Service principals), with no account console. Done by the owner, 2026-12-14. The docs say so ([manage service principals](https://docs.databricks.com/aws/en/admin/users-groups/manage-service-principals), updated 2026-11-05; [OAuth M2M](https://docs.databricks.com/aws/en/dev-tools/auth/oauth-m2m), updated 2026-12-02), but say nothing of Free Edition.
+- **The secret has all APIs, for now.** Scopes cannot be changed after a secret is generated, and which ones the bundle needs is not documented. What the service principal may do is limited by its grants, set by the bundle (D4). Once the tools' needs are known, a scoped secret replaces it (five per service principal are allowed). The `authentication` scope is never given: a secret holding it can mint tokens of any scope ([scope modifiers](https://docs.databricks.com/aws/en/dev-tools/auth/scope-modifiers), updated 2026-11-19).
+- **Lifetime:** at most 730 days, and deleted after 90 days unused, so a project left idle that long needs a new secret.
+- **In `.env` and `.env.prod` (D26):** `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID`, `DATABRICKS_CLIENT_SECRET` (the names the CLI and SDK read, [env vars](https://docs.databricks.com/aws/en/dev-tools/auth/env-vars)), and `DATABRICKS_SQL_WAREHOUSE_HTTP_PATH`. `docker/setup/01_setup_env.ps1` does not write them yet (Phase 0, question 4).
+- **Not confirmed: dbt v2.** Its [Databricks setup](https://docs.getdbt.com/docs/core/connect-data-platform/databricks-setup) page (updated 2026-12-09) documents `auth_type: oauth` only as a browser sign-in, and no `client_secret` key; dbt v1 took `client_id` and `client_secret` with `auth_type: oauth`. A `dbt debug` with them settles it, once dbt v2 is in the dev container. If it fails, the owner decides what replaces it; a PAT is the one method all three tools document.
+
 ## Possible simplifications
 Not decided. Each one is checked against the docs and settled in the phase named.
 
@@ -242,4 +250,4 @@ For now the two stacks stay (owner, 2026-12-13): prod keeps running only code fr
 Today dev and prod are separate local stacks. With the environments as catalogs (D3), one Airflow could take the catalog as a parameter, which halves the compose, the images and the setup scripts. The cost is that "prod runs only code from a git tag" stops being a separate build and becomes a convention. Only worth it if that guarantee can be kept another way: a safeguard is not dropped because only the engineer runs prod.
 
 ## Open
-D10 waits for confirmation (Phase 4). D28 is deferred to Phase 8.
+D10 waits for confirmation (Phase 4). D28 is deferred to Phase 8. D36 waits for dbt v2's `dbt debug` (Phase 0).
