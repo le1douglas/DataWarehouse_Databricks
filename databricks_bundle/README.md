@@ -28,11 +28,16 @@ Two grants on each catalog (D4):
 In the left sidebar, click **SQL Editor**, open a new tab, pick the SQL warehouse, paste the statements for the catalog, select all of them and click **Run selected** (Ctrl+Shift+Enter):
 
 ```sql
+-- dev
 GRANT ALL PRIVILEGES ON CATALOG dev TO `account users`;
 GRANT ALL PRIVILEGES ON CATALOG dev TO `896bc3db-2921-426b-8d8c-2a83b5fd300f`;
+
+-- prod
+GRANT ALL PRIVILEGES ON CATALOG prod TO `account users`;
+GRANT ALL PRIVILEGES ON CATALOG prod TO `896bc3db-2921-426b-8d8c-2a83b5fd300f`;
 ```
 
-For `prod`, the same with `prod`. A grant that already exists changes nothing, so running them again is harmless. To check: **Catalog**, the catalog, the **Permissions** tab, which lists both with ALL PRIVILEGES.
+A grant that already exists changes nothing, so running them again is harmless. To check: **Catalog**, the catalog, the **Permissions** tab, which lists both with ALL PRIVILEGES.
 
 ## 3. Deploy the bundle (the dev container)
 
@@ -40,24 +45,36 @@ It creates the schemas (`dw_bronze`, `dw_silver`, `dw_gold`, `dw_seeds`, `dw_con
 
 ```bash
 cd /usr/app/databricks_bundle
-databricks bundle deploy -t dev    # or -t prod
+
+# dev
+databricks bundle deploy -t dev
 databricks bundle plan -t dev      # after a deploy: nothing to add, change or delete
+
+# prod
+databricks bundle deploy -t prod
+databricks bundle plan -t prod
 ```
+
+Prod's schemas and volumes have `prevent_destroy`: a deploy that would drop one, such as a volume removed from `databricks.yml`, fails instead. The Phase 6 release flow decides which commit prod's bundle is deployed from (D4).
 
 A new dataset adds its volume to `databricks.yml`, then a deploy.
 
 ## 4. Check the connections
 
-From the dev container:
+From the dev container, which is dev's (`DBT_CATALOG=dev`):
 
 ```bash
 dbt debug --connection
 ```
 
-From Windows, in PowerShell at the repo root, with the dev stack up (`exec` runs in the running container, so it recreates nothing):
+From Windows, in PowerShell at the repo root, with the environment's stack up (`exec` runs in the running container, so it recreates nothing):
 
 ```
+# dev
 docker compose -f docker/compose.yaml -f docker/compose.dev.yaml exec airflow-scheduler dbt debug --connection
+
+# prod: its own stack, reading docker/.env.prod (DBT_CATALOG=prod)
+docker compose -f docker/compose.yaml -f docker/compose.prod.yaml --env-file docker/.env.prod exec airflow-scheduler dbt debug --connection
 ```
 
 Both end with `All checks passed!`.
