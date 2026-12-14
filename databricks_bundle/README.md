@@ -1,0 +1,63 @@
+# Setting up an environment in Databricks
+
+How a catalog, `dev` or `prod`, is made ready for the pipeline: once per environment, and again only in a new workspace. Why it is done this way is in `docs/DATABRICKS_DECISIONS.md` (D3, D4).
+
+| Step | Who | Where |
+|---|---|---|
+| 1. Create the catalog | the owner | the workspace's UI |
+| 2. Grant the catalog | the owner | the workspace's SQL editor |
+| 3. Deploy the bundle | anyone in the dev container | `databricks bundle deploy` |
+| 4. Check the connections | the dev container, then Windows | `dbt debug` |
+
+## 1. Create the catalog (the UI)
+
+The bundle cannot do this: on Free Edition's default storage, only the UI or SQL can create a catalog (D4).
+
+1. In the left sidebar, click **Catalog**.
+2. Click **Create catalog**, or **+** and then **Create a catalog**.
+3. **Catalog name:** `dev` (or `prod`), lowercase.
+4. Type: **Standard**. Storage: **Use default storage**, with no location.
+5. Click **Create**. Skip the optional next steps: the grants are step 2.
+
+## 2. Grant the catalog (the SQL editor)
+
+Two grants on each catalog (D4):
+- **`account users`, all privileges:** the owner's access, uploading files to the landing volumes included. It also covers anyone added to the account later, which is accepted.
+- **The service principal, all privileges:** the pipeline's own grant, so it keeps working if the first is ever narrowed. The UI's grant dialog does not offer the service principal by name: in SQL it is named by its application ID, `DATABRICKS_CLIENT_ID` in `.env`, in backticks.
+
+In the left sidebar, click **SQL Editor**, open a new tab, pick the SQL warehouse, paste the statements for the catalog, select all of them and click **Run selected** (Ctrl+Shift+Enter):
+
+```sql
+GRANT ALL PRIVILEGES ON CATALOG dev TO `account users`;
+GRANT ALL PRIVILEGES ON CATALOG dev TO `896bc3db-2921-426b-8d8c-2a83b5fd300f`;
+```
+
+For `prod`, the same with `prod`. A grant that already exists changes nothing, so running them again is harmless. To check: **Catalog**, the catalog, the **Permissions** tab, which lists both with ALL PRIVILEGES.
+
+## 3. Deploy the bundle (the dev container)
+
+It creates the schemas (`dw_bronze`, `dw_silver`, `dw_gold`, `dw_seeds`, `dw_control`, `dw_elementary`, `dw_landing`) and one landing volume per dataset, owned by the service principal. From this folder:
+
+```bash
+cd /usr/app/databricks_bundle
+databricks bundle deploy -t dev    # or -t prod
+databricks bundle plan -t dev      # after a deploy: nothing to add, change or delete
+```
+
+A new dataset adds its volume to `databricks.yml`, then a deploy.
+
+## 4. Check the connections
+
+From the dev container:
+
+```bash
+dbt debug --connection
+```
+
+From Windows, in PowerShell at the repo root, with the dev stack up (`exec` runs in the running container, so it recreates nothing):
+
+```
+docker compose -f docker/compose.yaml -f docker/compose.dev.yaml exec airflow-scheduler dbt debug --connection
+```
+
+Both end with `All checks passed!`.

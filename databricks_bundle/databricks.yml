@@ -12,6 +12,11 @@ bundle:
   # the only engine since cli 1.20.0 (D4)
   engine: direct
 
+# the setup steps, README.md, stay in the repo
+sync:
+  exclude:
+    - README.md
+
 variables:
   catalog:
     description: the environment's catalog, dev or prod (D3), created by the owner in the ui
