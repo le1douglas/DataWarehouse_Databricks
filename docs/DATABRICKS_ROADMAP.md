@@ -20,7 +20,8 @@ Updated as each step is done. A phase is done when its "Done when" is met.
   - Question 5, cost guard: settled without a measurement. The owner expects Free Edition's fair-use quota to be enough for the migration's work, so it is not measured up front; mind the warehouse time anyway (2026-12-14).
   - The bundle (`databricks_bundle/databricks.yml`, D4), written and validated for dev and prod (2026-12-14): the six `dw_` schemas of dbt and `dw_landing` with the `plants_batches` volume, `prevent_destroy` in prod, no grants, no deployment mode. Its first deploy failed: the bundle cannot create a catalog on default storage, so the owner creates `dev` and `prod` in the UI and grants the service principal `ALL PRIVILEGES` on each (D4).
     - The owner created `dev` and `prod` in the UI (2026-12-14). `databricks bundle deploy -t dev` created the seven schemas and `dev.dw_landing.plants_batches`, owned by the service principal; a second plan changes nothing. `dbt debug --connection` passes from the dev container. Prod is not deployed until Phase 6.
-    - Next: the owner grants the service principal `ALL PRIVILEGES` on both catalogs, next to the one to `account users`, which stays (D4), then runs `dbt debug --connection` in the Airflow container on Windows (Phase 0's "Done when").
+    - The catalogs' grants, done (2026-12-14): `ALL PRIVILEGES` to `account users` and to the service principal, on `dev` and `prod` (D4), read back with `databricks grants get catalog`. The steps for an environment are in `databricks_bundle/README.md`.
+    - Next: the owner runs `dbt debug --connection` in the Airflow container on Windows (Phase 0's "Done when").
 - **Phases 1 to 8:** not started.
 
 ## What is already known (from the docs, read 2026-12-13)
