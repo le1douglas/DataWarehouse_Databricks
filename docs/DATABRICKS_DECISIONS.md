@@ -261,7 +261,7 @@ The row number is a property of the source, and only the source can provide it (
 - **Each source:**
   - a webapp knows its rows and sends the row number as a column of the dataset's own, as D22 allows for "an id the source has of its own". `plants_batches` included, once it has a webapp;
   - an API read by Airflow: the response's order is the source's, and the ingest code records it as it reads;
-  - a file placed by hand: its order is the source's too, but nothing on Databricks reads it, so its load has no row number unless the file carries one as a column. A failure still shows its `row_id`, the field and the text the file sent.
+  - a file placed by hand: either it carries a row number as a column, or its order is irrelevant. A row number is useful to user-facing applications, and uploading a file to Databricks is not one, so a failure that is descriptive but cryptic is enough there: its `row_id`, the field and the text the file sent (owner, 2026-12-14).
 - **The column's name** is set with the first source that sends one, with the webapps (Phase 8). Their failure placement and `ctl_failures__rows` (Phase 3) read it from there.
 - **Consequence:** ingest can be SQL on the warehouse alone, as S1 proposed and D27 decided.
 
