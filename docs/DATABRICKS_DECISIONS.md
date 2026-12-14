@@ -33,6 +33,8 @@ A Declarative Automation Bundle (formerly Asset Bundle), `databricks_bundle/data
 - **`bundle deployment bind`** of a catalog made by hand: not documented for catalogs.
 - **`storage_root` in `__databricks_managed_storage_location`**, the workspace's own external location: an internal path, not documented for this.
 
+The UI's grant dialog does not offer the service principal by its display name (only `account users` came up, 2026-12-14). In SQL a service principal is named by its application ID, the `DATABRICKS_CLIENT_ID`, so the owner grants it in the SQL editor: ``GRANT ALL PRIVILEGES ON CATALOG dev TO `<application id>` ``.
+
 Grants: the bundle sets none. The service principal owns what it deploys (the schemas and volumes) and what dbt and setup's DDL create. The owner, as the catalog's owner, grants itself what it needs inside it in the UI, such as `WRITE VOLUME` on `dw_landing` to upload a file (D8); that keeps the owner's email out of the repo. No deployment `mode`: development mode prefixes every resource's name with `[dev <user>]`, and the names are fixed (D3, D19). Prod's schemas and volumes have `prevent_destroy`.
 
 It does not declare tables: dbt owns the models, and a small SQL DDL run by `setup_warehouse` creates bronze and `ctl_loads`.

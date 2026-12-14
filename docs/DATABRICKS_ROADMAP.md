@@ -19,7 +19,8 @@ Updated as each step is done. A phase is done when its "Done when" is met.
     - Warehouse checks run from the dev container (`dbt show --inline`, or the CLI's `databricks api post /api/2.0/sql/statements`); the owner uses the workspace's SQL editor, and wants to hear if that way of checking turns out hard. Breaking changes are expected while the migration goes: the warehouse only needs to work enough for checks (owner, 2026-12-14).
   - Question 5, cost guard: settled without a measurement. The owner expects Free Edition's fair-use quota to be enough for the migration's work, so it is not measured up front; mind the warehouse time anyway (2026-12-14).
   - The bundle (`databricks_bundle/databricks.yml`, D4), written and validated for dev and prod (2026-12-14): the six `dw_` schemas of dbt and `dw_landing` with the `plants_batches` volume, `prevent_destroy` in prod, no grants, no deployment mode. Its first deploy failed: the bundle cannot create a catalog on default storage, so the owner creates `dev` and `prod` in the UI and grants the service principal `ALL PRIVILEGES` on each (D4).
-    - Next: the owner creates `dev` in the UI, then `databricks bundle deploy -t dev`; then `dbt debug --connection` from the Airflow container, a command the owner runs on Windows (Phase 0's "Done when").
+    - The owner created `dev` and `prod` in the UI (2026-12-14). `databricks bundle deploy -t dev` created the seven schemas and `dev.dw_landing.plants_batches`, owned by the service principal; a second plan changes nothing. `dbt debug --connection` passes from the dev container. Prod is not deployed until Phase 6.
+    - Next: the owner replaces the catalogs' grant to `account users` with one to the service principal (D4), then runs `dbt debug --connection` in the Airflow container on Windows (Phase 0's "Done when").
 - **Phases 1 to 8:** not started.
 
 ## What is already known (from the docs, read 2026-12-13)
