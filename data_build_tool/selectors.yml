@@ -2,7 +2,7 @@
 # changes
 # - no load is open, so silver and gold are created empty and the datasets can load in any order
 # - for now only what runs on databricks: elementary's tables, the seeds, the ref views, plants batches' staging and
-#   silver, and ctl_loads__current. each model joins once its sql is translated from postgres
+#   silver, and the control views. each model joins once its sql is translated from postgres
 #   (docs/DATABRICKS_ROADMAP.md)
 selectors:
   - name: setup
@@ -25,8 +25,8 @@ selectors:
         - method: fqn
           value: slvr_plants_batches
           indirect_selection: cautious
-        - method: fqn
-          value: ctl_loads__current
+        - method: path
+          value: models/control
           indirect_selection: cautious
         # without staging's data tests: they judge a load, and on an empty staging the row counts would fail and skip
         # silver and gold. gold's key tests stay: they pass on empty tables

@@ -215,10 +215,10 @@ curl -s -X POST "$AIRFLOW_API_URL/dags/load_dataset/dagRuns" -H 'Content-Type: a
 ```sql
 select load_id, dataset, state, state_description from dw_control.ctl_loads__current order by recorded_at desc limit 5;
 
-select load_record_number, field, source_value, test_status, test_description
+select row_id, field, source_value, test_status, test_description
 from dw_control.ctl_failures__rows
 where load_id = '<uuid>'
-order by load_record_number;
+order by row_id;
 ```
 
 Each test load stays in dev's bronze (append only). `reset_database` (dev only) empties dev's warehouse afterwards, if you want it clean.

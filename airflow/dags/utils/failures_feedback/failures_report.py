@@ -1,15 +1,15 @@
 # what a load sends back to the webapp that sent its file: the json of load_dataset's task report_failures, its xcom
 # - imported as utils.failures_feedback.failures_report: the dags folder is on the python path
-# - the contract: .scratch/report-failures/spec.md
+# - a failing record is named by its row_id: bronze does not number the file's rows, a row's place is the source's
+#   to give
 # - audit's failures only: the queries keep the tests of stg_<dataset>
+import json
 from itertools import groupby
 from operator import itemgetter
 from typing import Any, TypedDict
 
-from psycopg.rows import dict_row
-
 from utils.control.load_descriptions import read_audit_results
-from utils.database import connect, read_query
+from utils.database import connect, query, read_query
 from utils.failures_feedback.lineage import get_field_cells, read_staging_lineage, split_field
 
 # the queries, in sql/ next to this file
@@ -48,7 +48,7 @@ class RowFailure(TypedDict):
 
 class RecordFailures(TypedDict):
     # one record of the file and every test that failed or warned on it
-    load_record_number: int
+    row_id: str
     failures: list[RowFailure]
 
 
@@ -96,9 +96,9 @@ def _group_by_record(row_failures: list[dict[str, Any]], lineage: dict[str, tupl
     # one element per record, its failures inside
     # - groupby needs the rows sorted by record: the query orders them, fail before warn within one
     records = []
-    for load_record_number, failures in groupby(row_failures, key=itemgetter("load_record_number")):
+    for row_id, failures in groupby(row_failures, key=itemgetter("row_id")):
         failures_of_record = [_make_row_failure(failure, lineage) for failure in failures]
-        records.append(RecordFailures(load_record_number=load_record_number, failures=failures_of_record))
+        records.append(RecordFailures(row_id=row_id, failures=failures_of_record))
     return records
 
 
@@ -106,13 +106,19 @@ def make_report(load_id: str) -> FailuresReport:
     # the load's state when the run ends, and what audit found in it
     # - a load not in ctl_loads raises: ingest broke before recording it, there is nothing to report
     parameters = {"load_id": load_id}
-    with connect() as connection, connection.cursor(row_factory=dict_row) as cursor:
-        load = cursor.execute(_LOAD_STATE, parameters).fetchone()
-        load_failures = cursor.execute(_FAILURES_LOAD, parameters).fetchall()
-        row_failures = cursor.execute(_FAILURES_ROWS, parameters).fetchall()
+    with connect() as connection:
+        loads = query(connection, _LOAD_STATE, parameters)
+        load_failures = query(connection, _FAILURES_LOAD, parameters)
+        row_failures = query(connection, _FAILURES_ROWS, parameters)
         audit_results = read_audit_results(connection, load_id)
-    if load is None:
+    if not loads:
         raise RuntimeError(f"load {load_id}: not in ctl_loads, nothing to report")
+    (load,) = loads
+    # the rows as json objects, stored as text in the warehouse. source_row is null for a row not in bronze
+    for failure in row_failures:
+        for row_name in ("failing_row", "source_row"):
+            if failure[row_name] is not None:
+                failure[row_name] = json.loads(failure[row_name])
 
     # the lineage only when a failure names a field: it reads the compiled staging sql and the database
     lineage = {}

@@ -17,7 +17,7 @@ models:
         description: The load's state now in words, such as 3 data tests failed on 21 rows, 1 file failures. Null
                     when nothing was found to describe it.
       - name: load_uri
-        description: Where the load came from, such as file:///user_files/journal_entries/2026-12-01-morning.csv.
+        description: Where the load came from, such as /Volumes/dev/dw_landing/plants_batches/2026-12-13_batches.csv.
       - name: load_recorded_at
         description: When the load reached its current state.
       - name: test_invocation_id
@@ -31,7 +31,7 @@ models:
       - name: test_description
         description: The message the user sees, the test's meta.description as the project has it now.
       - name: test_output_raw
-        description: Everything the test run returned, a json array in the order Elementary stored it. Null for an
+        description: Everything the test run returned, a json array as text, in the order Elementary stored it. Null for an
                     error or a skip, which return nothing.
       - name: dataset
         description: The dataset of the load, as in brnz_<dataset>.

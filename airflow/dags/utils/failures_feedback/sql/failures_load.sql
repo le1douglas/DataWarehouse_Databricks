@@ -6,7 +6,7 @@ select
     ctl_failures__load.test_description
 from dw_control.ctl_failures__load
 where
-    ctl_failures__load.load_id = %(load_id)s
+    ctl_failures__load.load_id = :load_id
     and ctl_failures__load.model = 'stg_' || ctl_failures__load.dataset
 order by
     case ctl_failures__load.test_status

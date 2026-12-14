@@ -13,7 +13,7 @@ audit_rows as (
         ctl_failures__rows.test_status
     from dw_control.ctl_failures__rows
     where
-        ctl_failures__rows.load_id = %(load_id)s
+        ctl_failures__rows.load_id = :load_id
         and ctl_failures__rows.model = 'stg_' || ctl_failures__rows.dataset
 ),
 
@@ -24,7 +24,7 @@ audit_load as (
         ctl_failures__load.test_status
     from dw_control.ctl_failures__load
     where
-        ctl_failures__load.load_id = %(load_id)s
+        ctl_failures__load.load_id = :load_id
         and ctl_failures__load.model = 'stg_' || ctl_failures__load.dataset
 ),
 
@@ -49,7 +49,8 @@ count_warnings as (
 
 count_failing_rows as (
     select
-        count(distinct row(audit_rows.test_name, audit_rows.field)) as tests,
+        -- a struct, so a test without a field counts too: count(distinct a, b) skips a null
+        count(distinct struct(audit_rows.test_name, audit_rows.field)) as tests,
         count(distinct audit_rows.row_id) as failing_rows
     from audit_rows
     where audit_rows.test_status = 'fail'

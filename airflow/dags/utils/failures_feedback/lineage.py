@@ -23,14 +23,14 @@ def get_staging_lineage(staging_sql: str, file_columns: list[str]) -> dict[str, 
     # - each staging column → its file columns, in file_columns' order
     # - a column made only from the load metadata columns, such as row_id, has none
     # - the bronze table's columns come from here: select_load is a select *
-    query = parse_one(staging_sql, dialect="postgres")
+    query = parse_one(staging_sql, dialect="databricks")
     (bronze,) = [table for table in query.find_all(exp.Table) if table.db == "dw_bronze"]
-    table_columns = {column: "text" for column in (*LOAD_METADATA_COLUMNS, *file_columns)}
+    table_columns = {column: "string" for column in (*LOAD_METADATA_COLUMNS, *file_columns)}
     schema = {bronze.catalog: {bronze.db: {bronze.name: table_columns}}}
     result = {}
     for select in query.selects:
         column = select.alias_or_name
-        root = lineage(column, query, schema=schema, dialect="postgres")
+        root = lineage(column, query, schema=schema, dialect="databricks")
         # the leaves: the bronze table's columns, named <table>.<column>
         leaves = {node.name.split(".")[-1] for node in root.walk() if not node.downstream}
         result[column] = tuple(name for name in file_columns if name in leaves)
