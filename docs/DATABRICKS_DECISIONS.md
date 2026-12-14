@@ -109,6 +109,7 @@ Elementary keeps storing test results and failing rows, and its `*_with_context`
 - **The one gap that touches us:** a test that ends in `error` (a compile or SQL error, as opposed to a failure) is not recorded under Fusion. That is a dbt-fusion issue (#686). `ctl_failures__load` reports three kinds of test that judged the load as a whole: row counts, errors (with their error message) and skips. Only the errors are affected. The load is still refused, because the DAG sees `audit` fail, but `state_description` would not say why. Accepted: no fix is written. Only the description is lost, not the refusal; the reason stays in the `audit` task's log.
 - **Gaps that do not touch us:** source freshness, exposure and group artifacts, compiled code and the failed-row count missing from the artifact tables, Python tests, JSON schema tests. The failure views read none of them.
 - **Not stated anywhere:** Elementary on Databricks *and* dbt v2 together. Each is supported on its own. Nor whether Fusion records skipped tests. The Phase 1 spike settles both.
+- **The Phase 1 spike (dbt 2.0.19, Elementary 0.26.1, 2026-12-14):** both work together, and the gap above did not show. A test that errors is recorded, `status` `error`, with the database's message in `test_results_description`; a skipped test is recorded as `skipped`; a failing test's rows are in `test_result_rows` with `row_id`. So a load refused for an error keeps its reason. A dbt or Elementary upgrade repeats the spike's four tests.
 - **On the [dbt package hub](https://hub.getdbt.com/elementary-data/elementary/latest/)** (read 2026-12-13), 0.26.1 is marked v2 compatible from its `require-dbt-version` only: its parse check has not been run. The releases page gives 11 Oct, without a year.
 
 ## D14. The official dbt VS Code extension (decided, 2026-12-13)
@@ -184,7 +185,8 @@ Not required: sorting or time order (no query orders by `row_id` or takes its `m
 ## D23. dbt's state folders: one per role (decided, 2026-12-13)
 What dbt writes stays in `/dbt-state/<RELEASE>/`, one folder per role, each with its own target and logs, so no dbt command overwrites a manifest or a partial parse that another one reads: `setup-build` (`setup_warehouse`), `load` (the load DAG's builds) and `interactive` (any command that names no target). `metadata-export` goes (D16).
 - **The dbt extension (D14)** uses `interactive`, like a `dbt` command typed in the terminal, as dbt Power User does today.
-- **Not confirmed:** that dbt v2 still takes its target and log paths from `DBT_TARGET_PATH` and `DBT_LOG_PATH` (or their flags), and that the extension reads them from the dev container's environment. Phase 1 checks both.
+- **dbt v2's names** are `DBT_ENGINE_TARGET_PATH` and `DBT_ENGINE_LOG_PATH`, and the flags stay `--target-path` and `--log-path` ([logs](https://docs.getdbt.com/reference/global-configs/logs), updated 2026-12-10). The compose sets the new names. v1's names still work (tried, 2026-12-14), undocumented.
+- **Not confirmed:** that the extension reads them from the dev container's environment. Before they were set it wrote `target/` and `logs/` into `data_build_tool/`.
 
 ## D24. dbt v2 comes in through a requirements file (decided, 2026-12-13)
 dbt v2 is a package in `docker/pipeline/requirements-dbt.in`, locked with `uv pip compile` like every other venv, not a binary added in the Dockerfile.
