@@ -9,7 +9,7 @@ This is a portfolio project on Databricks Free Edition: its limits are accepted,
 ## Progress
 Updated as each step is done. A phase is done when its "Done when" is met.
 
-- **Phase 0, in progress.**
+- **Phase 0, done (2026-12-14).**
   - Question 1, the repo: done. The new repo holds the full history, with the git standards pointed at it (D1, D35).
   - Question 2, sign-in: the service principal and its secret exist, in `.env` and `.env.prod` with the host and the warehouse's HTTP path (2026-12-14, D36). dbt v2 signs in with them (`auth_type: oauth`, `client_id`, `client_secret`), checked with `dbt debug --connection` (2026-12-14, D36).
   - Question 3, what Free Edition allows: done. Catalogs, schemas, volumes and their grants can be created, as the service principal, and `appendOnly` refuses updates and deletes (2026-12-14, D4, D5).
@@ -21,8 +21,9 @@ Updated as each step is done. A phase is done when its "Done when" is met.
   - The bundle (`databricks_bundle/databricks.yml`, D4), written and validated for dev and prod (2026-12-14): the six `dw_` schemas of dbt and `dw_landing` with the `plants_batches` volume, `prevent_destroy` in prod, no grants, no deployment mode. Its first deploy failed: the bundle cannot create a catalog on default storage, so the owner creates `dev` and `prod` in the UI and grants the service principal `ALL PRIVILEGES` on each (D4).
     - The owner created `dev` and `prod` in the UI (2026-12-14). `databricks bundle deploy -t dev` created the seven schemas and `dev.dw_landing.plants_batches`, owned by the service principal; a second plan changes nothing. `dbt debug --connection` passes from the dev container. Prod is not deployed until Phase 6.
     - The catalogs' grants, done (2026-12-14): `ALL PRIVILEGES` to `account users` and to the service principal, on `dev` and `prod` (D4), read back with `databricks grants get catalog`. The steps for an environment are in `databricks_bundle/README.md`.
-    - Next: the owner runs `dbt debug --connection` in the Airflow container on Windows (Phase 0's "Done when").
-- **Phases 1 to 8:** not started.
+    - `dbt debug --connection` passes in the Airflow container too (`airflow-scheduler`, run by the owner on Windows, 2026-12-14).
+- **Phase 1, in progress.**
+- **Phases 2 to 8:** not started.
 
 ## What is already known (from the docs, read 2026-12-13)
 
