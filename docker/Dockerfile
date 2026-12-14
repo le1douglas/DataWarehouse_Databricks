@@ -9,13 +9,13 @@
 #   - uv's cache is a cache mount: kept by the builder between builds, never in the image
 #   - the lock file is a bind mount: read by the install, never in a layer
 # - venv-<name>-pytest: pytest on top of a venv whose code it tests. dev only
-# - venv-dbt-sqlfluff: sqlfluff on top of the dbt venv. dev only
 # - dbt-packages: the dbt packages, from packages.yml and package-lock.yml only
 # - pipeline-deps: the airflow and dbt venvs and the dbt packages, no code. dev's airflow services, with the repo mounted
 # - runtime: pipeline-deps plus the projects. prod's
 # - webapps-deps: the webapps venv, no code. dev's web apps, with the repo mounted
 # - webapps: webapps-deps plus the web apps' code. prod's
 # - dev: every venv, the dbt packages, the dev tools, git and psql. the dev container only
+# - no sqlfluff: dbt v2 lints with dbt lint, in its own binary (D21)
 
 # one base for every image. its env is the pipeline's, which the web apps ignore
 # - by digest, the multi-platform index: every build gets the same base until the digest is changed here, by hand
@@ -85,25 +85,16 @@ RUN --mount=from=uv,source=/uv,target=/bin/uv \
     --mount=type=cache,target=/root/.cache/uv \
     uv pip install --python /opt/venvs/webapps/bin/python -r /tmp/requirements.txt -c /tmp/constraints.txt
 
-# sqlfluff in the dbt venv: its dbt templater imports dbt, so it uses this one instead of a second copy
-# - its lock is compiled against dbt's, and dbt's lock is its constraints: a stale sqlfluff lock fails the build
-#   instead of moving dbt's versions
-FROM venv-dbt AS venv-dbt-sqlfluff
-RUN --mount=from=uv,source=/uv,target=/bin/uv \
-    --mount=type=bind,source=docker/pipeline/requirements-sqlfluff.txt,target=/tmp/requirements.txt \
-    --mount=type=bind,source=docker/pipeline/requirements-dbt.txt,target=/tmp/constraints.txt \
-    --mount=type=cache,target=/root/.cache/uv \
-    uv pip install --python /opt/venvs/dbt/bin/python -r /tmp/requirements.txt -c /tmp/constraints.txt
-
 # the dbt packages, at DBT_PACKAGES_INSTALL_PATH: from packages.yml and package-lock.yml only, so a change to the
 # project does not download them again
 # - a stub project file: its name, and the install path, which dbt reads from the project file only
 # - --project-dir: DBT_PROJECT_DIR (base) names the real project
+# - copied, not bind mounted: dbt v2's deps writes package-lock.yml on every run, and a bind mount is read only. only
+#   DBT_PACKAGES_INSTALL_PATH leaves this stage
 FROM venv-dbt AS dbt-packages
 WORKDIR /tmp/dbt-packages
-RUN --mount=type=bind,source=data_build_tool/packages.yml,target=/tmp/dbt-packages/packages.yml \
-    --mount=type=bind,source=data_build_tool/package-lock.yml,target=/tmp/dbt-packages/package-lock.yml \
-    printf 'name: data_build_tool\nversion: "1.0.0"\nprofile: data_build_tool\npackages-install-path: %s\n' \
+COPY data_build_tool/packages.yml data_build_tool/package-lock.yml ./
+RUN printf 'name: data_build_tool\nversion: "1.0.0"\nprofile: data_build_tool\npackages-install-path: %s\n' \
         "$DBT_PACKAGES_INSTALL_PATH" > dbt_project.yml \
     && dbt deps --project-dir /tmp/dbt-packages
 
@@ -130,7 +121,8 @@ COPY airflow/ /usr/app/airflow/
 # - dbt parse checks the project, so a release that does not parse never becomes an image. it connects to nothing,
 #   but the profile needs every env var: placeholders, for this command only
 # - its target and logs go to a folder removed at once: nothing reads them, each role writes its own (x-dbt-env)
-RUN DBT_HOST=build DBT_PORT=0 DBT_DBNAME=build DBT_USER=build DBT_ENV_SECRET_PASSWORD=build TZ=Europe/Amsterdam \
+# - fails on dbt v2 until the project is migrated (Phases 1 to 4). dev's images do not build this stage
+RUN DATABRICKS_HOST=https://build DATABRICKS_SQL_WAREHOUSE_HTTP_PATH=/build DBT_CATALOG=build TZ=Europe/Amsterdam \
         dbt parse --target-path /tmp/dbt-parse/target --log-path /tmp/dbt-parse/logs \
     && rm -rf /tmp/dbt-parse
 
@@ -156,7 +148,7 @@ FROM webapps-deps AS webapps
 
 COPY python/src/ ./python/src/
 
-# dev: the dev container, from the same venv stages as the other images, plus pytest and sqlfluff
+# dev: the dev container, from the same venv stages as the other images, plus pytest
 # - not from pipeline-deps: its venvs come from the stages with the dev tools
 # - node, Claude Code and pwsh come from the features of .devcontainer/dev/devcontainer.json
 FROM base AS dev
@@ -185,7 +177,7 @@ RUN test -n "$POSTGRES_IMAGE" || { echo "build arg POSTGRES_IMAGE missing: build
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=venv-airflow-pytest /opt/venvs/airflow /opt/venvs/airflow
-COPY --from=venv-dbt-sqlfluff /opt/venvs/dbt /opt/venvs/dbt
+COPY --from=venv-dbt /opt/venvs/dbt /opt/venvs/dbt
 COPY --from=venv-webapps-pytest /opt/venvs/webapps /opt/venvs/webapps
 COPY --from=venv-tools /opt/venvs/tools /opt/venvs/tools
 COPY --from=dbt-packages /opt/dbt-packages /opt/dbt-packages

@@ -53,8 +53,10 @@ x-databricks-env: &databricks_env
   DATABRICKS_CLIENT_SECRET: ${DATABRICKS_CLIENT_SECRET:?set DATABRICKS_CLIENT_SECRET in the env file}
   DATABRICKS_SQL_WAREHOUSE_HTTP_PATH: ${DATABRICKS_SQL_WAREHOUSE_HTTP_PATH:?set DATABRICKS_SQL_WAREHOUSE_HTTP_PATH in the env file}
 
-# dbt's folders, for every airflow component that runs dbt. its connection is databricks' (x-databricks-env)
+# dbt's catalog and folders, for every airflow component that runs dbt. its connection is databricks' (x-databricks-env)
 x-dbt-env: &dbt_env
+  # the environment's catalog, dev or prod (D3): the profile's database
+  DBT_CATALOG: ${DBT_CATALOG:?set DBT_CATALOG in the env file}
   # what dbt writes: one folder per release, so a rollback finds its own unchanged, and per role, so no dbt command
   # overwrites what another reads. the roles:
   # - setup-build: the setup build, the dag setup_warehouse's

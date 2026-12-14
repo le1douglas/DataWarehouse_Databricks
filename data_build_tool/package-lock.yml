@@ -11,7 +11,4 @@ packages:
   - name: elementary
     package: elementary-data/elementary
     version: 0.26.1
-  - name: dbt_constraints
-    package: Snowflake-Labs/dbt_constraints
-    version: 1.0.12
 sha1_hash: 52b0f5eac91444af1ab1a3753fb5eed5fa121238

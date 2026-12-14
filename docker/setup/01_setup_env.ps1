@@ -103,6 +103,8 @@ AIRFLOW_PORT=8090
 # the key the airflow components sign each other's tokens with
 AIRFLOW_JWT_SECRET=$(New-Secret)
 RELEASE=dev
+# the environment's catalog in the workspace (D3)
+DBT_CATALOG=dev
 $devDatabricks
 
 "@
@@ -123,6 +125,8 @@ AIRFLOW_PORT=8091
 AIRFLOW_JWT_SECRET=$(New-Secret)
 # the git tag, the newest when this file was written. prod does not start before its image exists
 RELEASE=$release
+# the environment's catalog in the workspace (D3)
+DBT_CATALOG=prod
 $prodDatabricks
 
 "@

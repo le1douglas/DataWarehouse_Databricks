@@ -10,12 +10,6 @@ vars:
   timezone: "{{ env_var('TZ') }}"
   # failing rows elementary stores per data test: all of them, not the default 5
   test_sample_row_count: -1
-  # on in every dbt run, the package's default, set here so it shows
-  # - before a build: drops the keys of each gold table it rebuilds, and the foreign keys pointing at it
-  # - after it: adds the key of each test that ran in that build, passed and is missing
-  # - a failed publish leaves keys missing: load_dataset's restore_keys adds them back
-  # - nothing in the pipeline relies on the keys: they exist for OpenMetadata, Excel and Power BI
-  dbt_constraints_enabled: true
   # a value the source did not take on purpose: null from staging on (cast_select). the same as NOT_AVAILABLE in
   # python/src/_shared/core/work_in_progress_csv.py
   not_available: "n.a"
