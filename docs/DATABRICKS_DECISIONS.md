@@ -1,0 +1,242 @@
+# Databricks migration: decisions
+
+One entry per decision. **Decided**: settled by the owner. **Proposed**: recommended, not yet confirmed. A fact that comes from vendor docs names the page and the date it was read.
+
+## D0. The brief (decided, 2026-12-13)
+What the owner set out at the start:
+- **A complete migration, built up in phases.** First one dataset, without the webapps.
+- **Airflow stays the orchestrator**, run locally.
+- **dbt v2 runs locally.** The free `dbt` distribution (`pip install dbt`), not the dbt platform. `dbt-oss` is the Apache 2.0 alternative, if the licence ever matters ([upgrading to v2](https://docs.getdbt.com/docs/dbt-versions/core-upgrade/upgrading-to-v2), read 2026-12-13).
+- **The webapps come last**, as Databricks Apps on Lakebase.
+- **Databricks' own docs are the primary source**, because the product changes often.
+
+## D1. The repo (decided, 2026-12-13)
+A new GitHub repo holds the full history (`git push --mirror` from a fresh clone) and has no link to the old one: it is not a fork, has no remote to the old repo and is not a branch of it.
+- Everything carries over: docs, git standards, hooks, rulesets. What no longer applies is deleted as the migration goes, not up front.
+
+## D2. The first dataset (decided, 2026-12-13)
+`plants_batches`, the simpler of the two: it has no gold fact and no `reading_status` rules.
+
+## D3. Environments (decided, 2026-12-13)
+There is one Free Edition workspace, so dev and prod are two catalogs in it, named `dev` and `prod` (owner, 2026-12-13). The name needs no dbt macro: the catalog is the profile's `catalog`, from `DBT_CATALOG`, and only schema names go through `generate_schema_name` (D19). The `dw_` prefix was left out knowingly: the metastore is shared by the whole account, so another project in the same workspace would need catalog names of its own.
+- Databricks normally gives each environment its own workspace. Free Edition allows only one ([limitations](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations), read 2026-12-13).
+- Dev and prod share one SQL warehouse, one daily quota, and possibly one identity that can write both. That is accepted: this is a portfolio project, and prod is not a real production environment.
+- dbt keeps its single target. The catalog comes from an environment variable in compose (`DBT_CATALOG`), the way the database does today.
+
+## D4. Workspace objects as code: bundles (decided, 2026-12-13)
+A Declarative Automation Bundle (formerly Asset Bundle), deployed from the dev container with `databricks bundle deploy -t <dev|prod>`, declares:
+- now: the catalogs, schemas and landing volume, with their grants;
+- later: the Databricks Apps and the Lakebase project.
+
+It does not declare tables: dbt owns the models, and a small SQL DDL run by `setup_warehouse` creates bronze and `ctl_loads`.
+
+From the docs ([bundle resources](https://docs.databricks.com/aws/en/dev-tools/bundles/resources), [direct engine](https://docs.databricks.com/aws/en/dev-tools/bundles/direct), read 2026-12-13):
+- Catalogs, schemas, volumes, Apps and Lakebase projects (`postgres_projects`) are all bundle resources.
+- A catalog takes a `grants` key. Whether a schema or a volume takes one too is not confirmed: Phase 0 checks it.
+- Catalogs need the "direct" deployment engine. Since Databricks CLI 1.20.0 it is the only engine: the Terraform one was removed.
+
+## D5. Managed tables (decided, 2026-12-13)
+Every table is a Unity Catalog managed table. Bronze and `ctl_loads` are append-only: they are created with `delta.appendOnly = true`, so the platform refuses an `UPDATE` or `DELETE`, where today append-only is only a convention. "Append-only tables don't allow deleting existing records or updating existing values" ([table properties](https://docs.databricks.com/aws/en/delta/table-properties), read 2026-12-13).
+
+Catalog commits are not needed: D9's transaction was replaced by D30. To verify in Phase 0: does the Free Edition warehouse support `appendOnly`?
+
+## D6. Airflow's metadata database (decided, 2026-12-13)
+It is Airflow's concern, not the warehouse's. Airflow requires PostgreSQL or MySQL in production, not its default SQLite ([database backend](https://airflow.apache.org/docs/apache-airflow/stable/howto/set-up-database.html), read 2026-12-13).
+- **Our own compose, with the `apache/airflow` image**, as today. The Postgres service is taken from Airflow's documented `docker-compose.yaml` ([Airflow in Docker](https://airflow.apache.org/docs/apache-airflow/stable/howto/docker-compose/index.html), read 2026-12-13). That file runs Celery with Redis; we keep the LocalExecutor and take only its database.
+- **Used by Airflow alone.** Nothing of the warehouse lives in it, Elementary included: Elementary's tables are dbt models in the environment's catalog. The warehouse's Postgres, its `postgres-init` and the port published for Excel go.
+- **Not the Astro CLI.** Its convenience (a compose kept for us, Astronomer's runtime image, development commands) does not outweigh a fixed project layout and the undocumented dev and prod stacks side by side, and our compose already does what Airflow's documented one does.
+
+## D7. Observability is deterministic (decided, 2026-12-13)
+Observability means a complete record of every test result of every run, queryable afterwards. It comes from Elementary (D13). Databricks' data quality monitoring is not used for it: it is anomaly detection, a learned guess about whether a table is late or short of rows ([data quality monitoring](https://docs.databricks.com/aws/en/data-governance/unity-catalog/data-quality-monitoring/), read 2026-12-13).
+
+## D8. Files land in the landing volume (decided, 2026-12-13)
+A person puts a file straight into the landing volume, for example through the Databricks UI, and `file_path` points into the volume. There is no local user files folder and no mount for it.
+
+**Where it is** (decided, 2026-12-13): a schema of its own, `dw_landing`, with one volume per dataset, named after it: `/Volumes/<catalog>/dw_landing/<dataset>/<file>`, for example `/Volumes/dev/dw_landing/plants_batches/2026-12-13_batches.csv`. Each dataset is a Unity Catalog object, not a folder. Bronze's schema holds only tables. Grants are per schema, or per volume if a dataset ever needs its own. The bundle (D4) declares the schema and every volume, so adding a dataset adds its volume to the bundle and a deploy (a step for `docs/ADDING_A_DATASET.md`, Phase 5). dbt never writes there.
+
+**The DAG takes a file name, not a path** (decided, 2026-12-13): `load_dataset`'s params are `dataset` and `file_name`, and `ingest` builds `/Volumes/<catalog>/dw_landing/<dataset>/<file_name>`, the catalog from the environment (D3). The dataset is named once, so the path cannot contradict it: a file in another dataset's volume cannot be loaded under this one. Before the path is used, `ingest` refuses (`refused_at_ingest`, the reason in `state_description`) a `dataset` that is not known, a `file_name` that is not a bare name (empty, holding a `/`, or `.` or `..`, which would reach another volume), and a file that does not exist (`content_hash` null, as a bad path today). The path reaches SQL as a bound parameter of the connector, never pasted into the SQL text. To check in Phase 2 (S1): that `read_files` takes its path as a parameter.
+
+Replaced by D27 (2026-12-13): ingest's work runs on Databricks, and a file stays where it was put, a refused one too. The earlier proposal, pandas reading the file on the local machine and writing an all-text copy back, is dropped.
+
+Later, once the webapps are on Lakebase (Phase 8), there is no CSV: a submission's rows are copied into bronze from the Lakebase database, registered in Unity Catalog as a read-only catalog, and bronze stays the record.
+
+## D9. Ingest is one transaction (proposed, replaced by D30 on 2026-12-13)
+Kept for the record: D30 gives the same guarantee without a transaction.
+
+The bronze rows and the `landed` row are written in one `BEGIN ATOMIC … END` ([transactions](https://docs.databricks.com/aws/en/transactions/), read 2026-12-13). From the docs:
+- Every table a transaction writes must be a managed table with catalog commits, created with `delta.feature.catalogManaged = 'supported'` ([catalog commits](https://docs.databricks.com/aws/en/tables/features/catalog-commits), read 2026-12-13). `CREATE OR REPLACE TABLE` cannot switch it on. The page links a release note, "All Unity Catalog managed tables will be upgraded to catalog commits": whether it is already on by default is not stated.
+- DDL (`CREATE`, `ALTER`, `DROP TABLE`) cannot run inside a transaction.
+- Transactions run on SQL warehouses, and from the Python SQL connector with `autocommit=False`.
+- Databricks' example reads `read_files` inside a transaction with `allow_nontransactional_read => 'true'` (D8).
+
+## D10. Gold's keys (proposed)
+Gold's keys are Unity Catalog's informational PK/FK constraints, declared by dbt v2 model contracts: recorded, not enforced ([constraints](https://docs.databricks.com/aws/en/tables/constraints), read 2026-12-13).
+- **Why informational is enough:** the keys are not there to enforce anything, since the relationships are tested before they reach gold. They exist so that the readers' integrations (Excel, Power BI) and the ERD find them. On Postgres that meant real keys, hence `dbt_constraints`. On Databricks the declared keys are what the downstream tools read: "Publish to Power BI" keeps foreign key relationships in the published dataset (Phase 7).
+- **`dbt_constraints` is dropped.** It does not support Databricks: its [README](https://github.com/Snowflake-Labs/dbt_constraints) (read 2026-12-13) lists Snowflake, PostgreSQL, Oracle, Redshift, BigQuery and Vertica only. `restore_keys` goes with it.
+- **Not confirmed:** dbt's [constraints](https://docs.getdbt.com/reference/resource-properties/constraints) page (read 2026-12-13) lists only `not null` and `check` for Databricks. A Phase 4 spike checks whether a contract creates `primary_key` and `foreign_key`. If it does not, the owner decides what to do.
+
+D15's ERD is drawn from these constraints, and D16's expected end of `refresh_gold` depends on them.
+
+## D11. Postgres workarounds dropped (decided, 2026-12-13)
+- `unique_key_index`: Databricks has no indexes. Liquid clustering is used only if it is needed.
+- The reason behind "`dbt build`, never `dbt run`": Postgres drops dependent views with `CASCADE`, Databricks does not. `build` stays, because it runs the tests.
+- `reset_database` no longer closes connections: it drops the dev catalog's schemas, then runs setup.
+- The `publish` pool of one slot stays. It now keeps two `MERGE`s from conflicting and keeps the work under Free Edition's 5 concurrent tasks.
+
+## D12. Databricks features not adopted (decided, 2026-12-13)
+Lakeflow pipelines and their built-in data-quality rules, Lakeflow Jobs and Auto Loader. They are built for continuous, automatic ingestion. Here a load is started by hand, one file at a time, can be refused, and runs through dbt and Airflow.
+
+## D13. Elementary stays (decided, 2026-12-13)
+Elementary keeps storing test results and failing rows, and its `*_with_context` tests stay. We will not write our own versions of them. Its support for dbt v2 (Fusion) is beta, from package 0.20; the project already uses 0.26.1, the latest (released 11 Oct). Source: [Elementary and dbt Fusion](https://docs.elementary-data.com/oss/integrations/dbt-fusion), [releases](https://github.com/elementary-data/dbt-data-reliability/releases), both read 2026-12-13.
+- **The one gap that touches us:** a test that ends in `error` (a compile or SQL error, as opposed to a failure) is not recorded under Fusion. That is a dbt-fusion issue (#686). `ctl_failures__load` reports three kinds of test that judged the load as a whole: row counts, errors (with their error message) and skips. Only the errors are affected. The load is still refused, because the DAG sees `audit` fail, but `state_description` would not say why. Accepted: no fix is written. Only the description is lost, not the refusal; the reason stays in the `audit` task's log.
+- **Gaps that do not touch us:** source freshness, exposure and group artifacts, compiled code and the failed-row count missing from the artifact tables, Python tests, JSON schema tests. The failure views read none of them.
+- **Not stated anywhere:** Elementary on Databricks *and* dbt v2 together. Each is supported on its own. Nor whether Fusion records skipped tests. The Phase 1 spike settles both.
+- **On the [dbt package hub](https://hub.getdbt.com/elementary-data/elementary/latest/)** (read 2026-12-13), 0.26.1 is marked v2 compatible from its `require-dbt-version` only: its parse check has not been run. The releases page gives 11 Oct, without a year.
+
+## D14. The official dbt VS Code extension (decided, 2026-12-13)
+dbt Labs' extension (publisher dbt Labs) replaces dbt Power User in the dev container. It is free, and signing in to a dbt platform account is optional: only a few features need it, such as comparing changes in development ([install the extension](https://docs.getdbt.com/docs/install-dbt-extension), read 2026-12-13).
+- It needs a `profiles.yml`, which the project already has.
+- It can download and manage its own dbt v2. Instead it uses the dbt v2 of the dev image, set in its `dbt.fusionPath` setting ([configure the extension](https://docs.getdbt.com/docs/configure-dbt-extension), read 2026-12-13), so the extension, `dbt` in the terminal and the DAGs run one version.
+- Not confirmed: that it refuses a dbt version outside a supported range. The docs mention only a manifest of known-bad releases (`dbt.badReleasesManifestPath`).
+- Its licence is the dbt Product License Agreement ([about the extension](https://docs.getdbt.com/docs/about-dbt-extension), read 2026-12-13).
+
+## D15. The ERD comes from Databricks (decided, 2026-12-13)
+dbterd and its VS Code extension go. Gold's entity relationship diagram is the one Catalog Explorer draws from the PK/FK constraints declared in Unity Catalog ([ERD](https://docs.databricks.com/aws/en/catalog-explorer/entity-relationship-diagram), read 2026-12-13), so it depends on D10 declaring them. The ERD page says it shows the primary and foreign key relationships, from any table that has a foreign key constraint; it does not say whether keys that are not enforced appear (Phase 7 checks). `DBT_METADATA_EXPORT_DIR`, the environment variable for `refresh_gold`'s state folder, goes with that folder (D16).
+
+## D16. No OpenMetadata (decided, 2026-12-13)
+OpenMetadata is not part of the Databricks project. Its catalog, lineage and ERD are Unity Catalog's (D15).
+- The `/dbt-state/metadata-export` folder goes. It held `refresh_gold`'s results for OpenMetadata and the ERD.
+- `refresh_gold` loses one of its reasons: it ran before an OpenMetadata ingestion. Its others were a new Excel or Power BI model, and adding back gold's keys. If D10 holds, the keys need no adding back, and `publish` already rebuilds gold (`slvr_<dataset>+`). Expected (2026-12-13): `refresh_gold` is dropped, along with `restore_keys`. Phase 4 confirms it once gold's keys exist as D10 proposes.
+
+## D17. The webapps until Phase 8 (decided, 2026-12-13)
+The webapps do not work until Phase 8. Their code stays in the repo, untouched, and their container leaves the compose until then. Loads are tested with files placed by hand in the landing volume (D8).
+
+## D18. The dev container stays (decided, 2026-12-13)
+It remains the one place that holds the images' tool versions, so `dbt`, `pytest` and the rest run by hand at the versions the DAGs use, with Claude Code inside. It is changed for Databricks (Phase 0): no Postgres, no user files mount, the Databricks CLI added, and the extensions of D14 and D15.
+
+## D19. Schema names: dbt's default (decided, 2026-12-13)
+No `generate_schema_name` macro. dbt's default names a schema `<target schema>_<custom schema>`, so with the target schema `dw` the schemas are `dev.dw_bronze`, `dev.dw_silver`, `dev.dw_gold`, `dev.dw_control`, `dev.dw_elementary`, `dev.dw_seeds`, the same names as today, in each environment's catalog. The bundle (D4) declares the schemas under these names. One more schema, `dw_landing` (D8), is the bundle's alone: it holds the landing volumes, one per dataset, no dbt model, and follows the same naming.
+
+## D20. What `setup_warehouse` does (decided, 2026-12-13)
+It stays, and takes over what `postgres-init` did for the warehouse.
+- **The bundle (D4):** the catalogs, the schemas, the volume and the grants. It manages workspace objects; it creates no tables and cannot run the local dbt.
+- **`setup_warehouse`:** first the SQL DDL of the tables Python writes and dbt doesn't create (bronze and `ctl_loads`, D5), then the setup build as today (`dbt build --selector setup`). The setup build creates every model, the seeds and Elementary's tables, empty, before the first load.
+
+Why the setup build is still needed, though no reason came from Postgres: a load builds only `stg_<dataset>` (`audit`) and `slvr_<dataset>+` (`publish`), and nothing else ever builds the rest.
+- **Elementary's tables:** its on-run-end hook writes to them from the first load's `audit` on.
+- **The refs and seeds:** staging's tests read them (`stg_plants_batches` checks `room` against `ref_rooms`, from `seed_rooms`), but they are not upstream of staging.
+- **The control views** (`ctl_loads__current`, `ctl_failures__*`): the DAG reads them for `state_description`, and no load builds them.
+- **Silver and gold exist before any data**, so datasets load in any order.
+- **A changed seed, ref or control view** is rebuilt only by the setup build.
+
+Widening every load's selection instead would rebuild what rarely changes on every load, against the daily quota. The selector's comment that one dbt process creates each schema once no longer applies: the bundle creates the schemas.
+
+## D21. `dbt lint` replaces SQLFluff (decided, 2026-12-13)
+SQLFluff is not natively compatible with dbt v2: it works only through the v1 templater ([upgrading to v2](https://docs.getdbt.com/docs/dbt-versions/core-upgrade/upgrading-to-v2), read 2026-12-13). `dbt lint` takes its place, and SQLFluff, its requirements file and its venv go.
+
+## D22. Ids are given by the pipeline, never by the source (decided, 2026-12-13)
+**The principle (decided):** `load_id` and `row_id` are given by the pipeline when the data arrives. A source never sends them or generates them: uploading a file, an app's submission or an API response is enough. An id the source has of its own, such as an app's row id in Lakebase, comes in as an ordinary column.
+
+**`load_id` (decided):** uuid v7 from Python, `uuid.uuid7()` (Python 3.14, the images' Python), made where the load starts, today the DAG. Databricks' `uuid()` does not state its version, and no v7 function was found in its docs ([uuid](https://docs.databricks.com/aws/en/sql/language-manual/functions/uuid), read 2026-12-13).
+- **Why v7, not v4:** nothing needs `load_id` to sort for correctness, but every `audit` and `publish` reads bronze with `where load_id = <the load>`, on the one table that grows forever. A fresh load is one `INSERT`, so its files hold that load alone, and data skipping (per-file min and max, [data skipping](https://docs.databricks.com/aws/en/delta/data-skipping), read 2026-12-13) finds them with either version. Once OPTIMIZE or predictive optimization merges bronze's small files, a merged file holds neighbouring loads under v7 and keeps a narrow range; under v4 it holds random loads, its range spans nearly every id, and each load's staging reads most of bronze. Whether predictive optimization runs on Free Edition is not checked.
+- **Also:** the composite `row_id` takes its order from `load_id`. Keeping v7 costs nothing: one `uuid.uuid7()` per load.
+- **To translate:** `ctl_loads__current` ends with `order by load_id`, a side effect of `distinct on`, which shows the loads in arrival order only because they are v7. On Databricks it orders by `recorded_at`.
+
+**`row_id` (decided, 2026-12-13): Databricks' `uuid()`, apparently v4**, given in the `INSERT` that fills bronze. It meets every requirement below and gives up only sorting, which nothing needs for correctness; the cost is a full scan for a lookup by `row_id` alone (performance note). Its docs do not state the version; any random UUID meets the requirements. The earlier plan, Python generating one per row at ingest, no longer works for a CSV: under D27 the rows go from the volume to bronze inside Databricks, and never pass through Python. The candidates weighed:
+- **Composite**, `load_id` + the row's place in the file: SQL, nothing to generate, sorts by load and then by file order. Not a UUID.
+- **v7 built in SQL**, from its bit layout ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)): a real UUID. `current_timestamp()` is one value per query, so every row of a load shares the millisecond; file order needs `load_record_number` in the 12 counter bits (at most 4096 rows).
+- **A Python job on serverless** that every load goes through: a real v7 in file order, for every route. It adds a job to the bundle, a start-and-wait step in the DAG, and a second kind of compute (see S1). To check: serverless's Python version, for `uuid.uuid7()`.
+- **Databricks' `uuid()`** (apparently v4): the simplest, and it meets every requirement below. It gives up only sorting, see the performance note. **Chosen.**
+
+`load_record_number` still needs the row's place in the file from `read_files` (S1): the failure views and the webapps' review grid read it.
+
+**What `row_id` must satisfy** (from the Postgres codebase, read 2026-12-13):
+1. **Unique across every bronze table and every load,** not only within a dataset. `ctl_failures__rows` joins a failing row to a `union all` of every `brnz_` table, and to `brnz_load_metadata_columns`, on `row_id` alone. This rules out an identity column, which numbers each table on its own.
+2. **New on every arrival:** a row sent again, and two identical rows in one file, get different ids. `warn_overwritten_rows` finds a replaced silver row by `latest.row_id <> replaced.row_id`, and `unique_columns_in_load_and_silver` tells a duplicate from the row itself by `mine.row_id <> other.row_id`. This rules out a hash of the row's content: a file sent again would keep its ids, and the replaced-rows warning and count would stay silent.
+3. **Never changed from bronze to gold:** `cast_select` passes it through, staging's and gold's step CTEs join back on it (at most one row per `row_id` each), silver is staging's rows unchanged, and gold keeps it as a unique key to trace a row back.
+4. **The same string after Elementary's JSON:** a failing row is stored as JSON in `test_result_rows` and read back with `->> 'row_id'`, then compared with bronze's value, so the id has one fixed format. The column is named `row_id` in every row a test returns: `ctl_failures` sets `is_single_row` by that key's presence.
+5. **Not null, given by the pipeline** (the principle above).
+
+Not required: sorting or time order (no query orders by `row_id` or takes its `min` or `max`; silver's "newest load wins" comes from one load per build), and the UUID format (only the DDL's `UUID` type, the `::uuid` cast in `ctl_failures__rows` and `data_type: uuid` in the yml use it, all `STRING` on Databricks). The review grid in the webapps does not read `row_id`: it places failures by `load_record_number`, which must stay the row's place in the file, 1 for the first row after the header.
+
+**Performance of v4 against v7:** Databricks has no indexes, so joins on `row_id` (hash joins), silver's replace (on the business key), gold's readers and appends cost the same with either. The difference is a lookup by `row_id` alone, as `ctl_failures__rows` does: under v7 a load's ids share a time prefix, each file covers a narrow range and data skipping reads about one file; under v4 every file's range spans nearly all ids and the lookup scans the whole table, slower as bronze grows. Two ways to soften v4: add `load_id` to the lookup, which skips by load whatever `row_id` is (and helps v7 too), or liquid clustering on `row_id`, which rewrites files against the quota. String statistics are truncated ([data skipping](https://docs.databricks.com/aws/en/delta/data-skipping)); v7's time prefix comes first and survives it. On Postgres the cost of v4 was larger, random inserts into the primary key's B-tree, which is why bronze used v7 there.
+
+**Type:** Databricks has no UUID type, so both are `STRING`. Lakebase is Postgres 18 (owner, 2026-12-13), which has `uuidv7()`, but by the principle the app's table does not make `row_id`.
+
+## D23. dbt's state folders: one per role (decided, 2026-12-13)
+What dbt writes stays in `/dbt-state/<RELEASE>/`, one folder per role, each with its own target and logs, so no dbt command overwrites a manifest or a partial parse that another one reads: `setup-build` (`setup_warehouse`), `load` (the load DAG's builds) and `interactive` (any command that names no target). `metadata-export` goes (D16).
+- **The dbt extension (D14)** uses `interactive`, like a `dbt` command typed in the terminal, as dbt Power User does today.
+- **Not confirmed:** that dbt v2 still takes its target and log paths from `DBT_TARGET_PATH` and `DBT_LOG_PATH` (or their flags), and that the extension reads them from the dev container's environment. Phase 1 checks both.
+
+## D24. dbt v2 comes in through a requirements file (decided, 2026-12-13)
+dbt v2 is a package in `docker/pipeline/requirements-dbt.in`, locked with `uv pip compile` like every other venv, not a binary added in the Dockerfile.
+
+## D25. Power BI Desktop (decided, 2026-12-13)
+Power BI is used through Power BI Desktop. Nothing is published to the Power BI service, so its Premium or Fabric capacity is not needed. "Publish to Power BI", which D10 names as the reader that keeps foreign key relationships, is therefore not used: whether Desktop imports relationships from Unity Catalog's keys is still open (Phase 7). D10's other reason, the ERD (D15), is unaffected.
+
+## D26. The Databricks credential is in `.env` (decided, 2026-12-13)
+Which credential is open (Phase 0, question 2): the owner prefers OAuth M2M with a service principal, Databricks' recommendation, over a personal access token, if Free Edition and dbt v2 allow it.
+
+The token that Airflow, dbt and the Databricks CLI use to reach Databricks is kept in `.env`. A Databricks secret cannot hold it: a local process must already be signed in to read one. Secret scopes are for credentials that something running inside Databricks needs, such as an app in Phase 8 ([secrets](https://docs.databricks.com/aws/en/security/secrets/), read 2026-12-13).
+
+## D27. The load does not depend on how data reaches bronze (decided, 2026-12-13)
+Whatever the source (an app submission, a CSV uploaded by the engineer, an API later), a load is the same: a `load_id`, its states in `ctl_loads`, `audit`, `publish`, and refused if it fails its tests. Only the step that fills bronze depends on the source.
+- **`refused_at_ingest` stays**, with its reason in `state_description`, for every source: an engineer's upload can be wrong too, and an API's schema can drift. A CSV keeps the header check and the loaded-before check.
+- **Until Phase 8**, the CSV uploaded by the engineer through the Databricks UI is the only source, a temporary version built in Phase 2.
+- **From the app (Phase 8):** a "done" button ends a submission and starts its load, from ingest to publish, with no one starting it by hand (owner, 2026-12-13). How the app, on Databricks, reaches the local Airflow is D28.
+- **Ingest's work runs on Databricks** (decided, 2026-12-13): SQL on the warehouse, or a serverless job that Airflow starts and waits for, so a file never travels to the local machine. Airflow still orchestrates the whole load, one DAG run from ingest to publish. Which of the two is Phase 2's.
+- **A file stays where it was put** (decided, 2026-12-13), loaded or refused. It does not move.
+- **The loaded-before check is a hash of what arrived, for every source** (decided, 2026-12-13): `ctl_loads.content_hash`, checked by `ingest` as today, so the source provides nothing for it. A CSV is its file's bytes. An app submission (Phase 8) is a hash of its rows, computed by ingest's SQL from the Lakebase catalog before the copy into bronze: each row with `brnz_<dataset>`'s columns in a fixed order, the rows in their submission order, then `sha2`. The order must be explicit (an ordered aggregation), or the same submission could hash differently.
+- **No fallback is built in advance** (2026-12-13): if `read_files` does not work, the owner decides then what replaces it. There is no transaction around it (D30).
+
+## D28. How the app starts a load (deferred to Phase 8, 2026-12-13)
+The owner is not convinced by the idea below; it is decided in Phase 8, with the webapps. Only the requirement is settled (D27). The app cannot call the local Airflow. An idea, not proposed: "done" writes a request file for the submission into a volume, and Airflow checks that folder every minute through the Files API and starts `load_dataset` for each request.
+- **Why:** listing a folder is a REST call and should need no SQL warehouse, so waiting costs no quota. Polling the warehouse or Lakebase would keep it awake or wake it from scale-to-zero.
+- **Accepted consequence:** loads run only while the local Airflow is up. Requests made while it is down wait in the folder.
+- **To check:** that an app can write to a volume (volumes are a resource type an app can be given), and that the Files API lists a folder without starting compute.
+
+## D29. Excel stays a reader (decided, 2026-12-13)
+Excel may read gold, next to Power BI Desktop (D25). Phase 7 keeps both.
+
+## D30. Ingest writes bronze first, then `landed` (decided, 2026-12-13)
+No transaction: ingest writes the file's rows into bronze in one `INSERT` (one Delta commit), and only after it succeeds, the load's `landed` row in `ctl_loads`. It replaces D9.
+- **The guarantee is the same:** a `landed` row never exists without its rows.
+- **If ingest stops between the two writes,** bronze holds rows whose `load_id` has no row in `ctl_loads`. Nothing reads them: staging selects only the load the DAG names, and the failure views join through `ctl_loads__current`. They stay in bronze as a record of what arrived, as bronze's rows always do. The loaded-before check finds no load for the file, so it can be sent again, under a new `load_id`.
+- **What goes with the transaction:** catalog commits on bronze and `ctl_loads` (D5), `allow_nontransactional_read` on `read_files`, and Phase 8's question whether `BEGIN ATOMIC` can read from a Lakebase catalog.
+- **Unchanged:** a load that stops after `landed` stays open and blocks only the same file, until a person ends it.
+
+## D31. Time zones: the system in UTC, the data in Amsterdam (decided, 2026-12-13)
+- **System default, UTC:** the SQL warehouse's and dbt's session time zone.
+- **Data default, `Europe/Amsterdam`:** every datetime carries its zone, or staging adds the `timezone` var (`Europe/Amsterdam`) to it explicitly, as `cast_select` does today, with a warning every time the assumption is made. Parsing then never depends on a session setting.
+- **Consequence:** a `TIMESTAMP` is an instant, and taking its day (`to_date`, `date_trunc`) gives the UTC day. Every day in silver and gold is `local_date`, the day as the source wrote it, never a timestamp's day, so the rules already avoid this. Phase 5 checks gold's models for it, the date spine of `fct_journal_entries__daily` included.
+
+## D32. Silver is written with `merge` (decided, 2026-12-13)
+Silver's incremental strategy is `merge` on `unique_key`, Databricks' default, in place of Postgres' `delete+insert`. The result is the same: audit's tests guarantee the keys are unique within a load, so each key of the load matches at most one row of silver. The replaced-row warning does not depend on it: `warn_overwritten_rows` is a test on staging, run by `audit`, and the count of replaced rows still reaches the published row's `state_description`.
+
+## D33. Bronze's metadata columns: no parent table (decided, 2026-12-13)
+Databricks has no table inheritance, so `brnz_load_metadata_columns` goes, with no view in its place.
+- **Each bronze table declares `row_id`, `load_id` and `load_record_number` itself**, in its DDL. The list must agree with `LOAD_METADATA_COLUMNS` (`database.py`) and the `load_metadata_columns` var, as today.
+- **The parent had one reader,** `ctl_failures__rows`, for a failing row's `load_record_number`. The model already unions every `brnz_` table, found by pattern (`collect_source_rows`), so that union also returns `load_record_number`, and the `brnz_load_metadata_columns` source goes. A new dataset is still picked up with nothing to add.
+- `docs/CODING_STANDARDS.md` and `docs/ADDING_A_DATASET.md` lose `INHERITS` when bronze's DDL is ported (Phase 2).
+
+## D34. Airflow reaches Databricks through the Databricks provider (decided, 2026-12-13)
+`apache-airflow-providers-databricks`, Airflow's official package for Databricks, in place of psycopg: its `DatabricksSqlHook` in Python tasks (`ingest`, the `ctl_loads` writes, the failure reports), its `DatabricksSqlOperator` for a task that is SQL alone. The dbt tasks stay `BashOperator`s, by design: Airflow's dbt provider (`apache-airflow-providers-dbt-cloud`) only triggers jobs on the dbt platform, and Astronomer's Cosmos, the known option for local dbt, makes one task per model, where `audit` and `publish` are one `dbt build` each. The credential stays in `.env` (D26): Airflow reads the connection from an environment variable (`AIRFLOW_CONN_DATABRICKS_DEFAULT`) built from it. The provider's job operators (`DatabricksRunNowOperator`, `DatabricksSubmitRunOperator`) are there if a job is ever chosen (S1). The provider goes in `requirements-airflow.in` (D24's way).
+
+## Possible simplifications
+Not decided. Each one is checked against the docs and settled in the phase named.
+
+### S1. Ingest as SQL on the warehouse, not a serverless job (Phase 2)
+D27 leaves the choice open. SQL on the warehouse goes through the connector Airflow already uses. A serverless job would add a job resource to the bundle, code deployed to the workspace, and a start-and-wait loop in the DAG. All of ingest's work may be SQL:
+- **sha256:** `read_files` with `format => 'binaryFile'`, and `sha2(content, 256)`.
+- **Header check:** the file's first line, compared with `brnz_<dataset>`'s columns.
+- **Into bronze:** `INSERT … SELECT FROM read_files(...)`, every column as text.
+
+To check first: whether `read_files` gives a CSV row's place in the file (for example `_metadata.row_index`). `load_record_number` depends on it. If it does not, that is a reason for the job, and the owner decides.
+
+### S2. One Airflow stack for dev and prod (after the migration)
+For now the two stacks stay (owner, 2026-12-13): prod keeps running only code from a git tag as a separate build. This is reconsidered once the migration is finished.
+
+Today dev and prod are separate local stacks. With the environments as catalogs (D3), one Airflow could take the catalog as a parameter, which halves the compose, the images and the setup scripts. The cost is that "prod runs only code from a git tag" stops being a separate build and becomes a convention. Only worth it if that guarantee can be kept another way: a safeguard is not dropped because only the engineer runs prod.
+
+## Open
+D10 waits for confirmation (Phase 4). D28 is deferred to Phase 8.
