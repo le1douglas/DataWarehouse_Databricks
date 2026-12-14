@@ -67,7 +67,7 @@ Claude copies the form to `docs/datasets/<DATASET>.md`, fills in what the sample
 #### The content
 
 - **Grain**: what one row is (a plants batch; a reading at one position at one time), in each layer when it changes (GroSens: per submission in bronze, per day in silver).
-- **Each column**: what it means, its type (`text`, `integer`, `numeric`, `date`, `timestamptz`, `boolean`), its unit, its allowed values or range, whether it may be empty, and its precision in gold, next to its range: the range's ends, rounded to gold's precision, must stay inside the range.
+- **Each column**: what it means, its type (`string`, `int`, `decimal`, `date`, `timestamp`, `boolean`), its unit, its allowed values or range, whether it may be empty, and its precision in gold, next to its range: the range's ends, rounded to gold's precision, must stay inside the range.
 - **Dates and times**: the format as sent. A time without a zone is assumed `Europe/Amsterdam`, with a warning every time that is not true (CLAUDE.md, Data rules). Which day counts: for a datetime, the day as the source wrote it, `local_date`.
 - **Empty and `n.a`**: what each means, and where each is allowed. Both become null. So does a value that cannot be cast, without a word where null is allowed (`docs/REMINDERS.md`): the writer refuses it, until staging does.
 - **Decimal separator**: `.` is the only one staging reads.
@@ -93,7 +93,7 @@ Claude copies the form to `docs/datasets/<DATASET>.md`, fills in what the sample
 
 - **Readers**: who reads it and how (Excel, Power BI, an app, OpenMetadata).
 - **Gold**: a dimension (it describes a thing: `dim_plants_batches`) or a fact (it records what happened: `fct_journal_entries`), and which rows reach it. A web app's: every row, skipped included, with `reading_status` (journal entries, GroSens).
-- **Precision in gold**: times truncated, decimals rounded (`journal_entries`: to the second, `numeric(4,2)`).
+- **Precision in gold**: times truncated, decimals rounded (`journal_entries`: to the second, `decimal(4,2)`). Silver keeps 2 decimals already, as staging's decimals are `decimal(10,2)`: a dataset that needs more revisits that choice.
 - **Existing gold models it changes**: as `plants_batches` gives `fct_journal_entries` its `pp_number`, as GroSens fills the daily sheet's placeholders. For each: what it shows when only one of its datasets has rows.
 - **Messages**: who fixes a refused file, and the words they know: each data test's `description` is what they read.
 
@@ -155,7 +155,7 @@ The only code written for one source. `docs/CODING_STANDARDS.md` (Naming) holds 
 - a `dd/mm/yyyy` date: reordered to ISO before the cast, as `reorder_dates`. `docs/REMINDERS.md` says this becomes a macro when a second dataset needs it: decide then.
 - last: `{{ cast_select("<last cte>") }}`, which keeps only the yml's columns, cast to their types.
 
-`models/staging/stg_<dataset>.yml`: every column the model returns, which can differ from bronze's, each with its `data_type` and no size (`text`, `numeric`). The contract is enforced, so the build fails on a column left out. Then the data tests of the form's rules table, each with `config.meta.description`, the message the sender reads:
+`models/staging/stg_<dataset>.yml`: every column the model returns, which can differ from bronze's, each with its `data_type` (`string`, `int`, `date`, `timestamp`), and every decimal `decimal(10,2)`: a bare `decimal` or `numeric` is `decimal(10,0)` on Databricks, whole numbers, and a value with more decimals is rounded before the data tests see it, so a range's end is judged rounded (`10.004` passes "between 0 and 10"). The contract is enforced, so the build fails on a column left out. Then the data tests of the form's rules table, each with `config.meta.description`, the message the sender reads:
 - on the model:
   - the row count: `dbt_expectations.expect_table_row_count_to_equal` or `_to_be_between`.
   - `unique_business_key_in_load_and_silver` and `warn_overwritten_rows`, which read the key from silver's yml (step 2.5). The key's fields are written in the description too: change both together.
@@ -178,11 +178,11 @@ From here on the dataset is in the dropdowns of `load_dataset` and `get_bronze_c
 ### 2.5 Silver
 
 - `models/silver/slvr_<dataset>.sql`: one line, `select * from {{ ref("stg_<dataset>") }}  -- noqa: AM04`, with the same three comment lines as the others.
-- `models/silver/slvr_<dataset>.yml`: descriptions, no types or tests, and `config.unique_key`, the business key, declared only here. The index on it comes from the folder's post-hook.
+- `models/silver/slvr_<dataset>.yml`: descriptions, no types or tests, and `config.unique_key`, the business key, declared only here. `merge` replaces a row by it; Databricks has no index.
 
 ### 2.6 Build on dev
 
-- `sqlfluff lint` on the new and changed models, and `dbt parse`. The staging models fail LT02 and ST06 as they stand (`docs/REMINDERS.md`): a new staging model's lint is read for new findings only.
+- `dbt parse`. `dbt lint --select <models>` runs, but with its default rules, some against the coding standards (ordinal `group by`): read it for real faults only, until its rules are set.
 - No `load_dataset` run queued or running, then a run of `setup_warehouse`: it creates the staging view, silver and gold empty, and rebuilds the rest of gold from silver. A `dbt build` by hand is unsupported.
 
   ```bash
@@ -271,7 +271,9 @@ The dataset's own gold models, from its silver. Gate: you look at the gold table
 
 - `models/gold/dim_<dataset>` or `fct_<dataset>`, `.sql` and `.yml`:
   - the sql: import CTEs, one per `ref()`, then one CTE per step, left joined back on `row_id` (`docs/CODING_STANDARDS.md`, SQL style). Joins to the dims are left joins: a seed changed after the load must not drop the row.
-  - the precision of the dataset reduced here, not earlier.
+  - the precision of the dataset reduced here, not earlier: `date_trunc('SECOND', ...)`, `::decimal(4, 2)` (rounded half away from zero).
+  - a day is `local_date`, never a timestamp's: on Databricks that is UTC's day. Today is `cast(convert_timezone('{{ var("timezone") }}', current_timestamp()) as date)`, never `current_date()`, also UTC's.
+  - a pivot (`dbt_utils.pivot`) aggregates with `max`, not `any_value`: Databricks' `any_value` keeps nulls, and every other value's row is null in the pivot's `case`.
   - the yml: every column with its `data_type` (sized types allowed here), a description, `constraints:` with a `primary_key` on the business key (its columns `not_null`) and a `foreign_key` to each dim (`docs/CODING_STANDARDS.md`).
 
 ### 4.2 Build and test loads through gold
@@ -328,6 +330,7 @@ To work out when a dataset needs it, then added here:
 
 What following this guide changed, newest first: the date, the dataset, the step, what was wrong.
 
+- 2026-12-14, `journal_entries` and `grosens_readings` on Databricks, steps 1.1, 2.4, 2.5, 2.6 and 4.1: Postgres' types and tools. Staging's types are Databricks' (`string`, `int`, `timestamp`), its decimals `decimal(10,2)`, as a bare `numeric` rounded `1.5` to `2`; silver has no index; `dbt lint` replaces `sqlfluff`; in gold, today in the timezone var and `max` in a pivot, as `any_value` on Databricks gave a daily sheet with readings missing.
 - 2026-12-10, `grosens_readings`, steps 1.1 (The web app, The output): GroSens had no row status, and an empty row stood for a side not read. Now every dataset a web app writes has `reading_status`, decided with you in phase 1, and its skipped rows reach gold.
 - 2026-12-09, `grosens_readings`, steps 2.4, 2.6, 2.7 and 3.2: what building it showed, folded in from its log: `accepted_range`'s `inclusive`, the tests of a pair of columns, no `: ` in a description, the staging models' sqlfluff findings, the test files' script, what a web app reuses and writes itself.
 - 2026-12-09, `grosens_readings`, steps 2.2 and 3.2: the `webapps` container mounted one folder per dataset, so a new dataset needed a bind in `docker/compose.yaml` before its first Submit. Now it mounts the whole user files folder (the user's choice): a new dataset changes nothing in compose.

@@ -4,6 +4,9 @@
 #   gives one error
 # - n.a becomes null too, before the cast, remarks and device included. reading_status, sent by the web app and trusted, says where a null
 #   is allowed: not_null runs only where the value is due, so a skipped room and an unreliable reading pass
+# - a decimal is decimal(10,2): databricks has no decimal without a fixed scale (a bare one is decimal(10,0), whole
+#   numbers), so silver keeps 2 decimals, gold's. a value sent with more is rounded half away from zero before the
+#   data tests see it
 # - a data test's description is the message the user sees
 models:
   - name: stg_journal_entries
@@ -120,7 +123,7 @@ models:
                 meta:
                   description: ml must be between 0 and 5000
       - name: ec
-        data_type: numeric
+        data_type: decimal(10,2)
         data_tests:
           - elementary.not_null_with_context:
               config:
@@ -136,7 +139,7 @@ models:
                 meta:
                   description: ec must be between 0 and 10
       - name: ph
-        data_type: numeric
+        data_type: decimal(10,2)
         data_tests:
           - elementary.not_null_with_context:
               config:
@@ -152,7 +155,7 @@ models:
                 meta:
                   description: ph must be between 0 and 14
       - name: temperature
-        data_type: numeric
+        data_type: decimal(10,2)
         data_tests:
           - elementary.not_null_with_context:
               config:

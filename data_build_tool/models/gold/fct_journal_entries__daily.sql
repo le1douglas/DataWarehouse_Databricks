@@ -3,7 +3,8 @@
 -- - a day without readings is a row too, so a missing reading shows
 -- - four positions per room: left and right, up is the drip of one plant, down the drain of 3
 -- - bench and depth never change, so they are left out
--- - silver holds one reading per position per local day (its key), so any_value() takes the only one
+-- - silver holds one reading per position per local day (its key), so max() takes the only one
+--   - not any_value(): on databricks it keeps nulls, and every other position's row is null in the pivot's case
 -- - each cte returns room, local_date and only its own columns; final joins them onto the spine
 -- - pivoted with dbt_utils.pivot: journal entries drip and drain first, then side; grosens readings by side
 with
@@ -170,7 +171,7 @@ pivot_drip_drain as (
         {{ dbt_utils.pivot(
             "assign_readings.vertical",
             verticals,
-            agg="any_value",
+            agg="max",
             then_value="assign_readings." ~ measure,
             else_value="null",
             suffix="_" ~ measure,
@@ -192,7 +193,7 @@ pivot_left_right as (
         {{ dbt_utils.pivot(
             "pivot_drip_drain.horizontal",
             horizontals,
-            agg="any_value",
+            agg="max",
             then_value="pivot_drip_drain." ~ vertical ~ "_" ~ measure,
             else_value="null",
             suffix="_" ~ vertical ~ "_" ~ measure,
@@ -214,7 +215,7 @@ pivot_grosens as (
         {{ dbt_utils.pivot(
             "grosens_readings.room_side",
             horizontals,
-            agg="any_value",
+            agg="max",
             then_value="grosens_readings." ~ grosens_value,
             else_value="null",
             suffix="_grosens_" ~ grosens_value,

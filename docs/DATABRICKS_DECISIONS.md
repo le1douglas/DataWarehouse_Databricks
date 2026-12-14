@@ -269,6 +269,12 @@ The row number is a property of the source, and only the source can provide it (
 - **The column's name** is set with the first source that sends one, with the webapps (Phase 8). Their failure placement and `ctl_failures__rows` (Phase 3) read it from there.
 - **Consequence:** ingest can be SQL on the warehouse alone, as S1 proposed and D27 decided.
 
+## D38. Staging's decimals are `decimal(10,2)` (decided, 2026-12-14)
+Every decimal column of staging is `decimal(10,2)` (owner, 2026-12-14), revisited if a dataset ever needs more precision.
+- **Why:** Databricks has no decimal without a fixed scale. A bare `numeric` or `decimal` is `decimal(10,0)` ([DECIMAL](https://docs.databricks.com/aws/en/sql/language-manual/data-types/decimal-type), updated 2026-09-11), so `1.5` became `2` (probed in `dev`, 2026-12-14). `double` needs no scale but is inexact (`1.005` rounds to `1.00` in gold). `decimal(10,3)` was proposed; 2 decimals is what gold shows anyway.
+- **Replaces** `CLAUDE.md`'s "silver keeps the precision the source sends": silver keeps 2 decimals. `1` is stored `1.00`; `1.234` is `1.23`. The text as sent stays in bronze.
+- **Consequences:** `try_cast` rounds a value with more decimals half away from zero, without a word, before the data tests see it: a range's end is judged after rounding (`10.004` passes "between 0 and 10" as `10.00`, which Postgres refused). 8 digits before the point leave room for a typo (`1000000`) to reach the range tests and be refused with their message, instead of becoming null.
+
 ## Possible simplifications
 Not decided. Each one is checked against the docs and settled in the phase named.
 

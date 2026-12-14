@@ -3,6 +3,9 @@
 # - an uncastable value is null; range and pair tests ignore nulls, so it gives one error at most
 # - reading_status says which values a row needs: a skipped room side none, a measured one ec or wc. ec and wc each
 #   as a pair, both or neither
+# - a decimal is decimal(10,2): databricks has no decimal without a fixed scale (a bare one is decimal(10,0), whole
+#   numbers), so silver keeps 2 decimals, gold's. a value sent with more is rounded half away from zero before the
+#   data tests see it
 # - a data test's description is the message the user sees
 models:
   - name: stg_grosens_readings
@@ -121,9 +124,9 @@ models:
                 meta:
                   description: room_side is not left or right
       # the min and max EC of the day, mS/cm: both or neither, each from 0.01 to 99
-      # - so gold's numeric(4,2) holds it, rounded, and never shows 0.00 (the user, 2026-12-09)
+      # - so gold's decimal(4,2) holds it, rounded, and never shows 0.00 (the user, 2026-12-09)
       - name: ec_min
-        data_type: numeric
+        data_type: decimal(10,2)
         data_tests:
           - elementary.not_null_with_context:
               config:
@@ -138,7 +141,7 @@ models:
                 meta:
                   description: ec_min must be from 0.01 to 99
       - name: ec_max
-        data_type: numeric
+        data_type: decimal(10,2)
         data_tests:
           - elementary.not_null_with_context:
               config:
@@ -153,10 +156,10 @@ models:
                 meta:
                   description: ec_max must be from 0.01 to 99
       # the min and max water content of the day, %: both or neither, each from 0.01 to 99
-      # - so gold's numeric(4,2) holds it, rounded, and never shows 0.00 (the user, 2026-12-09). was below 100, which
+      # - so gold's decimal(4,2) holds it, rounded, and never shows 0.00 (the user, 2026-12-09). was below 100, which
       #   the sensor never returns
       - name: wc_min
-        data_type: numeric
+        data_type: decimal(10,2)
         data_tests:
           - elementary.not_null_with_context:
               config:
@@ -171,7 +174,7 @@ models:
                 meta:
                   description: wc_min must be from 0.01 to 99
       - name: wc_max
-        data_type: numeric
+        data_type: decimal(10,2)
         data_tests:
           - elementary.not_null_with_context:
               config:
