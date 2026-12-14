@@ -43,19 +43,29 @@ A grant that already exists changes nothing, so running them again is harmless. 
 
 It creates the schemas (`dw_bronze`, `dw_silver`, `dw_gold`, `dw_seeds`, `dw_control`, `dw_elementary`, `dw_landing`) and one landing volume per dataset, owned by the service principal. From this folder:
 
+Dev's from the working copy, whatever the branch:
+
 ```bash
 cd /usr/app/databricks_bundle
-
-# dev
 databricks bundle deploy -t dev
 databricks bundle plan -t dev      # after a deploy: nothing to add, change or delete
-
-# prod
-databricks bundle deploy -t prod
-databricks bundle plan -t prod
 ```
 
-Prod's schemas and volumes have `prevent_destroy`: a deploy that would drop one, such as a volume removed from `databricks.yml`, fails instead. Which commit prod's bundle is deployed from is not settled yet: a release's tag, as prod's images are, is the likely answer.
+Prod's from the release's tag, as prod's images are: the tag's `databricks_bundle` folder, exported with `git archive` into a folder of its own, never the working copy. Deploy it before `03_setup_prod.cmd` whenever the release changed `databricks.yml`, and on the first release: `setup_warehouse` needs the schemas. The deployment's state is kept in the workspace, not in the folder, so a new folder each time is fine.
+
+```bash
+cd /usr/app
+git fetch --tags
+V=vX.Y.Z                           # the release, RELEASE in docker/.env.prod
+rm -rf /tmp/bundle-$V && mkdir /tmp/bundle-$V
+git archive "$V" databricks_bundle | tar -x -C /tmp/bundle-$V
+cd /tmp/bundle-$V/databricks_bundle
+databricks bundle plan -t prod     # read it: what the deploy will add, change or delete
+databricks bundle deploy -t prod
+databricks bundle plan -t prod     # after a deploy: nothing to add, change or delete
+```
+
+Prod's schemas and volumes have `prevent_destroy`: a deploy that would drop one, such as a volume removed from `databricks.yml`, fails instead.
 
 A new dataset adds its volume to `databricks.yml`, then a deploy.
 

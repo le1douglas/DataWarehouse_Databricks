@@ -311,7 +311,8 @@ What reads the new gold models from outside the dataset. Gate: your sheets and r
 ### 6.2 Commit, merge, release
 
 - Commits only when you ask (the skill `git-commit`), then `git-merge-feature` into `dev`, and `git-release-to-prod` (`docs/GIT_STANDARDS.md`).
-- On Windows, `docker/03_setup_prod.cmd`, never while a load runs: it builds prod's images from the release tag, `up` runs the DDL (the new bronze table), and `setup_warehouse` builds the new models.
+- From the dev container, prod's bundle from the release tag (`databricks_bundle/README.md`, step 3): the new landing volume.
+- On Windows, `docker/03_setup_prod.cmd`, never while a load runs: it builds prod's images from the release tag, and `setup_warehouse` creates the new bronze table (its DDL) and builds the new models.
 - Claude does not touch prod.
 
 ### 6.3 First load on prod

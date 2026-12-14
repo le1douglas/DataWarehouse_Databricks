@@ -5,7 +5,8 @@
 # - safe to run again. silver keeps what it holds
 # - not during a load: up can recreate the scheduler, and the build touches silver
 # - loads nothing: start the dag load_dataset in airflow, once per file
-# needs the prod env file (01_setup_env.ps1) and Docker Desktop running
+# needs the prod env file (01_setup_env.ps1), Docker Desktop running, and prod's bundle deployed from the same tag
+# (databricks_bundle/README.md, step 3) when the release changed it: setup_warehouse needs its schemas
 # double-click docker\03_setup_prod.cmd, or from the repo root:
 #   powershell -ExecutionPolicy Bypass -File docker\setup\03_setup_prod.ps1
 $ErrorActionPreference = 'Stop'
