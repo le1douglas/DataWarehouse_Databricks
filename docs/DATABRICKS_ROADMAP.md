@@ -6,6 +6,21 @@ The plan builds up in phases. Each phase ends with something that runs end to en
 
 This is a portfolio project on Databricks Free Edition: its limits are accepted, and "prod" is not a real production environment (D3).
 
+## Handoff (for a new session)
+Read this section, then **Progress** below, then the decisions a step names. The owner lets the migration run without a stop after each step (2026-12-14), except: stop when a decided assumption breaks, when only an undocumented workaround is left, and after each phase, for a handoff.
+
+**Next: Phase 3**, the control plane. Translate the `ctl_failures` views (`data_build_tool/models/control/`: `ctl_failures` (ephemeral), `__rows`, `__load`, `__ingest`) from Postgres SQL (`jsonb`, `->>`, `?`, `::`, `distinct on`) to Databricks SQL, without `brnz_load_metadata_columns` (D33) and without `load_record_number` (D37); then add them to the `setup` selector (`data_build_tool/selectors.yml`). Then the Airflow side that reads them: `airflow/dags/utils/control/sql/audit_results.sql` (the state descriptions) and `airflow/dags/utils/failures_feedback/` (`failures_report.py`, `lineage.py`, `sql/`, still psycopg). Phase 3 is done when a refused load has its `state_description` and failure views as before, and `report_failures` succeeds, so a published load's run ends green. What Elementary records on dbt v2 is in D13 (the Phase 1 spike): errors and skips included.
+
+**How to work** (all from the dev container, on `dev`):
+- Docs first, the vendor's page and its date in the docs; a probe in `dev` only to fill a gap. No decision codes or phase numbers in code or comments.
+- A DAG run: `curl -s -X POST "$AIRFLOW_API_URL/dags/<dag>/dagRuns" -H 'Content-Type: application/json' -d '{"logical_date":null,"conf":{...}}'`, then poll `/dagRuns/<id>` and `/dagRuns/<id>/taskInstances` (the id url-encoded). No sign-in. A load: `conf` `{"dataset":"plants_batches","file_name":"<file>"}`.
+- A file into the landing volume: `databricks fs cp <file> dbfs:/Volumes/dev/dw_landing/plants_batches/<file>`. Test files already there: `claude_test_good.csv`, `_bad.csv`, `_replace.csv` (loaded; the good one is refused as loaded before). A new test needs a file with new bytes.
+- A query: `dbt show --inline "select ... from {{ ref('...') }}"` (`--limit -1` for all rows), or `databricks api post /api/2.0/sql/statements` with the warehouse id from `DATABRICKS_SQL_WAREHOUSE_HTTP_PATH`.
+- The DAGs' Python against the warehouse, from the dev container: `AIRFLOW_CONN_DATABRICKS_DEFAULT` is set only in the scheduler; build it from `docker/compose.yaml`'s `x-databricks-env` with the environment's variables, then `/opt/venvs/airflow/bin/python` with `DatabricksSqlHook(catalog="dev")`.
+- dbt by hand writes to the `interactive` folder; the setup build is `dbt build --selector setup`, or the DAG `setup_warehouse`. Mind the warehouse's quota: a load is about 2 minutes, the setup build 2 to 3.
+- Docker is the owner's, on Windows: a compose or image change needs them to run `docker\02_setup_dev.cmd`.
+- Commits on `feature-databricks-migration`, no co-author line; ruff on the Python (`ruff check`, `ruff format`).
+
 ## Progress
 Updated as each step is done. A phase is done when its "Done when" is met.
 
