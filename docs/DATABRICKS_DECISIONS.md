@@ -56,7 +56,7 @@ Catalog commits are not needed: D9's transaction was replaced by D30.
 What `appendOnly` refuses, on the Free Edition warehouse (checked 2026-12-14): `UPDATE`, `DELETE`, a `MERGE` with `WHEN MATCHED UPDATE`, `TRUNCATE`, `INSERT OVERWRITE` and `CREATE OR REPLACE TABLE`. It allows `INSERT`, a `MERGE` that only inserts, `DROP TABLE`, and `ALTER TABLE … SET TBLPROPERTIES ('delta.appendOnly' = 'false')`, after which a `DELETE` works.
 - **It guards against accidents, not intent** (owner, 2026-12-14): its purpose is that no update or delete reaches bronze or `ctl_loads` by mistake. Whoever may alter or drop the table can still remove data on purpose. Roles and grants that would stop that are a question for later.
 - **The DDL of `setup_warehouse` (D20) is `CREATE TABLE IF NOT EXISTS`:** `CREATE OR REPLACE` fails once the table exists.
-- **`reset_database` empties by dropping:** the dev catalog's schemas, never the catalog, which only the owner can create again, in the UI (D4). Open for Phase 6: the schemas are the bundle's, and Airflow cannot deploy it, so either it keeps them and drops their tables and views, or a deploy follows by hand. `dw_landing` keeps its files either way (D27).
+- **`reset_database` empties by dropping:** the dev catalog's schemas, never the catalog, which only the owner can create again, in the UI (D4). Settled (Phase 6, 2026-12-14): the schemas are the bundle's, and Airflow cannot deploy it, so the reset keeps them and drops every table and view of the catalog's `dw_` schemas, then runs `setup_warehouse`. `DROP TABLE` takes the foreign keys pointing at the table along ([DROP TABLE](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-ddl-drop-table), updated 2026-11-04), so the order needs no care beyond views first. `dw_landing` keeps its files (D27).
 
 ## D6. Airflow's metadata database (decided, 2026-12-13)
 It is Airflow's concern, not the warehouse's. Airflow requires PostgreSQL or MySQL in production, not its default SQLite ([database backend](https://airflow.apache.org/docs/apache-airflow/stable/howto/set-up-database.html), read 2026-12-13).
@@ -101,7 +101,7 @@ D15's ERD is drawn from these constraints, and D16's end of `refresh_gold` depen
 ## D11. Postgres workarounds dropped (decided, 2026-12-13)
 - `unique_key_index`: Databricks has no indexes. Liquid clustering is used only if it is needed.
 - The reason behind "`dbt build`, never `dbt run`": Postgres drops dependent views with `CASCADE`, Databricks does not. `build` stays, because it runs the tests.
-- `reset_database` no longer closes connections: it drops the dev catalog's schemas, then runs setup.
+- `reset_database` no longer closes connections: it drops the tables and views of the dev catalog's `dw_` schemas, keeping the schemas (D5), then runs setup.
 - The `publish` pool of one slot stays. It now keeps two `MERGE`s from conflicting and keeps the work under Free Edition's 5 concurrent tasks.
 
 ## D12. Databricks features not adopted (decided, 2026-12-13)
