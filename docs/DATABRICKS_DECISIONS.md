@@ -239,7 +239,7 @@ Airflow, dbt and the Databricks CLI sign in as one service principal, with an OA
 - **It is a workspace admin:** it holds `CREATE CATALOG` on the metastore through the workspace admins group (seen 2026-12-14). Narrowing that belongs with the scoped secret and the roles question, later.
 - **Lifetime:** at most 730 days, and deleted after 90 days unused, so a project left idle that long needs a new secret.
 - **In `.env` and `.env.prod` (D26):** `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID`, `DATABRICKS_CLIENT_SECRET` (the names the CLI and SDK read, [env vars](https://docs.databricks.com/aws/en/dev-tools/auth/env-vars)), and `DATABRICKS_SQL_WAREHOUSE_HTTP_PATH`. `docker/setup/01_setup_env.ps1` does not write them yet (Phase 0, question 4).
-- **Not confirmed: dbt v2.** Its [Databricks setup](https://docs.getdbt.com/docs/core/connect-data-platform/databricks-setup) page (updated 2026-12-09) documents `auth_type: oauth` only as a browser sign-in, and no `client_secret` key; dbt v1 took `client_id` and `client_secret` with `auth_type: oauth`. A `dbt debug` with them settles it, once dbt v2 is in the dev container. If it fails, the owner decides what replaces it; a PAT is the one method all three tools document.
+- **dbt v2: confirmed with `dbt debug --connection` (dbt 2.0.19, 2026-12-14).** Its [Databricks setup](https://docs.getdbt.com/docs/core/connect-data-platform/databricks-setup) page (updated 2026-12-09) documents `auth_type: oauth` only as a browser sign-in, and no `client_secret` key. dbt v2 takes dbt v1's keys anyway: `auth_type: oauth` with `client_id` and `client_secret`, from `DATABRICKS_CLIENT_ID` and `DATABRICKS_CLIENT_SECRET`, fetches a token and connects. `auth_type: databricks_cli` fails before connecting (`missing field 'token'`). Because the keys are undocumented, a dbt upgrade runs `dbt debug --connection` again before anything else. The profile also strips the trailing `/` from `DATABRICKS_HOST`.
 
 ## Possible simplifications
 Not decided. Each one is checked against the docs and settled in the phase named.
@@ -258,4 +258,4 @@ For now the two stacks stay (owner, 2026-12-13): prod keeps running only code fr
 Today dev and prod are separate local stacks. With the environments as catalogs (D3), one Airflow could take the catalog as a parameter, which halves the compose, the images and the setup scripts. The cost is that "prod runs only code from a git tag" stops being a separate build and becomes a convention. Only worth it if that guarantee can be kept another way: a safeguard is not dropped because only the engineer runs prod.
 
 ## Open
-D10 waits for confirmation (Phase 4). D28 is deferred to Phase 8. D36 waits for dbt v2's `dbt debug` (Phase 0).
+D10 waits for confirmation (Phase 4). D28 is deferred to Phase 8.

@@ -5,12 +5,14 @@ data_build_tool:
   outputs:
     dw:
       type: databricks
-      # the workspace's host without its scheme: DATABRICKS_HOST holds the url the databricks cli reads
-      host: "{{ env_var('DATABRICKS_HOST') | replace('https://', '') }}"
+      # the workspace's host without its scheme or trailing slash: DATABRICKS_HOST holds the url the databricks cli reads
+      host: "{{ env_var('DATABRICKS_HOST') | replace('https://', '') | replace('/', '') }}"
       http_path: "{{ env_var('DATABRICKS_SQL_WAREHOUSE_HTTP_PATH') }}"
-      # the service principal (D36): the sign-in of the databricks cli and sdk, which read DATABRICKS_CLIENT_ID and
-      # DATABRICKS_CLIENT_SECRET. not confirmed for dbt v2: the first dbt debug settles it
-      auth_type: databricks_cli
+      # the service principal's oauth m2m sign-in (D36), the same variables the databricks cli and sdk read.
+      # dbt v2 refuses auth_type databricks_cli: it asks for a token
+      auth_type: oauth
+      client_id: "{{ env_var('DATABRICKS_CLIENT_ID') }}"
+      client_secret: "{{ env_var('DATABRICKS_CLIENT_SECRET') }}"
       database: "{{ env_var('DBT_CATALOG') }}" # the catalog: dev or prod (D3)
       schema: dw # the prefix of every schema dbt creates, such as dw_silver (D19)
       threads: 1
