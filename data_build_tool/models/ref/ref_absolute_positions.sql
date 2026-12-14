@@ -4,7 +4,7 @@
 with
     list_benches as (
         -- one row per bench of each room
-        select room, generate_series(1, benches_total) as bench from {{ ref("ref_rooms") }}
+        select room, explode(sequence(1, benches_total)) as bench from {{ ref("ref_rooms") }}
     ),
 
     combine_relative_positions as (

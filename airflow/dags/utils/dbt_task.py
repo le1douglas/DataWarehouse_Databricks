@@ -23,7 +23,8 @@ DBT_STATE_FOLDER_METADATA_EXPORT = "$DBT_METADATA_EXPORT_DIR"
 # the setup build, setup_warehouse's
 DBT_STATE_FOLDER_SETUP_BUILD = "$DBT_STATE_DIR/setup-build"
 
-# any dbt command that names no folder, a person's or dbt Power User's: DBT_TARGET_PATH and DBT_LOG_PATH
+# any dbt command that names no folder, a person's or the dbt extension's: DBT_ENGINE_TARGET_PATH and
+# DBT_ENGINE_LOG_PATH
 DBT_STATE_FOLDER_INTERACTIVE = "$DBT_STATE_DIR/interactive"
 
 # the dbt_constraints tests, the only ones with these names: gold's keys

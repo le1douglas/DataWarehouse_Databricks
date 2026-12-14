@@ -34,7 +34,7 @@ packages-install-path: "{{ env_var('DBT_PACKAGES_INSTALL_PATH', 'dbt_packages') 
 # the interactive target only, never another role's folder, nor the image's packages
 # - outside the project, so dbt clean needs --no-clean-project-files-only
 clean-targets:
-  - "{{ env_var('DBT_TARGET_PATH', 'target') }}"
+  - "{{ env_var('DBT_ENGINE_TARGET_PATH', 'target') }}"
 
 models:
   data_build_tool:
@@ -75,14 +75,14 @@ models:
     +schema: elementary
 
 # reference data kept by hand, with no yml: dbt infers every type
-# - room is text: 1.30 inferred as a number would become 1.3
+# - room is a string: 1.30 inferred as a number would become 1.3
 # - a seed without room logs a warning that the override is ignored
 # - full_refresh on: every build drops and creates each seed, so a changed type needs nothing by hand
 #   - only the setup build builds seeds. the drop cascades to the ref_ views, which it builds again right after
 seeds:
   data_build_tool:
     +schema: seeds
-    +column_types: {room: text}
+    +column_types: {room: string}
     +full_refresh: true
 
 # a data test that only warns sets severity: warn in its own config, with a comment saying why

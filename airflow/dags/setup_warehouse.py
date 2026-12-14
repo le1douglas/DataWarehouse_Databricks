@@ -1,14 +1,18 @@
 # every relation of the warehouse built: started by the setup scripts after up (docker/setup/setup_common.ps1), and
 # by hand after a seed or a model changes
-# - the setup build (data_build_tool/selectors.yml): the seeds, every model and elementary's tables, without the data
-#   tests of a load. silver and gold are created empty, or keep what they hold
-# - not the ddl: postgres-init runs it on every up (docker/compose.yaml)
+# - first the ddl: the tables python writes and dbt does not create, bronze's and ctl_loads, if they do not exist
+#   (utils/warehouse_setup/sql/create_tables.sql). the catalog and its schemas are there before: the owner and the
+#   bundle make them (databricks_bundle/README.md)
+# - then the setup build (data_build_tool/selectors.yml): the seeds, every model and elementary's tables, without the
+#   data tests of a load. silver and gold are created empty, or keep what they hold
 # - in the publish pool, as every dbt task, so it never meets a load's or refresh_gold's dbt task. still never run it
 #   during a load: between audit and publish it would rebuild staging without the load
+import os
 from datetime import datetime
 
+from airflow.providers.databricks.operators.databricks_sql import DatabricksSqlOperator
 from airflow.sdk import dag
-from utils.dbt_task import DBT_STATE_FOLDER_SETUP_BUILD, check_connection, make_dbt_task
+from utils.dbt_task import DBT_STATE_FOLDER_SETUP_BUILD, PUBLISH_POOL, check_connection, make_dbt_task
 
 
 @dag(
@@ -25,13 +29,23 @@ from utils.dbt_task import DBT_STATE_FOLDER_SETUP_BUILD, check_connection, make_
     tags=["setup"],
 )
 def setup_warehouse():
-    # the connection first, so a wrong profile or a database not up fails here, before any build
+    # the connection first, so a wrong profile or a warehouse out of reach fails here, before any write
     connection_checked = check_connection(DBT_STATE_FOLDER_SETUP_BUILD)
 
-    # one dbt process, so each schema is created once, before any node runs
+    # - airflow's connection databricks_default (docker/compose.yaml), in the environment's catalog, as dbt's
+    # - the file is a template, read from the dags folder. one statement at a time: the warehouse runs one per request
+    # - in the publish pool, as every task that writes to the warehouse
+    tables_created = DatabricksSqlOperator(
+        task_id="create_tables",
+        sql="utils/warehouse_setup/sql/create_tables.sql",
+        split_statements=True,
+        catalog=os.environ["DBT_CATALOG"],
+        pool=PUBLISH_POOL,
+    )
+
     setup_built = make_dbt_task("setup_build", "build --selector setup", DBT_STATE_FOLDER_SETUP_BUILD)
 
-    connection_checked >> setup_built
+    connection_checked >> tables_created >> setup_built
 
 
 setup_warehouse()

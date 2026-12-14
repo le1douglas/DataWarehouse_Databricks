@@ -1,0 +1,105 @@
+-- the tables python writes and dbt does not create: bronze's, which ingest fills, and ctl_loads, the loads' states
+-- - run by the dag setup_warehouse before the setup build, in the environment's catalog (DBT_CATALOG), one statement
+--   at a time. the schemas are the bundle's (databricks_bundle/databricks.yml)
+-- - safe to run again: if not exists throughout. never create or replace: append only refuses it once the table exists
+-- - append only (delta.appendOnly): databricks refuses an update, a delete, a truncate or an overwrite, so no row is
+--   changed or removed by mistake. a drop, or turning the property off, still works: a guard against accidents, not
+--   intent
+-- - a change to a table that exists is an alter table, written here next to the create: if not exists skips it
+-- - managed tables, on the catalog's default storage
+
+
+-- the data as the source sent it:
+-- - all strings and nullable: every rule is a dbt data test, which reports the row instead of failing the insert
+-- - first the load metadata columns (docs/GLOSSARY.md), which every bronze table declares and the source never sends:
+--   the same list as LOAD_METADATA_COLUMNS (airflow/dags/utils/database.py) and the load_metadata_columns var
+--   (data_build_tool/dbt_project.yml). ctl_failures__rows reads them from every brnz_ table, found by its name
+-- - then the dataset's columns. a dataset a web app writes: reading_status the first of them, so the first of the
+--   file's (CLAUDE.md, Data rules)
+CREATE TABLE IF NOT EXISTS dw_bronze.brnz_journal_entries (
+    row_id STRING NOT NULL COMMENT 'given by ingest, uuid(): see brnz_plants_batches',
+    load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from the load dag',
+    load_record_number INT NOT NULL COMMENT 'the row''s place in the file, given by ingest',
+    reading_status STRING,
+    date_time STRING,
+    device STRING,
+    room STRING,
+    bench STRING,
+    spot STRING,
+    ml STRING,
+    ec STRING,
+    ph STRING,
+    temperature STRING,
+    remarks STRING
+)
+COMMENT 'journal entries as the web app sent them, all text'
+TBLPROPERTIES ('delta.appendOnly' = 'true');
+
+-- row_id, the same in every bronze table: written here, once
+-- - what it must be: unique across every bronze table and every load (ctl_failures__rows finds a row by it in a union
+--   of them all), new on every arrival (a row sent again gets a new one, so the replaced-rows warning sees it), never
+--   changed from bronze to gold, and one fixed text format (elementary stores failing rows as json and gives it back
+--   as text)
+-- - what it need not be: in order. nothing sorts by it
+-- - so a random uuid, databricks' uuid() in ingest's insert. the cost: databricks has no index, so a lookup by row_id
+--   alone reads every file of the table. adding load_id to the lookup lets it skip to the load's files
+-- - a string: databricks has no uuid type
+CREATE TABLE IF NOT EXISTS dw_bronze.brnz_plants_batches (
+    row_id STRING NOT NULL COMMENT 'given by ingest, uuid(): unique across bronze, new on every arrival, never changed',
+    load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from the load dag',
+    load_record_number INT NOT NULL COMMENT 'the row''s place in the file, given by ingest',
+    room STRING,
+    strain STRING,
+    pp_number STRING,
+    date_veg_start STRING,
+    date_flower_start STRING,
+    date_flower_end STRING,
+    plants_number STRING
+)
+COMMENT 'plants batches as the file sent them, all text'
+TBLPROPERTIES ('delta.appendOnly' = 'true');
+
+CREATE TABLE IF NOT EXISTS dw_bronze.brnz_grosens_readings (
+    row_id STRING NOT NULL COMMENT 'given by ingest, uuid(): see brnz_plants_batches',
+    load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from the load dag',
+    load_record_number INT NOT NULL COMMENT 'the row''s place in the file, given by ingest',
+    reading_status STRING,
+    date_time STRING,
+    room STRING,
+    room_side STRING,
+    ec_min STRING,
+    ec_max STRING,
+    wc_min STRING,
+    wc_max STRING
+)
+COMMENT 'grosens readings as the web app sent them, all text'
+TBLPROPERTIES ('delta.appendOnly' = 'true');
+
+
+-- one row per state a load reaches (landed, accepted or refused, published or failed), append only:
+-- - refused_at_ingest instead of landed: a file ingest refused, its only row, no rows in bronze
+-- - its current state is its latest row
+-- - written only by airflow (airflow/dags/utils/control/ctl_loads.py): a load's dbt build gets the load_id from
+--   airflow, never reads it
+-- - read by the ctl_failures views (data_build_tool/models/control), to name the load of each failure
+-- - a load reaches each state once, (load_id, state). databricks enforces no key, so airflow writes a state only after
+--   the one before it
+-- - recorded_at: when the state was written, an instant. no default: the insert writes current_timestamp()
+-- - dataset, uri, content_hash: the same on every row of a load
+-- - dataset: the dataset the load belongs to, as in brnz_<dataset>
+-- - uri: where the load came from, such as /Volumes/dev/dw_landing/plants_batches/...
+-- - content_hash: the sha256 of what arrived, such as a file's bytes. null for a bad path: no file to hash
+-- - state_description: the state in words, for people, such as 40 rows stored in bronze, or why ingest refused the
+--   file (a bad path, a duplicate, not parsable, a header that does not match bronze). null when nothing was found
+--   to describe it. an audit's failures in detail are in the ctl_failures views
+CREATE TABLE IF NOT EXISTS dw_control.ctl_loads (
+    load_id STRING NOT NULL,
+    dataset STRING NOT NULL,
+    state STRING NOT NULL,
+    recorded_at TIMESTAMP NOT NULL,
+    uri STRING,
+    content_hash STRING,
+    state_description STRING
+)
+COMMENT 'one row per state a load reaches, written only by airflow'
+TBLPROPERTIES ('delta.appendOnly' = 'true');

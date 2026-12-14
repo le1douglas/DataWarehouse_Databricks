@@ -42,6 +42,9 @@ x-airflow-env: &airflow_env
   AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?set AIRFLOW_JWT_SECRET in the env file}
   # no login: whoever opens the page is admin, so the port is published on localhost only (airflow-api-server)
   AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
+  # the environment's catalog in databricks, dev or prod: dbt's profile's database, and the catalog the dags write in.
+  # in every component: a dag reads it when parsed, as the dag-processor does
+  DBT_CATALOG: ${DBT_CATALOG:?set DBT_CATALOG in the env file}
 
 # the sign-in to databricks, for whatever reaches it: the tasks of the scheduler, and the dev container
 # - one service principal and its oauth secret, from the env file
@@ -52,19 +55,28 @@ x-databricks-env: &databricks_env
   DATABRICKS_CLIENT_ID: ${DATABRICKS_CLIENT_ID:?set DATABRICKS_CLIENT_ID in the env file}
   DATABRICKS_CLIENT_SECRET: ${DATABRICKS_CLIENT_SECRET:?set DATABRICKS_CLIENT_SECRET in the env file}
   DATABRICKS_SQL_WAREHOUSE_HTTP_PATH: ${DATABRICKS_SQL_WAREHOUSE_HTTP_PATH:?set DATABRICKS_SQL_WAREHOUSE_HTTP_PATH in the env file}
+  # airflow's connection databricks_default, the one its databricks hooks and operators use, built from the lines above
+  # - the service principal's oauth: login the client id, password its secret (airflow.apache.org/docs/
+  #   apache-airflow-providers-databricks/stable/connections/databricks.html)
+  # - json, so a secret holding a " or a \ would break it: databricks' oauth secrets hold neither
+  AIRFLOW_CONN_DATABRICKS_DEFAULT: >-
+    {"conn_type": "databricks", "host": "${DATABRICKS_HOST}", "login": "${DATABRICKS_CLIENT_ID}",
+    "password": "${DATABRICKS_CLIENT_SECRET}",
+    "extra": {"service_principal_oauth": true, "http_path": "${DATABRICKS_SQL_WAREHOUSE_HTTP_PATH}"}}
 
-# dbt's catalog and folders, for every airflow component that runs dbt. its connection is databricks' (x-databricks-env)
+# dbt's folders, for every airflow component that runs dbt. its connection is databricks' (x-databricks-env), its
+# catalog DBT_CATALOG (x-airflow-env)
 x-dbt-env: &dbt_env
-  # the environment's catalog, dev or prod: the profile's database
-  DBT_CATALOG: ${DBT_CATALOG:?set DBT_CATALOG in the env file}
   # what dbt writes: one folder per release, so a rollback finds its own unchanged, and per role, so no dbt command
   # overwrites what another reads. the roles:
   # - setup-build: the setup build, the dag setup_warehouse's
   # - load: the load dag's dbt builds, one load at a time (load_dataset.py)
   # - interactive: any dbt command that names no target, such as yours or the dbt extension's
+  # - dbt v2's names for them (docs.getdbt.com/reference/global-configs/logs): it also reads v1's DBT_TARGET_PATH and
+  #   DBT_LOG_PATH, which its docs no longer name
   DBT_STATE_DIR: /dbt-state/${RELEASE}
-  DBT_TARGET_PATH: /dbt-state/${RELEASE}/interactive/target
-  DBT_LOG_PATH: /dbt-state/${RELEASE}/interactive/logs
+  DBT_ENGINE_TARGET_PATH: /dbt-state/${RELEASE}/interactive/target
+  DBT_ENGINE_LOG_PATH: /dbt-state/${RELEASE}/interactive/logs
   # outside the releases: written by refresh_gold's gold build. goes with OpenMetadata
   DBT_METADATA_EXPORT_DIR: /dbt-state/metadata-export
 

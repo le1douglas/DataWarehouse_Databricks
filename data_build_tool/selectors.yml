@@ -1,7 +1,8 @@
-# setup: every relation of the project, built by the dag setup_warehouse on a new database and after a seed or model
+# setup: every relation of the project, built by the dag setup_warehouse on a new catalog and after a seed or model
 # changes
-# - one dbt process, so each schema is created once, before any node runs
 # - no load is open, so silver and gold are created empty and the datasets can load in any order
+# - for now only what runs on databricks: elementary's tables, the seeds and the ref views. each folder of models joins
+#   once its sql is translated from postgres (docs/DATABRICKS_ROADMAP.md)
 selectors:
   - name: setup
     description: elementary's tables, the seeds and every model, without the data tests of a load
@@ -15,7 +16,7 @@ selectors:
           value: seed
           indirect_selection: cautious
         - method: path
-          value: models
+          value: models/ref
           indirect_selection: cautious
         # without staging's data tests: they judge a load, and on an empty staging the row counts would fail and skip
         # silver and gold. gold's key tests stay: they pass on empty tables
