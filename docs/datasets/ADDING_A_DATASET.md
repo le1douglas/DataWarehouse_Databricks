@@ -297,7 +297,7 @@ What reads the new gold models from outside the dataset. Gate: your sheets and r
 ### 5.2 Exposures and readers
 
 - A new reader outside dbt: an exposure in `models/exposures.yml`, in the same change. A changed column of an exposure: the reader changed with it, by you.
-- The gold tables in Excel or Power BI against dev's database (the ODBC data source, `docs/REMINDERS.md`).
+- The gold tables in Excel or Power BI against dev's catalog: Excel through the Databricks ODBC driver's data source, Power BI Desktop through its Databricks connector (`docs/DATABRICKS_ROADMAP.md`, Phase 7).
 
 ## Phase 6: Release
 
