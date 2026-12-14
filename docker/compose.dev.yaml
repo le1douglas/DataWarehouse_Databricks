@@ -1,6 +1,6 @@
 # dev only, on top of compose.yaml
 
-# so "docker compose run" and the dev container share the same postgres container and volumes
+# so "docker compose run" and the dev container share the same containers and volumes
 name: dw-dev
 
 # dev's airflow image: the stage without the code (docker/Dockerfile), the repo is mounted instead
@@ -28,16 +28,5 @@ services:
       - ..:/usr/app
 
   airflow-scheduler:
-    volumes:
-      - ..:/usr/app
-
-  webapps:
-    # the stage without the code, the repo is mounted instead. no provenance attestation, as x-airflow-dev-build
-    build:
-      target: webapps-deps
-      provenance: false
-    # a save on windows sends no change event into the container, so the reload polls the files
-    environment:
-      WATCHFILES_FORCE_POLLING: "true"
     volumes:
       - ..:/usr/app

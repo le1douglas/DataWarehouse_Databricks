@@ -24,7 +24,7 @@ try {
     $release = $line.Matches[0].Groups[1].Value.Trim()
     Write-Host "release $release"
 
-    if ((Test-Docker image inspect "pipeline:$release") -and (Test-Docker image inspect "webapps:$release")) {
+    if (Test-Docker image inspect "pipeline:$release") {
         Write-Host "the images of $release exist, not rebuilt"
     }
     else {

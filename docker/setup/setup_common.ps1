@@ -28,9 +28,10 @@ function Assert-Ready([string]$envFile) {
 # - a piped tar skips Dockerfile.dockerignore. the images get the same files: the stages copy only the folders it
 #   keeps, and what it drops in them (__pycache__, .user.yml) is gitignored, so never in the tar
 # - through cmd's pipe: powershell 5.1 would pass the tar on as text and break it
-# - the targets prod runs: runtime for the airflow services, webapps for the web apps. compose.prod.yaml builds none
+# - the target prod runs: runtime, for the airflow services. compose.prod.yaml builds none. no webapps image until
+#   Phase 8 (D17)
 function Build-Release([string]$release) {
-    foreach ($image in @(@{ name = 'pipeline'; target = 'runtime' }, @{ name = 'webapps'; target = 'webapps' })) {
+    foreach ($image in @(@{ name = 'pipeline'; target = 'runtime' })) {
         Write-Host "building $($image.name):$release from the tag"
         cmd /c "git archive --format=tar $release | docker build -f docker/Dockerfile --target $($image.target) -t $($image.name):$release -"
         Assert-Ok "the build of $($image.name):$release"
@@ -38,9 +39,9 @@ function Build-Release([string]$release) {
 }
 
 function Start-Warehouse([string[]]$Compose) {
-    # every service, in compose's order: postgres-init makes the airflow database and runs the ddl, then airflow-init
+    # every service, in compose's order: postgres, airflow's database, then airflow-init
     # - --wait returns once each service is healthy or its one-shot exited 0, and fails when one does not
-    Write-Host 'starting the warehouse, airflow and the web apps'
+    Write-Host 'starting airflow'
     & docker @Compose up -d --wait
     Assert-Ok 'docker compose up'
 }
@@ -53,7 +54,7 @@ function Get-EnvValue([string]$envFile, [string]$name) {
 }
 
 # the dag setup_warehouse (airflow/dags/setup_warehouse.py): every relation built, in airflow, in the publish pool
-# - through airflow's rest api on its localhost port, as the webapps reach it: no login (x-airflow-env)
+# - through airflow's rest api on its localhost port: no login (x-airflow-env)
 # - waits for the dag first: the dag-processor sees a new dag file only every refresh_interval, 300 s
 # - then one run, waited for: the setup fails unless it succeeds. its log is in the airflow ui
 # - it builds what a load builds: never during a load

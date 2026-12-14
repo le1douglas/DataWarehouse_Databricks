@@ -5,12 +5,12 @@
   // relative to this file. compose.yaml holds the service, compose.dev.yaml sets the project name and dev's dbt packages
   "dockerComposeFile": ["../../docker/compose.yaml", "../../docker/compose.dev.yaml"],
   "service": "dev",
-  // only this service, and postgres through depends_on
+  // only this service: it depends on none
   "runServices": ["dev"],
   // fixed: Claude Code files its memory under this path, so a new path starts an empty memory
   "workspaceFolder": "/usr/app",
   "overrideCommand": true,
-  // closing the window leaves the containers running: postgres is shared with Excel
+  // closing the window leaves the containers running: airflow's stack is shared with the windows side
   "shutdownAction": "none",
   // the diagram's server (dbterd.serverPort): its tab runs in VS Code on windows and reaches it only through this
   // forward. 8080/8081 and 5432/5433 are taken by NiceGUI and postgres

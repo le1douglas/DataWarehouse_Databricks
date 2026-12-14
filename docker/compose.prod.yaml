@@ -8,6 +8,3 @@ services:
   airflow-init:
     build: !reset null
     pull_policy: never
-  webapps:
-    build: !reset null
-    pull_policy: never

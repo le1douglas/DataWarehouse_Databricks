@@ -22,8 +22,9 @@ try {
     Assert-Ready 'docker\.env'
 
     # before up, so up starts the new images. the airflow services share one image, built through airflow-init
-    Write-Host 'building the pipeline, webapps and dev images'
-    & docker @dev --profile dev build airflow-init webapps dev
+    # - no webapps image until Phase 8 (D17)
+    Write-Host 'building the pipeline and dev images'
+    & docker @dev --profile dev build airflow-init dev
     Assert-Ok 'the build'
 
     Start-Warehouse $dev

@@ -1,6 +1,6 @@
 # creates the env files .env (dev) and .env.prod next to compose.yaml
 # - when some exist, one question: yes overwrites them all, no creates only the missing ones
-# - the user files folder is temporary, until the day-to-day one is decided
+# - asks for airflow's database password and the databricks sign-in of each environment (D36)
 # double-click docker\01_setup_env.cmd, or from the repo root:
 #   powershell -ExecutionPolicy Bypass -File docker\setup\01_setup_env.ps1
 $ErrorActionPreference = 'Stop'
@@ -10,7 +10,7 @@ $dockerDir = Split-Path $PSScriptRoot
 
 function Read-Password([string]$environment) {
     while ($true) {
-        $first = Read-Host -AsSecureString "postgres password for $environment"
+        $first = Read-Host -AsSecureString "airflow's database password for $environment"
         $second = Read-Host -AsSecureString "again"
         $password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($first))
         $repeated = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($second))
@@ -20,6 +20,39 @@ function Read-Password([string]$environment) {
         if ($password -match '[\s$#"'']') { Write-Host 'no spaces, quotes, $ or # in the password'; continue }
         return $password
     }
+}
+
+# one value of the databricks sign-in, such as the host or the client id. a secret is read without echo
+# - compose reads the env file as is: no quotes, so no spaces, and $ and # would be read as a variable or a comment
+function Read-Value([string]$prompt, [switch]$Secret) {
+    while ($true) {
+        if ($Secret) {
+            $secure = Read-Host -AsSecureString $prompt
+            $value = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
+        }
+        else { $value = Read-Host $prompt }
+        if ($value -eq '') { Write-Host 'the value is empty'; continue }
+        if ($value -match '[\s$#"'']') { Write-Host 'no spaces, quotes, $ or # in the value'; continue }
+        return $value
+    }
+}
+
+# the databricks lines of an env file: the service principal and the sql warehouse (D36)
+# - the names the databricks cli and sdk read; docker/compose.yaml passes them on (x-databricks-env)
+# - in the workspace: the host is its url, the client id and secret the service principal's (Settings > Identity and
+#   access > Service principals), the http path the sql warehouse's (SQL Warehouses > Connection details)
+function Read-Databricks([string]$environment) {
+    $hostUrl = Read-Value "databricks host for $environment, such as https://<workspace>.cloud.databricks.com"
+    $clientId = Read-Value "service principal client id for $environment"
+    $clientSecret = Read-Value "service principal oauth secret for $environment" -Secret
+    $httpPath = Read-Value "sql warehouse http path for $environment, such as /sql/1.0/warehouses/<id>"
+    return @"
+# the databricks sign-in: one service principal and its oauth secret (D36), and the sql warehouse dbt and airflow use
+DATABRICKS_HOST=$hostUrl
+DATABRICKS_CLIENT_ID=$clientId
+DATABRICKS_CLIENT_SECRET=$clientSecret
+DATABRICKS_SQL_WAREHOUSE_HTTP_PATH=$httpPath
+"@
 }
 
 # hex: safe in an env file, which compose reads as is
@@ -60,48 +93,37 @@ function Save-EnvFile([string]$name, [string]$content) {
 
 if (Confirm-Write '.env') {
     $devPassword = Read-Password 'dev'
+    $devDatabricks = Read-Databricks 'dev'
     Save-EnvFile '.env' @"
 # dev's env file, not in git. compose finds it next to compose.yaml, with no --env-file
-POSTGRES_DB=data_warehouse
-POSTGRES_USER=postgres
+# airflow's database, never published to windows. applied only when its volume is created
 POSTGRES_PASSWORD=$devPassword
-POSTGRES_PORT=5432
-NICEGUI_PORT=8080
 # airflow's page, on localhost only. prod is on 8091
 AIRFLOW_PORT=8090
 # the key the airflow components sign each other's tokens with
 AIRFLOW_JWT_SECRET=$(New-Secret)
 RELEASE=dev
-# every file a person or a program hands on, one subfolder per dataset (docs/CODING_STANDARDS.md, User files). the loads read it
-# - to move it, change the line and recreate the containers
-# - dev's own: neither environment's folder is inside the other's
-USER_FILES_DIR=../user_files_dev
+$devDatabricks
 
 "@
 }
 
 if (Confirm-Write '.env.prod') {
     $prodPassword = Read-Password 'prod'
+    $prodDatabricks = Read-Databricks 'prod'
     $release = Get-LatestRelease
     Save-EnvFile '.env.prod' @"
 # prod's env file, not in git. pass it explicitly: --env-file docker/.env.prod
-POSTGRES_DB=data_warehouse
-POSTGRES_USER=postgres
-# applied only when the pgdata volume is created: changing it later also needs ALTER USER
+# airflow's database, never published to windows. applied only when its volume is created: changing it later also
+# needs ALTER USER
 POSTGRES_PASSWORD=$prodPassword
-# dev is on 5432
-POSTGRES_PORT=5433
-# dev is on 8080
-NICEGUI_PORT=8081
 # airflow's page, on localhost only. dev is on 8090
 AIRFLOW_PORT=8091
 # the key the airflow components sign each other's tokens with
 AIRFLOW_JWT_SECRET=$(New-Secret)
 # the git tag, the newest when this file was written. prod does not start before its image exists
 RELEASE=$release
-# every file a person or a program hands on, one subfolder per dataset (docs/CODING_STANDARDS.md, User files). the loads read it
-# - prod's own: neither environment's folder is inside the other's
-USER_FILES_DIR=../user_files_prod
+$prodDatabricks
 
 "@
 }
