@@ -275,10 +275,11 @@ Every decimal column of staging is `decimal(10,2)` (owner, 2026-12-14), revisite
 - **Replaces** `CLAUDE.md`'s "silver keeps the precision the source sends": silver keeps 2 decimals, on purpose (owner, 2026-12-14). `1` is stored `1.00`; `1.234` is `1.23`. The text as sent stays in bronze.
 - **Consequences:** `try_cast` rounds a value with more decimals half away from zero, without a word, before the data tests see it: a range's end is judged after rounding (`10.004` passes "between 0 and 10" as `10.00`, which Postgres refused). 8 digits before the point leave room for a typo (`1000000`) to reach the range tests and be refused with their message, instead of becoming null.
 
-## D39. Excel reads gold through the Databricks ODBC driver (proposed, 2026-12-14)
+## D39. Excel reads gold through the Databricks ODBC driver (decided, 2026-12-14)
 The Excel daily sheet keeps reading over ODBC: a User DSN with the Databricks ODBC Driver (2.8.2 or later), OAuth in the browser with the owner's own account (`AuthMech=11`, `Auth_Flow=2`), default `Catalog` and `Schema` set to the environment's gold ([ODBC authentication](https://docs.databricks.com/aws/en/integrations/odbc/authentication), updated 2026-10-09; [compute settings](https://docs.databricks.com/aws/en/integrations/odbc/compute), 2026-09-11).
 - **Why:** the workbook already reads an ODBC data source, so only its DSN and its query's table change. The other documented way, the Databricks Excel Add-in ([Excel](https://docs.databricks.com/aws/en/integrations/excel), 2026-10-29), signs in by SSO and fills sheets through its own functions, so the workbook would be rebuilt around it, and on Windows it installs from a shared folder as a trusted add-in catalog.
-- **To settle:** the owner's trial (roadmap, Phase 7). If the DSN fails on Free Edition, the Add-in replaces it.
+- **Decided (owner, 2026-12-14),** after the trial (roadmap, Phase 7): the DSN signs in and the sheet's types read right. Excel on the web, the Add-in's other reason (with its scheduled refresh, in Public Preview), is not used. The ODBC driver is current, not legacy: renamed from the Simba Spark ODBC Driver in February 2026, its download page updated 2026-12-11; only its personal access token sign-in is called legacy.
+- **Consequence:** refresh happens in Excel on the desktop only, while the file is open (on open, or every N minutes).
 
 ## Possible simplifications
 Not decided. Each one is checked against the docs and settled in the phase named.
