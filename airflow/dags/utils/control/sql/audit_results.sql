@@ -1,5 +1,5 @@
 -- what audit's tests found in the load, as ctl_failures__rows and ctl_failures__load show them
--- - audit's tests are those of stg_<dataset>. restore_keys runs with the same load_id, on gold
+-- - audit's tests are those of stg_<dataset>. publish runs with the same load_id, on silver and gold
 -- - warnings: the tests that warned, each once
 -- - tests and failing_rows: the failing rows, a test by its name and field
 -- - file_failures: a test of the load as a whole that did not pass, or could not run

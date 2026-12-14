@@ -3,22 +3,18 @@
 import os
 
 from airflow.providers.standard.operators.bash import BashOperator
-from airflow.sdk import TriggerRule
 
-# one slot, so one dbt task of the dags runs at a time: load_dataset's never meets refresh_gold's on gold
-# - every dbt task, so a new one that alters gold cannot leave it out. reset_database's drop of the warehouse too
+# one slot, so one dbt task of the dags runs at a time: load_dataset's never meets setup_warehouse's
+# - every dbt task, so a new one that alters the warehouse cannot leave it out. reset_database's drop of it too
 # - created by airflow-init (docker/compose.yaml)
 PUBLISH_POOL = "publish"
 
 # the folders of the dbt-state volume, one per role: where dbt writes its target and logs (x-dbt-env in
 # docker/compose.yaml)
-# - env vars of the scheduler, expanded by bash. a release's own under DBT_STATE_DIR, metadata-export shared
+# - env vars of the scheduler, expanded by bash, under the release's DBT_STATE_DIR
 
 # load_dataset's builds, one load at a time
 DBT_STATE_FOLDER_LOAD = "$DBT_STATE_DIR/load"
-
-# refresh_gold's gold build, read by OpenMetadata and the diagram
-DBT_STATE_FOLDER_METADATA_EXPORT = "$DBT_METADATA_EXPORT_DIR"
 
 # the setup build, setup_warehouse's
 DBT_STATE_FOLDER_SETUP_BUILD = "$DBT_STATE_DIR/setup-build"
@@ -26,9 +22,6 @@ DBT_STATE_FOLDER_SETUP_BUILD = "$DBT_STATE_DIR/setup-build"
 # any dbt command that names no folder, a person's or the dbt extension's: DBT_ENGINE_TARGET_PATH and
 # DBT_ENGINE_LOG_PATH
 DBT_STATE_FOLDER_INTERACTIVE = "$DBT_STATE_DIR/interactive"
-
-# the dbt_constraints tests, the only ones with these names: gold's keys
-_KEY_TESTS = "test_name:primary_key test_name:unique_key test_name:foreign_key"
 
 
 def make_dbt_task(
@@ -62,20 +55,4 @@ def check_connection(dbt_state_output_folder: str) -> BashOperator:
         bash_command=f"dbt debug --connection --log-path {dbt_state_output_folder}/logs",
         cwd=os.environ["DBT_PROJECT_DIR"],
         pool=PUBLISH_POOL,
-    )
-
-
-def restore_keys(dbt_state_output_folder: str, dbt_vars: str = "") -> BashOperator:
-    # gold's keys back after a failed gold build: dbt_constraints dropped the keys of each gold table it rebuilds, and
-    # adds back only those whose test ran and passed in it
-    # - one_failed: runs only when a task before it failed
-    # - dbt test builds nothing, so it drops no key. a key whose test fails stays missing and fails the task
-    # - dbt_vars: the dag's, as on its other dbt tasks. with a load's, a key test that fails is in the
-    #   ctl_failures views under that load
-    return make_dbt_task(
-        "restore_keys",
-        f"test --select {_KEY_TESTS}",
-        dbt_state_output_folder,
-        dbt_vars,
-        trigger_rule=TriggerRule.ONE_FAILED,
     )

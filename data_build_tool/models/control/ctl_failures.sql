@@ -115,7 +115,7 @@ select
     coalesce(assign_is_single_row.is_single_row, false) as is_single_row
 
 from elementary_test_results
--- inner: only the runs of a load. a setup build, refresh_gold or a hand run has no load_id
+-- inner: only the runs of a load. a setup build or a hand run has no load_id
 inner join assign_load using (id)
 left join assign_description using (id)
 left join assign_field using (id)

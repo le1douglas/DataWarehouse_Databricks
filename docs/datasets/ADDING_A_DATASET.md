@@ -272,7 +272,7 @@ The dataset's own gold models, from its silver. Gate: you look at the gold table
 - `models/gold/dim_<dataset>` or `fct_<dataset>`, `.sql` and `.yml`:
   - the sql: import CTEs, one per `ref()`, then one CTE per step, left joined back on `row_id` (`docs/CODING_STANDARDS.md`, SQL style). Joins to the dims are left joins: a seed changed after the load must not drop the row.
   - the precision of the dataset reduced here, not earlier.
-  - the yml: every column with its `data_type` (sized types allowed here), a description, `dbt_constraints.primary_key` on the business key, `dbt_constraints.unique_key` on `row_id`, `dbt_constraints.foreign_key` to each dim.
+  - the yml: every column with its `data_type` (sized types allowed here), a description, `constraints:` with a `primary_key` on the business key (its columns `not_null`) and a `foreign_key` to each dim (`docs/CODING_STANDARDS.md`).
 
 ### 4.2 Build and test loads through gold
 
@@ -296,7 +296,6 @@ What reads the new gold models from outside the dataset. Gate: your sheets and r
 
 - A new reader outside dbt: an exposure in `models/exposures.yml`, in the same change. A changed column of an exposure: the reader changed with it, by you.
 - The gold tables in Excel or Power BI against dev's database (the ODBC data source, `docs/REMINDERS.md`).
-- `refresh_gold`, before an OpenMetadata ingestion or a new Excel or Power BI model.
 
 ## Phase 6: Release
 

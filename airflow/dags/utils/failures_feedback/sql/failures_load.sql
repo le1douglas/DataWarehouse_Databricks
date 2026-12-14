@@ -1,5 +1,5 @@
 -- audit's tests that judged the load as a whole and did not pass: report_failures' failures_load
--- - audit's tests only, those of stg_<dataset>: publish and restore_keys test silver and gold with the same load_id
+-- - audit's tests only, those of stg_<dataset>: publish tests silver and gold with the same load_id
 -- - error first, then fail, warn and skipped
 select
     ctl_failures__load.test_status,

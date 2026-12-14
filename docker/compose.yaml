@@ -77,8 +77,6 @@ x-dbt-env: &dbt_env
   DBT_STATE_DIR: /dbt-state/${RELEASE}
   DBT_ENGINE_TARGET_PATH: /dbt-state/${RELEASE}/interactive/target
   DBT_ENGINE_LOG_PATH: /dbt-state/${RELEASE}/interactive/logs
-  # outside the releases: written by refresh_gold's gold build. goes with OpenMetadata
-  DBT_METADATA_EXPORT_DIR: /dbt-state/metadata-export
 
 # what every airflow component shares. the logs are one volume, so the api server shows what the scheduler's tasks wrote
 # - one image, built only through airflow-init: several services building one tag at once race, and the image id

@@ -1,14 +1,18 @@
 models:
   - name: dim_devices
     description: The measuring devices. Change a device in seed_devices.csv, not here.
-    # publishes ref_devices: its data tests are there. the key below becomes a constraint when
-    # its test passes in a build
+    # publishes ref_devices: its data tests are there. its primary key is declared
+    # in the catalog for the readers, not enforced
+    constraints:
+      - type: primary_key
+        name: dim_devices_pk
+        columns: [device]
     columns:
       - name: device
-        data_type: text
-        data_tests:
-          - dbt_constraints.primary_key
+        data_type: string
+        constraints:
+          - type: not_null
       - name: manufacturer
-        data_type: text
+        data_type: string
       - name: is_working
         data_type: boolean

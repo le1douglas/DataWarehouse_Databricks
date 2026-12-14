@@ -87,13 +87,16 @@ The bronze rows and the `landed` row are written in one `BEGIN ATOMIC … END` (
 - Transactions run on SQL warehouses, and from the Python SQL connector with `autocommit=False`.
 - Databricks' example reads `read_files` inside a transaction with `allow_nontransactional_read => 'true'` (D8).
 
-## D10. Gold's keys (proposed)
-Gold's keys are Unity Catalog's informational PK/FK constraints, declared by dbt v2 model contracts: recorded, not enforced ([constraints](https://docs.databricks.com/aws/en/tables/constraints), read 2026-12-13).
+## D10. Gold's keys (decided, 2026-12-14)
+Gold's keys are Unity Catalog's informational PK/FK constraints, declared by dbt v2 model contracts: recorded, not enforced ([constraints](https://docs.databricks.com/aws/en/tables/constraints), updated 2026-11-06, read 2026-12-14).
 - **Why informational is enough:** the keys are not there to enforce anything, since the relationships are tested before they reach gold. They exist so that the readers' integrations (Excel, Power BI) and the ERD find them. On Postgres that meant real keys, hence `dbt_constraints`. On Databricks the declared keys are what the downstream tools read: "Publish to Power BI" keeps foreign key relationships in the published dataset (Phase 7).
-- **`dbt_constraints` is dropped.** It does not support Databricks: its [README](https://github.com/Snowflake-Labs/dbt_constraints) (read 2026-12-13) lists Snowflake, PostgreSQL, Oracle, Redshift, BigQuery and Vertica only. `restore_keys` goes with it.
-- **Not confirmed:** dbt's [constraints](https://docs.getdbt.com/reference/resource-properties/constraints) page (read 2026-12-13) lists only `not null` and `check` for Databricks. A Phase 4 spike checks whether a contract creates `primary_key` and `foreign_key`. If it does not, the owner decides what to do.
+- **`dbt_constraints` is dropped.** It does not support Databricks: its [README](https://github.com/Snowflake-Labs/dbt_constraints) (read 2026-12-13) lists Snowflake, PostgreSQL, Oracle, Redshift, BigQuery and Vertica only. `restore_keys` goes with it: a `dbt test` declares no constraint, so nothing can add a key back outside a build.
+- **Confirmed (2026-12-14).** dbt's [constraints](https://docs.getdbt.com/reference/resource-properties/constraints) page (updated 2026-12-10) now lists `primary_key` and `foreign_key` as definable on Databricks, not enforced; `unique` is not definable. In `dev` (dbt 2.0.19), a contract's `primary_key` and `foreign_key` (`to: ref(...)`, `to_columns`), each with its `name`, are in `information_schema.table_constraints`, the foreign key pointing at the parent's primary key.
+- **A recreated table drops the foreign keys pointing at it** (probed 2026-12-14; the Databricks page does not say). dbt counts a foreign key's `to:` as a dependency (it is in the child's `depends_on`), so a `<model>+` build rebuilds the child and declares its key again. A child whose build fails keeps its old rows without that key until its next build: accepted, as nothing in the pipeline relies on the keys.
+- **No data tests for the keys.** `dbt_constraints` tested each key before adding it. Now staging's tests and the `ref_` tests guard them, as the coding standards already said of a dim; gold adds none.
+- **`row_id` is unique but not declared.** dbt declares no `unique` constraint on Databricks.
 
-D15's ERD is drawn from these constraints, and D16's expected end of `refresh_gold` depends on them.
+D15's ERD is drawn from these constraints, and D16's end of `refresh_gold` depends on them.
 
 ## D11. Postgres workarounds dropped (decided, 2026-12-13)
 - `unique_key_index`: Databricks has no indexes. Liquid clustering is used only if it is needed.
@@ -125,7 +128,8 @@ dbterd and its VS Code extension go. Gold's entity relationship diagram is the o
 ## D16. No OpenMetadata (decided, 2026-12-13)
 OpenMetadata is not part of the Databricks project. Its catalog, lineage and ERD are Unity Catalog's (D15).
 - The `/dbt-state/metadata-export` folder goes. It held `refresh_gold`'s results for OpenMetadata and the ERD.
-- `refresh_gold` loses one of its reasons: it ran before an OpenMetadata ingestion. Its others were a new Excel or Power BI model, and adding back gold's keys. If D10 holds, the keys need no adding back, and `publish` already rebuilds gold (`slvr_<dataset>+`). Expected (2026-12-13): `refresh_gold` is dropped, along with `restore_keys`. Phase 4 confirms it once gold's keys exist as D10 proposes.
+- `refresh_gold` loses one of its reasons: it ran before an OpenMetadata ingestion. Its others were a new Excel or Power BI model, and adding back gold's keys. If D10 holds, the keys need no adding back, and `publish` already rebuilds gold (`slvr_<dataset>+`). Expected (2026-12-13): `refresh_gold` is dropped, along with `restore_keys`.
+- Done (2026-12-14, Phase 4): `refresh_gold` and `restore_keys` are gone. Each build declares its tables' keys, and `publish` builds gold. Its last reason, bringing `fct_journal_entries__daily` up to today without a load, is `setup_warehouse`'s: its setup build rebuilds every gold table.
 
 ## D17. The webapps until Phase 8 (decided, 2026-12-13)
 The webapps do not work until Phase 8. Their code stays in the repo, untouched, and their container leaves the compose until then. Loads are tested with files placed by hand in the landing volume (D8).
@@ -282,4 +286,4 @@ For now the two stacks stay (owner, 2026-12-13): prod keeps running only code fr
 Today dev and prod are separate local stacks. With the environments as catalogs (D3), one Airflow could take the catalog as a parameter, which halves the compose, the images and the setup scripts. The cost is that "prod runs only code from a git tag" stops being a separate build and becomes a convention. Only worth it if that guarantee can be kept another way: a safeguard is not dropped because only the engineer runs prod.
 
 ## Open
-D10 waits for confirmation (Phase 4). D28 is deferred to Phase 8.
+D28 is deferred to Phase 8.

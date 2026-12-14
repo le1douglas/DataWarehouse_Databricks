@@ -1,5 +1,5 @@
 -- audit's failing rows, one per test and row: report_failures' failures_rows, grouped there per record
--- - audit's tests only, those of stg_<dataset>: publish and restore_keys test silver and gold with the same load_id
+-- - audit's tests only, those of stg_<dataset>: publish tests silver and gold with the same load_id
 -- - by the record's row_id, then fail before warn
 -- - failing_row and source_row: json objects as text
 -- - failing_row: the staging row the test judged. source_row: the row as the file sent it

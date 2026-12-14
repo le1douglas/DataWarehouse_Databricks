@@ -89,10 +89,12 @@ def load_dataset():
     # silver takes the accepted load from the staging view, then gold is built on it
     # - the same var as audit, so this build parses nothing again
     # - a failure fails the load: silver may hold it already, so a person looks before the file is sent again
-    # - without gold, until its sql is translated from postgres (docs/DATABRICKS_ROADMAP.md)
+    # - gold's keys are declared by each table's build. a rebuilt table drops the foreign keys pointing at it, and the
+    #   tables that hold them are on top of it, so rebuilt here too. one that fails keeps its old rows without those
+    #   keys, until it next builds
     publish = make_dbt_task(
         "publish",
-        "build --select slvr_{{ params.dataset }}+ --exclude path:models/gold",
+        "build --select slvr_{{ params.dataset }}+",
         DBT_STATE_FOLDER_LOAD,
         _DBT_LOAD_VAR,
     )

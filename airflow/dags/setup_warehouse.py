@@ -5,7 +5,7 @@
 #   bundle make them (databricks_bundle/README.md)
 # - then the setup build (data_build_tool/selectors.yml): the seeds, every model and elementary's tables, without the
 #   data tests of a load. silver and gold are created empty, or keep what they hold
-# - in the publish pool, as every dbt task, so it never meets a load's or refresh_gold's dbt task. still never run it
+# - in the publish pool, as every dbt task, so it never meets a load's dbt task. still never run it
 #   during a load: between audit and publish it would rebuild staging without the load
 import os
 from datetime import datetime

@@ -27,7 +27,7 @@ _LOAD_DAG_ID = "load_dataset"
     tags=["dev"],
 )
 def reset_database():
-    # in the publish pool, so no dbt task of a load or of refresh_gold runs while the database is dropped
+    # in the publish pool, so no dbt task of a load runs while the database is dropped
     @task(pool=PUBLISH_POOL)
     def drop_and_create() -> None:
         reset.assert_dev("the database is reset")
