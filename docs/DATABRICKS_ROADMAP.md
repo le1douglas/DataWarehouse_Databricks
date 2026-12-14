@@ -12,7 +12,8 @@ Updated as each step is done. A phase is done when its "Done when" is met.
 - **Phase 0, in progress.**
   - Question 1, the repo: done. The new repo holds the full history, with the git standards pointed at it (D1, D35).
   - Question 2, sign-in: the service principal and its secret exist, in `.env` and `.env.prod` with the host and the warehouse's HTTP path (2026-12-14, D36). Open: dbt v2's `dbt debug` with them, after question 4.
-  - Questions 3 to 5: not started.
+  - Question 3, what Free Edition allows: done. Catalogs, schemas, volumes and their grants can be created, as the service principal, and `appendOnly` refuses updates and deletes (2026-12-14, D4, D5).
+  - Questions 4 and 5: not started.
 - **Phases 1 to 8:** not started.
 
 ## What is already known (from the docs, read 2026-12-13)
@@ -39,7 +40,7 @@ Decided: the repo, carried over whole (D1), the environments as catalogs (D3), b
 Questions:
 1. **Repo.** Decided: everything carries over and is slimmed down as the migration goes (D1).
 2. **Auth from the local machine.** Decided: OAuth M2M with a service principal, created in the Free Edition workspace, its secret in `.env` (D36, D26). The CLI (`DATABRICKS_CLIENT_ID`, `DATABRICKS_CLIENT_SECRET`) and the Airflow provider (`service_principal_oauth: true`, [Databricks connection](https://airflow.apache.org/docs/apache-airflow-providers-databricks/stable/connections/databricks.html)) document it. Open: whether dbt v2 accepts `client_id` and `client_secret`, which its docs do not show; a `dbt debug` settles it once dbt v2 is in the dev container (question 4).
-3. **What a Free Edition user may create.** Catalogs, schemas, volumes and grants, deployed by a bundle (D4)? Do schemas and volumes take grants in the bundle, as catalogs do? Tables with `appendOnly`, on its SQL warehouse (D5)?
+3. **What a Free Edition user may create.** Done (2026-12-14), checked in the workspace with a throwaway catalog. The service principal may create catalogs (no storage location needed), schemas, volumes and their grants, and schemas and volumes take `grants` in the bundle as catalogs do (D4). `appendOnly` works on the SQL warehouse: it refuses updates, deletes, `TRUNCATE`, `INSERT OVERWRITE` and `CREATE OR REPLACE`, so bronze's DDL is `CREATE TABLE IF NOT EXISTS`. It still allows `DROP` and turning the property off, a guard against accidents only (D5).
 4. **Local toolchain.**
    - **The compose:** the warehouse's Postgres, `postgres-init`, the published port and the user files mount go (D8). Airflow gets a Postgres service of its own, taken from Airflow's documented compose (D6). The webapps' container leaves until Phase 8 (D17).
    - **The pipeline image:** dbt v2 comes in through `requirements-dbt.in` and its lock (D24). The Databricks provider replaces psycopg in the DAG code (D34).

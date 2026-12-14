@@ -32,13 +32,20 @@ It does not declare tables: dbt owns the models, and a small SQL DDL run by `set
 
 From the docs ([bundle resources](https://docs.databricks.com/aws/en/dev-tools/bundles/resources), [direct engine](https://docs.databricks.com/aws/en/dev-tools/bundles/direct), read 2026-12-13):
 - Catalogs, schemas, volumes, Apps and Lakebase projects (`postgres_projects`) are all bundle resources.
-- A catalog takes a `grants` key. Whether a schema or a volume takes one too is not confirmed: Phase 0 checks it.
+- Catalogs, schemas and volumes each take a `grants` key (`principal` and `privileges`), and a `lifecycle` with `prevent_destroy`, worth setting on `prod`. The bundles page cuts off before the schema and volume sections, so this was read from the CLI's bundle JSON schema (`bundle/schema/jsonschema.json` in `databricks/cli`, v1.31.0, 2026-12-14).
 - Catalogs need the "direct" deployment engine. Since Databricks CLI 1.20.0 it is the only engine: the Terraform one was removed.
+
+Free Edition allows all of it (checked in the workspace, as the service principal, 2026-12-14). The principal holds `CREATE CATALOG` on the metastore through the workspace admins group. A catalog needs no storage location: it goes to the workspace's default storage. A schema and a managed volume were created in it, and `GRANT` worked on both. The bundle makes the service principal the owner of `dev` and `prod`, so the owner's own user sees them only as a workspace admin unless the bundle grants it access.
 
 ## D5. Managed tables (decided, 2026-12-13)
 Every table is a Unity Catalog managed table. Bronze and `ctl_loads` are append-only: they are created with `delta.appendOnly = true`, so the platform refuses an `UPDATE` or `DELETE`, where today append-only is only a convention. "Append-only tables don't allow deleting existing records or updating existing values" ([table properties](https://docs.databricks.com/aws/en/delta/table-properties), read 2026-12-13).
 
-Catalog commits are not needed: D9's transaction was replaced by D30. To verify in Phase 0: does the Free Edition warehouse support `appendOnly`?
+Catalog commits are not needed: D9's transaction was replaced by D30.
+
+What `appendOnly` refuses, on the Free Edition warehouse (checked 2026-12-14): `UPDATE`, `DELETE`, a `MERGE` with `WHEN MATCHED UPDATE`, `TRUNCATE`, `INSERT OVERWRITE` and `CREATE OR REPLACE TABLE`. It allows `INSERT`, a `MERGE` that only inserts, `DROP TABLE`, and `ALTER TABLE … SET TBLPROPERTIES ('delta.appendOnly' = 'false')`, after which a `DELETE` works.
+- **It guards against accidents, not intent** (owner, 2026-12-14): its purpose is that no update or delete reaches bronze or `ctl_loads` by mistake. Whoever may alter or drop the table can still remove data on purpose. Roles and grants that would stop that are a question for later.
+- **The DDL of `setup_warehouse` (D20) is `CREATE TABLE IF NOT EXISTS`:** `CREATE OR REPLACE` fails once the table exists.
+- **`reset_database` empties by dropping:** the dev catalog's schemas, or the catalog itself followed by a bundle deploy.
 
 ## D6. Airflow's metadata database (decided, 2026-12-13)
 It is Airflow's concern, not the warehouse's. Airflow requires PostgreSQL or MySQL in production, not its default SQLite ([database backend](https://airflow.apache.org/docs/apache-airflow/stable/howto/set-up-database.html), read 2026-12-13).
@@ -229,6 +236,7 @@ Databricks has no table inheritance, so `brnz_load_metadata_columns` goes, with 
 Airflow, dbt and the Databricks CLI sign in as one service principal, with an OAuth secret, for dev and prod alike (D3). The owner chose it over a personal access token, which Databricks calls legacy.
 - **Free Edition allows it:** a workspace admin adds the service principal and generates its secret in the workspace (Settings > Identity and access > Service principals), with no account console. Done by the owner, 2026-12-14. The docs say so ([manage service principals](https://docs.databricks.com/aws/en/admin/users-groups/manage-service-principals), updated 2026-11-05; [OAuth M2M](https://docs.databricks.com/aws/en/dev-tools/auth/oauth-m2m), updated 2026-12-02), but say nothing of Free Edition.
 - **The secret has all APIs, for now.** Scopes cannot be changed after a secret is generated, and which ones the bundle needs is not documented. What the service principal may do is limited by its grants, set by the bundle (D4). Once the tools' needs are known, a scoped secret replaces it (five per service principal are allowed). The `authentication` scope is never given: a secret holding it can mint tokens of any scope ([scope modifiers](https://docs.databricks.com/aws/en/dev-tools/auth/scope-modifiers), updated 2026-11-19).
+- **It is a workspace admin:** it holds `CREATE CATALOG` on the metastore through the workspace admins group (seen 2026-12-14). Narrowing that belongs with the scoped secret and the roles question, later.
 - **Lifetime:** at most 730 days, and deleted after 90 days unused, so a project left idle that long needs a new secret.
 - **In `.env` and `.env.prod` (D26):** `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID`, `DATABRICKS_CLIENT_SECRET` (the names the CLI and SDK read, [env vars](https://docs.databricks.com/aws/en/dev-tools/auth/env-vars)), and `DATABRICKS_SQL_WAREHOUSE_HTTP_PATH`. `docker/setup/01_setup_env.ps1` does not write them yet (Phase 0, question 4).
 - **Not confirmed: dbt v2.** Its [Databricks setup](https://docs.getdbt.com/docs/core/connect-data-platform/databricks-setup) page (updated 2026-12-09) documents `auth_type: oauth` only as a browser sign-in, and no `client_secret` key; dbt v1 took `client_id` and `client_secret` with `auth_type: oauth`. A `dbt debug` with them settles it, once dbt v2 is in the dev container. If it fails, the owner decides what replaces it; a PAT is the one method all three tools document.
