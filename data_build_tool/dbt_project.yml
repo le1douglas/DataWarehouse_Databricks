@@ -48,13 +48,14 @@ models:
       # - full_refresh off: staging holds one load at most, so a rebuild would lose every published one. only a
       #   --full-refresh by hand would do it, unsupported: kept as a cheap guard against an irreversible loss
       # - no contract: the types come from staging, and on_schema_change fails the build when they change
+      # - merge on unique_key: databricks' default. each key of the load matches at most one row of silver, as audit's
+      #   tests make the keys unique within a load
+      # - no index: databricks has none. liquid clustering on the key only if a merge turns out slow
       +materialized: incremental
-      +incremental_strategy: delete+insert
+      +incremental_strategy: merge
       +on_schema_change: fail
       +full_refresh: false
       # no constraints: every rule is a data test on staging, and nothing writes to silver outside dbt build
-      +post-hook:
-        - "{{ unique_key_index() }}"
       +schema: silver
     ref:
       +materialized: view  # always equal to the seeds

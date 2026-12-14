@@ -6,9 +6,8 @@ models:
                 pp_number.
     config:
       # the business key, declared only here. used by:
-      # - delete+insert, to replace rows
+      # - merge, to replace rows
       # - the staging uniqueness tests
-      # - unique_key_index
       unique_key: [pp_number]
     columns:
       - name: row_id

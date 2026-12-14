@@ -1,35 +1,62 @@
 # a file to bronze: brnz_<dataset> gets its rows and ctl_loads its landed row, or ctl_loads gets it
 # refused_at_ingest
 # - imported as utils.ingestion.ingest_file: the dags folder is on the python path
-# - any source, any format: the caller hands over the uri, how to fetch the content and how to parse it
-# - a refusal (utils.ingestion.refused_at_ingest) is a file that cannot be a load: fetch or parse refuses it, it was
-#   loaded before, or its header does not match bronze
-import hashlib
-from collections.abc import Callable
+# - a csv file in the dataset's landing volume (utils.ingestion.landing). the work is sql on the warehouse: the file
+#   never leaves databricks
+# - a refusal (utils.ingestion.refused_at_ingest) is a file that cannot be a load: a bad name, no file there, not
+#   utf-8, loaded before, a header that does not match bronze, or rows read_files cannot parse
+import csv
 
-import psycopg
-from psycopg import sql
+from databricks.sql.client import Connection
+from databricks.sql.exc import ServerOperationError
 
 from utils.control import ctl_loads
-from utils.database import connect, get_bronze_column_names
+from utils.database import connect, get_bronze_column_names, query, read_query
+from utils.ingestion import landing
 from utils.ingestion.refused_at_ingest import RefusedAtIngest
 
+# the queries, in sql/ next to this file
+_READ_FILE = read_query(__file__, "read_file")
+_INSERT_BRONZE = read_query(__file__, "insert_bronze")
 
-def _refuse_seen(connection: psycopg.Connection, content_hash: str) -> None:
+# the error classes of read_files that mean the file, not the warehouse: a refusal. any other error fails the task
+_NO_FILE = "[CF_PATH_DOES_NOT_EXIST_FOR_READ_FILES]"
+_NOT_PARSABLE = "[FAILED_READ_FILE"
+
+
+def _read_file(connection: Connection, path: str) -> tuple[str, list[str]]:
+    # the file's sha256 and its header, each name as written
+    # - the header line is parsed as csv here: only that line leaves the warehouse
+    try:
+        found = query(connection, _READ_FILE, {"path": path})
+    except ServerOperationError as error:
+        if _NO_FILE in str(error):
+            raise RefusedAtIngest(f"no file at {path}") from error
+        raise
+    if len(found) != 1:
+        raise RefusedAtIngest(f"{path} is not one file: {len(found)} found")
+    (file,) = found
+    if not file["is_utf8"]:
+        raise RefusedAtIngest(f"{path} is not utf-8 text, cannot be parsed")
+    line = file["header_line"].removeprefix("﻿").removesuffix("\r")
+    header = next(csv.reader([line]), [])
+    return file["content_hash"], header
+
+
+def _refuse_seen(connection: Connection, content_hash: str) -> None:
     # the same file twice is one load twice
     # - a failed load is a publish that broke, with a good file: it can be sent again
     if loads := ctl_loads.read_loads_not_failed(connection, content_hash):
-        listed = ", ".join(f"{load_id} ({state})" for load_id, state in loads)
+        listed = ", ".join(f"{load['load_id']} ({load['state']})" for load in loads)
         raise RefusedAtIngest(f"the same file was loaded before: {listed}")
 
 
-def _check_header(connection: psycopg.Connection, dataset: str, header: list[str]) -> None:
+def _check_header(bronze: list[str], dataset: str, header: list[str]) -> None:
     # the header holds bronze's columns, each once, in any order, without the load metadata columns
-    bronze = set(get_bronze_column_names(connection, dataset))
     problems = []
-    if missing := sorted(bronze - set(header)):
+    if missing := sorted(set(bronze) - set(header)):
         problems.append(f"missing {missing}")
-    if extra := sorted(set(header) - bronze):
+    if extra := sorted(set(header) - set(bronze)):
         problems.append(f"not in bronze {extra}")
     if twice := sorted({name for name in header if header.count(name) > 1}):
         problems.append(f"twice {twice}")
@@ -37,46 +64,48 @@ def _check_header(connection: psycopg.Connection, dataset: str, header: list[str
         raise RefusedAtIngest("the header does not match dw_bronze.brnz_" + dataset + ": " + "; ".join(problems))
 
 
-def ingest(
-    dataset: str,
-    load_id: str,
-    uri: str,
-    fetch: Callable[[], bytes],
-    parse: Callable[[bytes], tuple[list[str], list[tuple[str, ...]]]],
-) -> None:
-    # uri: where the file is, written to ctl_loads, even when fetch finds nothing there
-    # fetch: the file's content, or RefusedAtIngest (a bad path). called here, so its refusal is recorded too
-    # parse: the content as its header and its rows, every value text, or RefusedAtIngest (cannot be parsed)
-    content_hash = None
+def _insert_rows(connection: Connection, dataset: str, load_id: str, path: str, header: list[str]) -> int:
+    # the file's rows into bronze, in one statement, and how many
+    # - the names in the sql are bronze's own, quoted, in the header's order: the header matched them
+    columns = ", ".join(f"`{name}`" for name in header)
+    sql = _INSERT_BRONZE.format(table=f"`brnz_{dataset}`", columns=columns)
+    schema = ", ".join(f"`{name}` STRING" for name in header)
+    try:
+        (result,) = query(connection, sql, {"load_id": load_id, "path": path, "schema": schema})
+    except ServerOperationError as error:
+        if _NOT_PARSABLE in str(error):
+            raise RefusedAtIngest(
+                f"cannot be parsed: a row has more or fewer fields than the header: {error}"
+            ) from error
+        raise
+    return result["num_inserted_rows"]
 
-    # a refusal is recorded in its own transaction, then fails the task
-    # - the reason is in ctl_loads (dw_control.ctl_failures__ingest) and in the task's log
-    # - content_hash: none when fetch refused, there is no content to hash
-    # - any other error (the database down, a bug) records nothing
+
+def ingest(dataset: str, load_id: str, file_name: str) -> None:
+    # file_name: a bare name in the dataset's landing volume
+    content_hash = None
+    path = None
+
     with connect() as connection:
+        # a refusal is recorded, then fails the task
+        # - the reason is in ctl_loads (dw_control.ctl_failures__ingest) and in the task's log
+        # - uri: the path, or the name when it is not a bare one. content_hash: none when there is no file to hash
+        # - any other error (the warehouse down, a bug) records nothing
         try:
-            content = fetch()
-            content_hash = hashlib.sha256(content).hexdigest()
+            path = landing.get_path(dataset, file_name)
+            content_hash, header = _read_file(connection, path)
             _refuse_seen(connection, content_hash)
-            header, rows = parse(content)
-            _check_header(connection, dataset, header)
+            _check_header(get_bronze_column_names(connection, dataset), dataset, header)
+            rows = _insert_rows(connection, dataset, load_id, path, header)
         except RefusedAtIngest as refusal:
-            connection.rollback()
+            uri = path or file_name
             ctl_loads.insert_load(connection, load_id, dataset, "refused_at_ingest", uri, content_hash, str(refusal))
-            connection.commit()
             raise RefusedAtIngest(f"{dataset}: {uri} refused: {refusal}") from refusal
 
-        # landed and the rows in one transaction: either both are there or neither
-        # - copy names the columns in the header's order. row_id takes its default
-        # - load_record_number: 0 for the first row after the header, as the web apps' grids number rows
+        # bronze first, then landed: a landed row never exists without its rows
+        # - should this write fail, the rows stay in bronze under a load_id ctl_loads does not know: nothing reads
+        #   them, and the file can be sent again
         ctl_loads.insert_load(
-            connection, load_id, dataset, "landed", uri, content_hash, f"{len(rows)} rows stored in bronze"
+            connection, load_id, dataset, "landed", path, content_hash, f"{rows} rows stored in bronze"
         )
-        copy_sql = sql.SQL("copy dw_bronze.{table} ({columns}) from stdin").format(
-            table=sql.Identifier(f"brnz_{dataset}"),
-            columns=sql.SQL(", ").join(map(sql.Identifier, ["load_id", "load_record_number", *header])),
-        )
-        with connection.cursor() as cursor, cursor.copy(copy_sql) as copy:
-            for load_record_number, row in enumerate(rows):
-                copy.write_row((load_id, load_record_number, *row))
-    print(f"{dataset}: {uri} landed as {load_id}, {len(rows)} rows")
+    print(f"{dataset}: {path} landed as {load_id}, {rows} rows")

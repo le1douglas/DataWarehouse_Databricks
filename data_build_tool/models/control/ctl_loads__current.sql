@@ -4,7 +4,7 @@
 with
 loads as (select * from {{ source("dw_control", "ctl_loads") }})
 
-select distinct on (loads.load_id)
+select
     loads.load_id as load_id,
     loads.dataset as dataset,
     loads.state as state,
@@ -14,5 +14,5 @@ select distinct on (loads.load_id)
     loads.recorded_at as recorded_at
 
 from loads
--- the latest row of each load: 1 is load_id, 7 is recorded_at
-order by 1 asc, 7 desc
+-- the latest row of each load. a load's states are written one after another, so their recorded_at differ
+qualify row_number() over (partition by loads.load_id order by loads.recorded_at desc) = 1

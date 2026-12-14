@@ -12,9 +12,6 @@ apache-airflow-providers-standard
 apache-airflow-providers-databricks
 # psycopg 3: airflow's metadata connection (docker/compose.yaml). its version comes from the constraints file
 psycopg[binary]
-# the csv loader of the load dags, until ingest runs on databricks: reads the file, every value as text.
-# its version comes from the constraints file
-pandas
 # the failures feedback: which columns of the file a staging column comes from (column level lineage)
 # - its version comes from the constraints file
 sqlglot

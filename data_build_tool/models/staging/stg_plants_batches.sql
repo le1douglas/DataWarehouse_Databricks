@@ -31,7 +31,7 @@ with
             row_id,
             room,
             strain,
-            regexp_replace(pp_number, '^PP-?(\d{6})$', 'PP-\1') as pp_number,
+            regexp_replace(pp_number, r'^PP-?(\d{6})$', 'PP-$1') as pp_number,
             date_veg_start,
             date_flower_start,
             date_flower_end,
@@ -39,7 +39,7 @@ with
         from nullify_empty
     ),
 
-    -- the server's DateStyle (ISO, YMD) cannot read dd/mm/yyyy. any other shape is left to the cast
+    -- the cast reads only yyyy-mm-dd, not dd/mm/yyyy. any other shape is left to the cast
     -- TODO a macro or a library instead of a regex per column (docs/REMINDERS.md)
     reorder_dates as (
         select
@@ -47,9 +47,9 @@ with
             room,
             strain,
             pp_number,
-            regexp_replace(date_veg_start, '^(\d{2})/(\d{2})/(\d{4})$', '\3-\2-\1') as date_veg_start,
-            regexp_replace(date_flower_start, '^(\d{2})/(\d{2})/(\d{4})$', '\3-\2-\1') as date_flower_start,
-            regexp_replace(date_flower_end, '^(\d{2})/(\d{2})/(\d{4})$', '\3-\2-\1') as date_flower_end,
+            regexp_replace(date_veg_start, r'^(\d{2})/(\d{2})/(\d{4})$', '$3-$2-$1') as date_veg_start,
+            regexp_replace(date_flower_start, r'^(\d{2})/(\d{2})/(\d{4})$', '$3-$2-$1') as date_flower_start,
+            regexp_replace(date_flower_end, r'^(\d{2})/(\d{2})/(\d{4})$', '$3-$2-$1') as date_flower_end,
             plants_number
         from normalize_pp_number
     )

@@ -7,16 +7,15 @@
 # - a load left open blocks no other load, only the same file sent again (ingest_file._refuse_seen)
 # - audit and publish are one dbt build each: which model or test failed is in the task's log
 from datetime import timedelta
-from functools import partial
 from uuid import uuid7
 
 from airflow.providers.standard.operators.empty import EmptyOperator
 from airflow.sdk import Param, TriggerRule, dag, get_current_context, task
 from utils.control import ctl_loads
 from utils.datasets import list_datasets
-from utils.dbt_task import DBT_STATE_FOLDER_LOAD, make_dbt_task, restore_keys
+from utils.dbt_task import DBT_STATE_FOLDER_LOAD, make_dbt_task
 from utils.failures_feedback import failures_report
-from utils.ingestion import csv_file, ingest_file, user_files
+from utils.ingestion import ingest_file
 
 # the run's load_id, to dbt as a var: staging selects only that load (macros/is_selected_load.sql)
 # - a var changes dbt's parse, so the load's folder parses the whole project again once per load: a few seconds
@@ -44,32 +43,27 @@ _RECORD_RETRIES = {"retries": 3, "retry_delay": timedelta(seconds=30)}
     params={
         # the name gives the bronze table (brnz_<dataset>) and the dbt models (stg_, slvr_<dataset>)
         "dataset": Param(type="string", enum=list_datasets(), description="the dataset the file belongs to"),
-        # relative to the user files folder (USER_FILES_DIR in the env file)
-        "file_path": Param(
+        # a file in the dataset's landing volume, /Volumes/<catalog>/dw_landing/<dataset>/: its name alone
+        # - ingest refuses a name that is not a bare file name (utils/ingestion/landing.py)
+        "file_name": Param(
             type="string",
             minLength=1,
-            description="relative to the user files folder, such as journal_entries/2026-12-01-morning.csv",
+            description="the file's name in the dataset's landing volume, such as 2026-12-13_batches.csv",
         ),
     },
 )
 def load_dataset():
     @task
     def make_load_id() -> str:
-        # time ordered, like postgres' uuidv7()
+        # a uuid v7, time ordered: a load's rows sit together in bronze's files, so a read by load_id skips the rest
         return str(uuid7())
 
     @task
     def ingest(load_id: str) -> None:
         # the file to bronze and its landed row in ctl_loads, or refused_at_ingest with no rows
-        # - a csv file in the user files folder
+        # - a csv file in the dataset's landing volume, read by the warehouse
         params = get_current_context()["params"]
-        ingest_file.ingest(
-            params["dataset"],
-            load_id,
-            uri=user_files.get_uri(params["file_path"]),
-            fetch=partial(user_files.read, params["file_path"]),
-            parse=csv_file.parse,
-        )
+        ingest_file.ingest(params["dataset"], load_id, params["file_name"])
 
     # the staging view of the load and every data test of it
     # - any failure, a data test or a dbt error, refuses the whole load: the file is fixed and sent again
@@ -95,9 +89,10 @@ def load_dataset():
     # silver takes the accepted load from the staging view, then gold is built on it
     # - the same var as audit, so this build parses nothing again
     # - a failure fails the load: silver may hold it already, so a person looks before the file is sent again
+    # - without gold, until its sql is translated from postgres (docs/DATABRICKS_ROADMAP.md)
     publish = make_dbt_task(
         "publish",
-        "build --select slvr_{{ params.dataset }}+",
+        "build --select slvr_{{ params.dataset }}+ --exclude path:models/gold",
         DBT_STATE_FOLDER_LOAD,
         _DBT_LOAD_VAR,
     )
@@ -111,12 +106,6 @@ def load_dataset():
     @task(trigger_rule=TriggerRule.ONE_FAILED, **_RECORD_RETRIES)
     def failed(load_id: str) -> None:
         ctl_loads.record(load_id, "failed")
-
-    # gold's keys back after a failed publish
-    # - on publish's outcome, not after failed: a failed state write does not skip it
-    # - one_failed also runs it after a refused load: gold is untouched, it adds nothing
-    # - the load's var and folder: the project parsed by audit is reused
-    keys_restored = restore_keys(DBT_STATE_FOLDER_LOAD, _DBT_LOAD_VAR)
 
     # what the load sends back to the webapp that sent its file, as the xcom return_value
     # (.scratch/report-failures/spec.md)
@@ -142,8 +131,8 @@ def load_dataset():
     failed_load = failed(load_id)
     ingest(load_id) >> audit >> accepted_load >> publish >> published_load >> load_published
     [audit, accepted_load] >> refused_load
-    publish >> [failed_load, keys_restored]
-    [published_load, refused_load, failed_load, keys_restored] >> report_failures(load_id)
+    publish >> failed_load
+    [published_load, refused_load, failed_load] >> report_failures(load_id)
 
 
 load_dataset()

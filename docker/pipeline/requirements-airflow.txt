@@ -302,7 +302,6 @@ packaging==26.3
     #   apache-airflow-task-sdk
 pandas==3.1.0
     # via
-    #   -r docker/pipeline/requirements-airflow.in
     #   apache-airflow-providers-databricks
     #   databricks-sql-connector
 pathlib-abc==0.5.2
