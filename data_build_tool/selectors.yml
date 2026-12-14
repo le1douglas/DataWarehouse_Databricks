@@ -1,9 +1,6 @@
 # setup: every relation of the project, built by the dag setup_warehouse on a new catalog and after a seed or model
 # changes
 # - no load is open, so silver and gold are created empty and the datasets can load in any order
-# - for now only what runs on databricks: elementary's tables, the seeds, the ref views, plants batches' staging and
-#   silver, the control views and gold. each model joins once its sql is translated from postgres
-#   (docs/DATABRICKS_ROADMAP.md)
 selectors:
   - name: setup
     description: elementary's tables, the seeds and every model, without the data tests of a load
@@ -19,11 +16,11 @@ selectors:
         - method: path
           value: models/ref
           indirect_selection: cautious
-        - method: fqn
-          value: stg_plants_batches
+        - method: path
+          value: models/staging
           indirect_selection: cautious
-        - method: fqn
-          value: slvr_plants_batches
+        - method: path
+          value: models/silver
           indirect_selection: cautious
         - method: path
           value: models/control

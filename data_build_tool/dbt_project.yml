@@ -65,14 +65,6 @@ models:
       +schema: gold
       +contract:
         enforced: true
-      # off until their dataset's sql is translated from postgres (docs/DATABRICKS_ROADMAP.md): a publish builds
-      # every model on top of its silver
-      fct_grosens_readings:
-        +enabled: false
-      fct_journal_entries:
-        +enabled: false
-      fct_journal_entries__daily:
-        +enabled: false
     control:
       # what failed in each load, read from elementary's tables
       +materialized: view

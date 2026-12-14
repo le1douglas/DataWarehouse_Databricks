@@ -9,10 +9,10 @@ grosens_readings as (select * from {{ ref("slvr_grosens_readings") }}),
 assign_values as (
     select
         grosens_readings.row_id,
-        grosens_readings.ec_min::numeric(4, 2) as ec_min,
-        grosens_readings.ec_max::numeric(4, 2) as ec_max,
-        grosens_readings.wc_min::numeric(4, 2) as wc_min,
-        grosens_readings.wc_max::numeric(4, 2) as wc_max
+        grosens_readings.ec_min::decimal(4, 2) as ec_min,
+        grosens_readings.ec_max::decimal(4, 2) as ec_max,
+        grosens_readings.wc_min::decimal(4, 2) as wc_min,
+        grosens_readings.wc_max::decimal(4, 2) as wc_max
     from grosens_readings
 )
 

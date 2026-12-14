@@ -61,13 +61,13 @@ models:
               description: the room side was measured, so it needs ec or wc
     columns:
       - name: row_id
-        data_type: uuid
+        data_type: string
       # set by the web app, each accepted:
       # - measured: a value of the row typed
       # - skipped: none typed, so skipped by Submit
       # - never in_progress: the web app's draft only, which Submit makes measured or skipped
       - name: reading_status
-        data_type: text
+        data_type: string
         data_tests:
           - elementary.not_null_with_context:
               config:
@@ -80,7 +80,7 @@ models:
                 meta:
                   description: reading_status is not measured or skipped
       - name: date_time
-        data_type: timestamptz
+        data_type: timestamp
         data_tests:
           # set by the web app on a row each time one of its values is typed, and when Submit skips it
           - elementary.not_null_with_context:
@@ -92,7 +92,7 @@ models:
       - name: local_date
         data_type: date
       - name: room
-        data_type: text
+        data_type: string
         data_tests:
           - elementary.not_null_with_context:
               config:
@@ -108,7 +108,7 @@ models:
                   description: room is not a flowering room in seed_rooms
       # half a room: left on benches 1 to 3, right on 5 to 7
       - name: room_side
-        data_type: text
+        data_type: string
         data_tests:
           - elementary.not_null_with_context:
               config:

@@ -2,67 +2,70 @@ models:
   - name: fct_journal_entries
     description: The journal entries, one row per position per day, taken or skipped, with a key to each dimension
                 and the measures. Filter on reading_status, as a skipped or unreliable row has null measures.
-    # keys, constraints when their tests pass in a build:
+    # keys, declared in the catalog for the readers, not enforced: staging's tests guard them
     # - primary key: the business key, silver's unique_key. untouched by the truncation of date_time
-    # - row_id unique, to trace a row back to silver
-    data_tests:
-      - dbt_constraints.primary_key:
-          arguments:
-            column_names: [local_date, absolute_position]
+    # - foreign keys: device, absolute_position and pp_number, to their dims. a skipped row has no device, a day
+    #   without a flowering batch no pp_number
+    # - row_id is unique, from bronze, but not declared: databricks' unique constraint is not one dbt declares
+    constraints:
+      - type: primary_key
+        name: fct_journal_entries_pk
+        columns: [local_date, absolute_position]
+      - type: foreign_key
+        name: fct_journal_entries_device_fk
+        columns: [device]
+        to: ref('dim_devices')
+        to_columns: [device]
+      - type: foreign_key
+        name: fct_journal_entries_absolute_position_fk
+        columns: [absolute_position]
+        to: ref('dim_absolute_positions')
+        to_columns: [absolute_position]
+      - type: foreign_key
+        name: fct_journal_entries_pp_number_fk
+        columns: [pp_number]
+        to: ref('dim_plants_batches')
+        to_columns: [pp_number]
     columns:
       - name: row_id
-        data_type: uuid
+        data_type: string
         description: Uniquely identifies this row, across bronze, silver and gold.
-        data_tests:
-          - dbt_constraints.unique_key
       - name: date_time
-        data_type: timestamptz(0)
+        data_type: timestamp
         description: When the journal entry was measured, or its room skipped, truncated to the second.
       - name: local_date
         data_type: date
         description: The day of the journal entry as the source wrote it, in the source's own zone. Not always
                     date_time's day in Europe/Amsterdam.
+        constraints:
+          - type: not_null
       - name: reading_status
-        data_type: text
+        data_type: string
         description: measured; unreliable (such as a dry probe, ec, ph and
                     temperature may be null) or skipped (the room was skipped on purpose)
       - name: device
-        data_type: text
+        data_type: string
         description: The device that took the measurement.
-        data_tests:
-          - dbt_constraints.foreign_key:
-              arguments:
-                pk_table_name: ref('dim_devices')
-                pk_column_name: device
       - name: absolute_position
-        data_type: text
+        data_type: string
         description: Where it was measured, such as 1.30_4_front_left_up.
-        data_tests:
-          - dbt_constraints.foreign_key:
-              arguments:
-                pk_table_name: ref('dim_absolute_positions')
-                pk_column_name: absolute_position
+        constraints:
+          - type: not_null
       - name: pp_number
-        data_type: text
+        data_type: string
         description: The plants batch flowering in the room of the measurement on its day, null when there is none.
-        data_tests:
-          # null when no batch is flowering: only the rows that have one are checked
-          - dbt_constraints.foreign_key:
-              arguments:
-                pk_table_name: ref('dim_plants_batches')
-                pk_column_name: pp_number
       - name: ml
-        data_type: integer
+        data_type: int
         description: The volume.
       - name: ec
-        data_type: numeric(4,2)
+        data_type: decimal(4,2)
         description: Rounded to 2 decimals.
       - name: ph
-        data_type: numeric(4,2)
+        data_type: decimal(4,2)
         description: Rounded to 2 decimals.
       - name: temperature
-        data_type: numeric(4,2)
+        data_type: decimal(4,2)
         description: The temperature, rounded to 2 decimals.
       - name: remarks
-        data_type: text
+        data_type: string
         description: The user's own comment on this reading, such as no runoff. Usually null.

@@ -94,3 +94,19 @@ resources:
       comment: plants_batches' files, /Volumes/<catalog>/dw_landing/plants_batches/<file_name>
       lifecycle:
         prevent_destroy: ${var.prevent_destroy}
+    journal_entries:
+      name: journal_entries
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.dw_landing.name}
+      volume_type: MANAGED
+      comment: journal_entries' files, /Volumes/<catalog>/dw_landing/journal_entries/<file_name>
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+    grosens_readings:
+      name: grosens_readings
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.dw_landing.name}
+      volume_type: MANAGED
+      comment: grosens_readings' files, /Volumes/<catalog>/dw_landing/grosens_readings/<file_name>
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}

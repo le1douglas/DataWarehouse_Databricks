@@ -55,28 +55,36 @@ union_local_dates as (
 find_date_ranges as (
     select
         min(union_local_dates.local_date) as first_date,
-        -- the sunday of the iso week of today or of the last date of any dataset, whichever is later
-        -- - today in the timezone var: no reading tells the day at the source
-        -- - the rest of the week shows as empty rows, ready to fill
-        (
-            date_trunc(
-                'week',
-                greatest(
-                    max(union_local_dates.local_date),
-                    (now() at time zone '{{ var("timezone") }}')::date
-                )
-            )
-            + interval '6 days'
-        )::date as last_date
+        -- today or the last date of any dataset, whichever is later
+        -- - today in the timezone var: no reading tells the day at the source. the session's own day is utc's
+        greatest(
+            max(union_local_dates.local_date),
+            cast(convert_timezone('{{ var("timezone") }}', current_timestamp()) as date)
+        ) as latest_date
     from union_local_dates
+),
+
+-- to the sunday of the latest date's iso week, so the rest of the week shows as empty rows, ready to fill
+-- - from the iso day of the week (monday 1, sunday 7), on the date itself: date_trunc gives a timestamp, whose day
+--   is utc's
+extend_to_sunday as (
+    select
+        find_date_ranges.first_date,
+        date_add(
+            find_date_ranges.latest_date, 7 - extract(dayofweek_iso from find_date_ranges.latest_date)
+        ) as last_date
+    from find_date_ranges
 ),
 
 spine_date_room as (
     select
         dim_rooms.room,
-        generate_series(find_date_ranges.first_date, find_date_ranges.last_date, interval '1 day')::date as local_date
+        days.local_date
     from dim_rooms
-    cross join find_date_ranges
+    cross join extend_to_sunday
+    -- no rows when no dataset has any: the dates are null
+    cross join lateral explode(sequence(extend_to_sunday.first_date, extend_to_sunday.last_date, interval 1 day))
+        as days (local_date)
 ),
 
 
@@ -127,9 +135,8 @@ spine_date_room_position as (
         horizontals.horizontal,
         verticals.vertical
     from spine_date_room
-    -- a jinja list prints as ['left', 'right'], so array before it makes a sql array
-    cross join unnest(array{{ horizontals }}) as horizontals (horizontal)
-    cross join unnest(array{{ verticals }}) as verticals (vertical)
+    cross join explode(array('{{ horizontals | join("', '") }}')) as horizontals (horizontal)
+    cross join explode(array('{{ verticals | join("', '") }}')) as verticals (vertical)
 ),
 
 
@@ -249,8 +256,8 @@ generate_iso_dates as (
     select
         spine_date_room.room,
         spine_date_room.local_date,
-        extract(isoyear from spine_date_room.local_date)::int as iso_year,
-        extract(week from spine_date_room.local_date)::int as iso_week
+        extract(yearofweek from spine_date_room.local_date) as iso_year,
+        extract(week from spine_date_room.local_date) as iso_week
     from spine_date_room
 ),
 
@@ -262,7 +269,7 @@ generate_drain_ml_per_plant as (
         pivot_left_right.room,
         pivot_left_right.local_date,
     {% for horizontal in horizontals %}
-        round(pivot_left_right.{{ horizontal }}_drain_ml / 3.0)::integer
+        round(pivot_left_right.{{ horizontal }}_drain_ml / 3.0)::int
             as {{ horizontal }}_drain_ml_per_plant{{ "," if not loop.last }}
     {% endfor %}
     from pivot_left_right
@@ -271,18 +278,18 @@ generate_drain_ml_per_plant as (
 
 
 -- ratio between a single plant drip_ml and a single plant drain_ml
--- - numeric(12, 3): any two integer ml fit, up to 2^31 / 3 / 1, 9 digits. was numeric(5, 3), which a typo overflowed
--- TODO staging refuses implausible ml, then back to numeric(5, 3) (docs/REMINDERS.md)
+-- - decimal(12, 3): any two integer ml fit, up to 2^31 / 3 / 1, 9 digits. was decimal(5, 3), which a typo overflowed
+-- TODO staging refuses implausible ml, then back to decimal(5, 3) (docs/REMINDERS.md)
 generate_drain_percentage as (
     select
         pivot_left_right.room,
         pivot_left_right.local_date,
     {% for horizontal in horizontals %}
         round(
-            generate_drain_ml_per_plant.{{ horizontal }}_drain_ml_per_plant::numeric
+            generate_drain_ml_per_plant.{{ horizontal }}_drain_ml_per_plant::decimal(10, 0)
             / nullif(pivot_left_right.{{ horizontal }}_drip_ml, 0),
             3
-        )::numeric(12, 3)
+        )::decimal(12, 3)
         as {{ horizontal }}_drain_percentage{{ "," if not loop.last }}
     {% endfor %}
     from pivot_left_right

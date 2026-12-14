@@ -6,9 +6,8 @@ models:
                 local_date and absolute_position, a walk of the day done again included.
     config:
       # the business key, declared only here. used by:
-      # - delete+insert, to replace rows
+      # - merge, to replace rows
       # - the staging uniqueness tests
-      # - unique_key_index
       # - local_date and absolute_position: one reading per position per day, the source's day
       #   - a second walk of the day replaces the first: the web app asks before it overwrites the day's file
       #   - date_time is not in it: a walk done again has new times

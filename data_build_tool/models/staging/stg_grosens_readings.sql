@@ -28,7 +28,7 @@ with
     ),
 
     -- the day as the source wrote it, such as 2026-12-09 from 2026-12-09T14:05:12+01:00: the day of the readings
-    -- - from the text, before the cast: a timestamptz keeps the instant, not the offset it was sent with
+    -- - from the text, before the cast: a timestamp keeps the instant, not the offset it was sent with
     -- - not date_time's day in the timezone var: the two differ when the source is in another zone
     -- - the first 10 characters: castable takes a date_time only when it starts with an iso date
     -- - a date_time that cannot be cast may still give one: the source wrote that day, and not_null refuses the row
