@@ -1,0 +1,91 @@
+# the workspace objects of the warehouse, as code (D4): the schemas of an environment's catalog and its landing volumes.
+# no table: dbt owns the models, and setup_warehouse's DDL creates bronze and ctl_loads (D20)
+# - deployed from the dev container, from this folder: databricks bundle deploy -t dev (or prod)
+# - not the catalog: the api the bundle calls cannot create one on default storage, only sql or the ui can. the owner
+#   creates it in the ui, once per environment, and grants the service principal all privileges on it (D4)
+# - the service principal owns what it deploys. the owner owns the catalog, and grants itself what it needs inside
+# - its own folder, so a deploy uploads this file only, never the repo
+# - the host and the sign-in come from the environment, the service principal's (D36): nothing of the workspace is
+#   written here
+bundle:
+  name: data_warehouse
+  # the only engine since cli 1.20.0 (D4)
+  engine: direct
+
+variables:
+  catalog:
+    description: the environment's catalog, dev or prod (D3), created by the owner in the ui
+  # prod's objects are kept by a deploy that would drop them (destroy, or a resource removed from this file)
+  prevent_destroy:
+    description: true in prod
+    default: false
+
+# no mode: development mode prefixes every resource name with [dev <user>], and the names here are fixed (D3, D19)
+targets:
+  dev:
+    default: true
+    variables:
+      catalog: dev
+  prod:
+    variables:
+      catalog: prod
+      prevent_destroy: true
+
+resources:
+  # dbt's schemas, under dbt's default names: the target schema dw, then the model's (D19). dbt creates one that is
+  # missing, but they are declared here so that a deploy alone gives a complete, empty environment
+  schemas:
+    dw_bronze:
+      name: dw_bronze
+      catalog_name: ${var.catalog}
+      comment: the raw data as it arrived, append only (D5), and staging's views
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+    dw_silver:
+      name: dw_silver
+      catalog_name: ${var.catalog}
+      comment: each dataset's rows that passed their data tests, and the ref views
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+    dw_gold:
+      name: dw_gold
+      catalog_name: ${var.catalog}
+      comment: the data model, for the readers
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+    dw_seeds:
+      name: dw_seeds
+      catalog_name: ${var.catalog}
+      comment: reference data kept by hand, as dbt seeds
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+    dw_control:
+      name: dw_control
+      catalog_name: ${var.catalog}
+      comment: the loads and their states (ctl_loads, append only), and what failed in each
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+    dw_elementary:
+      name: dw_elementary
+      catalog_name: ${var.catalog}
+      comment: elementary's tables, every test result of every run (D13)
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+    # the bundle's alone: no dbt model. one volume per dataset, named after it (D8)
+    dw_landing:
+      name: dw_landing
+      catalog_name: ${var.catalog}
+      comment: the files to load, one volume per dataset. a file stays where it was put, loaded or refused (D27)
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+
+  # a new dataset adds its volume here (docs/datasets/ADDING_A_DATASET.md)
+  volumes:
+    plants_batches:
+      name: plants_batches
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.dw_landing.name}
+      volume_type: MANAGED
+      comment: plants_batches' files, /Volumes/<catalog>/dw_landing/plants_batches/<file_name>
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}

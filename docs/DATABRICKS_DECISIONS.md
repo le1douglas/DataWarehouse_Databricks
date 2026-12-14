@@ -24,18 +24,25 @@ There is one Free Edition workspace, so dev and prod are two catalogs in it, nam
 - dbt keeps its single target. The catalog comes from an environment variable in compose (`DBT_CATALOG`), the way the database does today.
 
 ## D4. Workspace objects as code: bundles (decided, 2026-12-13)
-A Declarative Automation Bundle (formerly Asset Bundle), deployed from the dev container with `databricks bundle deploy -t <dev|prod>`, declares:
-- now: the catalogs, schemas and landing volume, with their grants;
+A Declarative Automation Bundle (formerly Asset Bundle), `databricks_bundle/databricks.yml`, deployed from the dev container with `databricks bundle deploy -t <dev|prod>` from its folder, declares:
+- now: the schemas and the landing volumes of an environment's catalog;
 - later: the Databricks Apps and the Lakebase project.
+
+**Not the catalog** (owner, 2026-12-14): the owner creates `dev` and `prod` in the UI (Catalog Explorer, Create catalog, Use default storage), once each, and grants the service principal `ALL PRIVILEGES` on it. The bundle cannot create a catalog here: Free Edition's metastore has no root storage, only default storage, and the API the bundle calls refuses a catalog without a storage location ("Metastore storage root URL does not exist. Default Storage is enabled in your account", `400 INVALID_STATE`, first deploy, 2026-12-14). Its `storage_root` must lie in an external location the caller may use. Only the UI and SQL `CREATE CATALOG` without a location create one on default storage ([default storage](https://docs.databricks.com/aws/en/storage/default-storage), updated 2026-11-10); the API, Terraform and bundles are not mentioned. Weighed and dropped:
+- **SQL from a script before the deploy**, the catalog owned by the service principal: it works (`CREATE CATALOG IF NOT EXISTS IDENTIFIER(:catalog)`, the name a bound parameter), but the owner's read access then needs a grant to a group. Unity Catalog refuses one to the system-generated workspace admins group (`UC_SYSTEM_WORKSPACE_GROUP_PERMISSION_UNSUPPORTED`), the workspace's `admins` and `users` are workspace-local, and `account users` grants every user of the account. Owning the catalog gives the owner that access without a grant.
+- **`bundle deployment bind`** of a catalog made by hand: not documented for catalogs.
+- **`storage_root` in `__databricks_managed_storage_location`**, the workspace's own external location: an internal path, not documented for this.
+
+Grants: the bundle sets none. The service principal owns what it deploys (the schemas and volumes) and what dbt and setup's DDL create. The owner, as the catalog's owner, grants itself what it needs inside it in the UI, such as `WRITE VOLUME` on `dw_landing` to upload a file (D8); that keeps the owner's email out of the repo. No deployment `mode`: development mode prefixes every resource's name with `[dev <user>]`, and the names are fixed (D3, D19). Prod's schemas and volumes have `prevent_destroy`.
 
 It does not declare tables: dbt owns the models, and a small SQL DDL run by `setup_warehouse` creates bronze and `ctl_loads`.
 
 From the docs ([bundle resources](https://docs.databricks.com/aws/en/dev-tools/bundles/resources), [direct engine](https://docs.databricks.com/aws/en/dev-tools/bundles/direct), read 2026-12-13):
 - Catalogs, schemas, volumes, Apps and Lakebase projects (`postgres_projects`) are all bundle resources.
 - Catalogs, schemas and volumes each take a `grants` key (`principal` and `privileges`), and a `lifecycle` with `prevent_destroy`, worth setting on `prod`. The bundles page cuts off before the schema and volume sections, so this was read from the CLI's bundle JSON schema (`bundle/schema/jsonschema.json` in `databricks/cli`, v1.31.0, 2026-12-14).
-- Catalogs need the "direct" deployment engine. Since Databricks CLI 1.20.0 it is the only engine: the Terraform one was removed.
+- Catalogs need the "direct" deployment engine. Since Databricks CLI 1.20.0 it is the only engine: the Terraform one was removed. Set anyway (`engine: direct`).
 
-Free Edition allows all of it (checked in the workspace, as the service principal, 2026-12-14). The principal holds `CREATE CATALOG` on the metastore through the workspace admins group. A catalog needs no storage location: it goes to the workspace's default storage. A schema and a managed volume were created in it, and `GRANT` worked on both. The bundle makes the service principal the owner of `dev` and `prod`, so the owner's own user sees them only as a workspace admin unless the bundle grants it access.
+Free Edition allows the rest (checked in the workspace, as the service principal, 2026-12-14). A schema and a managed volume were created in a catalog made with SQL, and `GRANT` worked on both. The principal holds `CREATE CATALOG` on the metastore through the workspace admins group, but only SQL or the UI can use it here (above).
 
 ## D5. Managed tables (decided, 2026-12-13)
 Every table is a Unity Catalog managed table. Bronze and `ctl_loads` are append-only: they are created with `delta.appendOnly = true`, so the platform refuses an `UPDATE` or `DELETE`, where today append-only is only a convention. "Append-only tables don't allow deleting existing records or updating existing values" ([table properties](https://docs.databricks.com/aws/en/delta/table-properties), read 2026-12-13).
@@ -45,7 +52,7 @@ Catalog commits are not needed: D9's transaction was replaced by D30.
 What `appendOnly` refuses, on the Free Edition warehouse (checked 2026-12-14): `UPDATE`, `DELETE`, a `MERGE` with `WHEN MATCHED UPDATE`, `TRUNCATE`, `INSERT OVERWRITE` and `CREATE OR REPLACE TABLE`. It allows `INSERT`, a `MERGE` that only inserts, `DROP TABLE`, and `ALTER TABLE … SET TBLPROPERTIES ('delta.appendOnly' = 'false')`, after which a `DELETE` works.
 - **It guards against accidents, not intent** (owner, 2026-12-14): its purpose is that no update or delete reaches bronze or `ctl_loads` by mistake. Whoever may alter or drop the table can still remove data on purpose. Roles and grants that would stop that are a question for later.
 - **The DDL of `setup_warehouse` (D20) is `CREATE TABLE IF NOT EXISTS`:** `CREATE OR REPLACE` fails once the table exists.
-- **`reset_database` empties by dropping:** the dev catalog's schemas, or the catalog itself followed by a bundle deploy.
+- **`reset_database` empties by dropping:** the dev catalog's schemas, never the catalog, which only the owner can create again, in the UI (D4). Open for Phase 6: the schemas are the bundle's, and Airflow cannot deploy it, so either it keeps them and drops their tables and views, or a deploy follows by hand. `dw_landing` keeps its files either way (D27).
 
 ## D6. Airflow's metadata database (decided, 2026-12-13)
 It is Airflow's concern, not the warehouse's. Airflow requires PostgreSQL or MySQL in production, not its default SQLite ([database backend](https://airflow.apache.org/docs/apache-airflow/stable/howto/set-up-database.html), read 2026-12-13).
