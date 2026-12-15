@@ -40,3 +40,6 @@ select
 from failures
 left join assign_error_message using (elementary_test_results_id)
 where not failures.is_single_row
+
+-- newest load first, its rows together
+order by load_recorded_at desc, load_id

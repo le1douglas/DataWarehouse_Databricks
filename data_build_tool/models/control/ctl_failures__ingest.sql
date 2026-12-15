@@ -16,3 +16,6 @@ select
 from loads
 -- the load's only row: no state follows it
 where loads.state = 'refused_at_ingest'
+
+-- newest load first, its rows together
+order by load_recorded_at desc, load_id

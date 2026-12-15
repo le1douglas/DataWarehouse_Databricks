@@ -95,3 +95,6 @@ from assign_row_id
 inner join failures using (elementary_test_results_id)
 left join collect_source_rows using (row_id)
 left join assign_values using (elementary_test_results_id, row_id)
+
+-- newest load first, its rows together
+order by load_recorded_at desc, load_id
