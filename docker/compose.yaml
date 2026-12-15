@@ -3,7 +3,8 @@ x-timezone: &timezone Europe/Amsterdam
 
 # each mount path is written only here: the anchor is both the mount target and the env var the code reads
 # - work in progress: a volume, so a program's unfinished work survives run --rm, and dev and prod each have their own.
-#   the dev container's only, until the webapps come back as Databricks Apps
+#   the webapps' drafts, which the scheduler's tasks read, write and delete: a submitted draft is moved to the landing
+#   volume by airflow, never by the webapps
 x-work-in-progress-mount: &work_in_progress_mount /work_in_progress
 
 # airflow's own database, the one postgres of the stack: nothing of the warehouse lives in it
@@ -87,9 +88,9 @@ x-airflow: &airflow
   pull_policy: never
   environment: *airflow_env
   volumes:
-    - airflow-logs:/opt/airflow/logs
+    - &airflow_logs_mount airflow-logs:/opt/airflow/logs
     # compose prefixes the volume with the project name, so dev and prod each have their own
-    - dbt-state:/dbt-state
+    - &dbt_state_mount dbt-state:/dbt-state
   depends_on:
     airflow-init:
       condition: service_completed_successfully
@@ -170,6 +171,14 @@ services:
     command: ["scheduler"]
     environment:
       <<: [*airflow_env, *databricks_env, *dbt_env]
+      WORK_IN_PROGRESS_MOUNT: *work_in_progress_mount
+    # x-airflow's mounts, and the webapps' drafts, read and written: only the scheduler runs tasks
+    volumes:
+      - *airflow_logs_mount
+      - *dbt_state_mount
+      - type: volume
+        source: work-in-progress
+        target: *work_in_progress_mount
     depends_on:
       airflow-init:
         condition: service_completed_successfully
