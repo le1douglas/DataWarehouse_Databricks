@@ -98,6 +98,8 @@ if (Confirm-Write '.env') {
 # dev's env file, not in git. compose finds it next to compose.yaml, with no --env-file
 # airflow's database, never published to windows. applied only when its volume is created
 POSTGRES_PASSWORD=$devPassword
+# the web apps' page, on every address of the machine. prod is on 8081
+NICEGUI_PORT=8080
 # airflow's page, on localhost only. prod is on 8091
 AIRFLOW_PORT=8090
 # the key the airflow components sign each other's tokens with
@@ -119,6 +121,8 @@ if (Confirm-Write '.env.prod') {
 # airflow's database, never published to windows. applied only when its volume is created: changing it later also
 # needs ALTER USER
 POSTGRES_PASSWORD=$prodPassword
+# the web apps' page, on every address of the machine. dev is on 8080
+NICEGUI_PORT=8081
 # airflow's page, on localhost only. dev is on 8090
 AIRFLOW_PORT=8091
 # the key the airflow components sign each other's tokens with

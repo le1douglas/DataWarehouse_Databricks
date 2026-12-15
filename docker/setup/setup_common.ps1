@@ -28,10 +28,9 @@ function Assert-Ready([string]$envFile) {
 # - a piped tar skips Dockerfile.dockerignore. the images get the same files: the stages copy only the folders it
 #   keeps, and what it drops in them (__pycache__, .user.yml) is gitignored, so never in the tar
 # - through cmd's pipe: powershell 5.1 would pass the tar on as text and break it
-# - the target prod runs: runtime, for the airflow services. compose.prod.yaml builds none. no webapps image until
-#   they come back as Databricks Apps
+# - the targets prod runs: runtime for the airflow services, webapps for the web apps. compose.prod.yaml builds none
 function Build-Release([string]$release) {
-    foreach ($image in @(@{ name = 'pipeline'; target = 'runtime' })) {
+    foreach ($image in @(@{ name = 'pipeline'; target = 'runtime' }, @{ name = 'webapps'; target = 'webapps' })) {
         Write-Host "building $($image.name):$release from the tag"
         cmd /c "git archive --format=tar $release | docker build -f docker/Dockerfile --target $($image.target) -t $($image.name):$release -"
         Assert-Ok "the build of $($image.name):$release"

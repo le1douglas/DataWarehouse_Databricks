@@ -30,3 +30,14 @@ services:
   airflow-scheduler:
     volumes:
       - ..:/usr/app
+
+  webapps:
+    # the stage without the code, the repo is mounted instead. no provenance attestation, as x-airflow-dev-build
+    build:
+      target: webapps-deps
+      provenance: false
+    # a save on windows sends no change event into the container, so the reload polls the files
+    environment:
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - ..:/usr/app

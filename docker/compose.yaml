@@ -3,7 +3,7 @@ x-timezone: &timezone Europe/Amsterdam
 
 # each mount path is written only here: the anchor is both the mount target and the env var the code reads
 # - work in progress: a volume, so a program's unfinished work survives run --rm, and dev and prod each have their own.
-#   the webapps' drafts, which the scheduler's tasks read, write and delete: a submitted draft is moved to the landing
+#   the webapps' drafts, which the webapps and the scheduler's tasks share: a submitted draft is moved to the landing
 #   volume by airflow, never by the webapps
 x-work-in-progress-mount: &work_in_progress_mount /work_in_progress
 
@@ -192,8 +192,44 @@ services:
       retries: 5
       start_period: 30s
 
-  # the webapps' service is out of the compose until they come back as Databricks Apps. their code stays in the repo,
-  # untouched
+  # the web apps: the NiceGUI pages a grower enters data in, one server for every web app (python/src/_shared/main.py)
+  # - they reach only airflow's rest api: no databricks credentials, no sdk. airflow moves a submitted draft to the
+  #   landing volume, and copies it back (load_dataset, restore_draft)
+  webapps:
+    build:
+      context: .. # the repo root. Dockerfile.dockerignore keeps only what the images need
+      dockerfile: docker/Dockerfile
+      target: webapps # prod's. dev builds the stage without the code and mounts the repo (compose.dev.yaml)
+    image: webapps:${RELEASE}
+    pull_policy: never
+    environment:
+      TZ: *timezone
+      RELEASE: ${RELEASE} # the version the home page shows: the git tag in prod, dev in dev
+      # each web app's drafts, such as a walk's csv, until a Submit's load moves them to the landing volume
+      WORK_IN_PROGRESS_MOUNT: *work_in_progress_mount
+      # only shown, the landing volume's path: the web apps never open it
+      DBT_CATALOG: ${DBT_CATALOG:?set DBT_CATALOG in the env file}
+      AIRFLOW_API_URL: http://airflow-api-server:8080/api/v2 # every load, lookup and reference read goes through it
+    volumes:
+      # the drafts, shared with the scheduler, which reads, writes and deletes them. long form: an anchor cannot go
+      # inside the short one's string
+      - type: volume
+        source: work-in-progress
+        target: *work_in_progress_mount
+    # one port per environment, so dev and prod can run side by side
+    ports:
+      - "${NICEGUI_PORT:?set NICEGUI_PORT in the env file}:8080"
+    # airflow first: a page reads the rooms from it the first time it needs them, and every load goes through it
+    # (python/src/_shared/core/warehouse/rooms.py, load_dataset.py)
+    # - the api server takes the runs, the dag-processor reads the dags, the scheduler runs them
+    depends_on:
+      airflow-api-server:
+        condition: service_healthy
+      airflow-dag-processor:
+        condition: service_healthy
+      airflow-scheduler:
+        condition: service_healthy
+    restart: unless-stopped
 
   # the dev container: every tool of the images at the same versions, plus the dev tools and Claude Code
   # - dev only: started by .devcontainer/dev under the dev profile, never by up. in this file so it shares the anchors
