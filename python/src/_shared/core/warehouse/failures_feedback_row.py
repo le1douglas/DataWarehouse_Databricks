@@ -1,4 +1,4 @@
-"""A failure of one row of the file, from a load's report (load_dataset.load_file): what the grid highlights.
+"""A failure of one row of the file, from a load's report (load_dataset.read_report): what the grid highlights.
 
 - one per test that failed or warned on a record: the report's failures_rows (.scratch/report-failures/spec.md),
   one element per record with its failures inside, flattened, each failure with its record's load_record_number
@@ -7,7 +7,7 @@
 
 from dataclasses import dataclass
 
-from _shared.core.warehouse.failures_feedback_field import FailuresFeedbackField
+from _shared.core.warehouse.failures_feedback_lineage import FailuresFeedbackLineage
 
 
 @dataclass(frozen=True)
@@ -17,24 +17,24 @@ class FailuresFeedbackRow:
     - load_record_number: the row's place in the file, 0 for the first row after the header
     - status: fail or warn
     - description: the test's message, meta.description
-    - fields: each staging column the test names → its value and the file's cells it comes from. None: the test
-      names no column, the whole row is highlighted
+    - fields: each staging column the test names → its lineage, its value and the file's cells it comes from
+      (FailuresFeedbackLineage). None: the test names no column, the whole row is highlighted
     """
 
     load_record_number: int
     status: str
     description: str
-    fields: dict[str, FailuresFeedbackField] | None
+    fields: dict[str, FailuresFeedbackLineage] | None
 
     def is_whole_row(self) -> bool:
         """The test names no column: the whole row is highlighted, not a cell."""
         return self.fields is None
 
     def get_cells(self) -> tuple[str, ...]:
-        """The file columns to highlight: the cells every field comes from, each once. empty for a whole row"""
+        """The file columns to highlight: the cells every lineage comes from, each once. empty for a whole row"""
         cells = {}
-        for field in (self.fields or {}).values():
-            cells.update(dict.fromkeys(field.sent))
+        for lineage in (self.fields or {}).values():
+            cells.update(dict.fromkeys(lineage.sent))
         return tuple(cells)
 
 
@@ -53,7 +53,10 @@ def read_failures_feedback_rows(report: dict) -> list[FailuresFeedbackRow]:
     ]
 
 
-def _read_fields(fields: dict | None) -> dict[str, FailuresFeedbackField] | None:
+def _read_fields(fields: dict | None) -> dict[str, FailuresFeedbackLineage] | None:
     if fields is None:
         return None
-    return {column: FailuresFeedbackField(value=field["value"], sent=field["sent"]) for column, field in fields.items()}
+    return {
+        column: FailuresFeedbackLineage(value=lineage["value"], sent=lineage["sent"])
+        for column, lineage in fields.items()
+    }

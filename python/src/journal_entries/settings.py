@@ -1,43 +1,56 @@
 """What differs per site and setup for the journal entries web app, not with the code: changed here, without
-touching any logic. But the pen and always allow review, set in the settings dialog of the home page (get_pen,
-get_always_allow_review). What every web app shares is in python/src/_shared/settings.py."""
+touching any logic. The mock pen and always allow review are persistent settings: set in the settings dialog of the home
+page, their defaults here. What every web app shares is in python/src/_shared/settings.py.
+
+- no NiceGUI named here: core/ reads it. The persistent settings bring it in, through _shared/persistent_setting.py
+"""
 
 from dataclasses import dataclass
 
-from nicegui import app
-
+from _shared.persistent_setting import PersistentSetting
 from _shared.settings import USER_FILES_MOUNT
+
+# the app's name for people: at /, and in its pages' titles
+TITLE = "Journal entries"
 
 
 @dataclass(frozen=True)
 class WalkSettings:
-    """What a walk measures: its rooms in the order they are walked, and in every room the same benches and spots.
+    """What a walk measures: which rooms, found by what they are, and in every room the same benches and spots.
 
-    In a room, every spot of a bench, then the next bench: the journal entries in the order they are taken.
+    - assigned_stage and room_time: the rooms of ref_rooms (seed_rooms.csv) that are both, in walk order
+      (_shared/core/warehouse/rooms.py). Together, as no one column finds the rooms of every walk
+      (.scratch/webapps-shared-code/06_walk_names.md)
+    - benches and spots: how the walk measures a room, not a fact of the room, so the app's. In a room, every spot of
+      a bench, then the next bench: the journal entries in the order they are taken
     """
 
-    rooms: tuple[str, ...]
+    assigned_stage: str
+    room_time: str
     benches: tuple[str, ...]
     # as the csv writes them
     spots: tuple[str, ...]
 
 
-# the walks, by the name in their url, /journal_entries/<walk>: the app's own lists
+# the walks, by the name in their url, /journal_entries/<walk>, and of their draft and submitted files
 # - a name not taken by another page of the app, as its route would be the same
-# - the rooms of each are those of its room_time in seed_rooms.csv
+# - the name is the walk's, not made from its rooms: renaming one renames its url and files
 WALKS = {
     "morning": WalkSettings(
-        rooms=("1.30", "1.29", "1.28", "1.27", "1.26", "1.25", "1.24", "0.31", "0.32", "0.33"),
+        assigned_stage="flowering",
+        room_time="morning",
         benches=("4",),
         spots=("drip_left", "drip_right", "drain_left", "drain_right"),
     ),
     "afternoon": WalkSettings(
-        rooms=("1.23", "1.22", "1.21", "1.20", "1.19", "1.18", "1.17", "0.27", "0.28", "0.29"),
+        assigned_stage="flowering",
+        room_time="afternoon",
         benches=("4",),
         spots=("drip_left", "drip_right", "drain_left", "drain_right"),
     ),
     "mother": WalkSettings(
-        rooms=("0.14", "0.15"),
+        assigned_stage="mother",
+        room_time="all_day",
         benches=("1", "2", "3", "4", "5", "6", "7", "8", "9", "10"),
         spots=("drip_left", "drain_left"),
     ),
@@ -51,36 +64,11 @@ WALKS = {
 OLD_SUBMIT_DIR = USER_FILES_MOUNT / "journal_entries__legacy"
 
 
-# every pen the walk page can use (core/pens), by the value the setting stores → its name in the settings dialog
-PENS = {"one_pen": "OnePen", "mock_pen": "Mock pen"}
-# the pen until the settings dialog sets one
-DEFAULT_PEN = "one_pen"
-# the key of the pen in app.storage.general: one value for every browser, kept across restarts
-PEN_STORAGE_KEY = "pen"
+# the walk page uses the MockPen instead of the OnePen (core/pens), read as it opens: False until the settings dialog
+# sets it
+USE_MOCK_PEN = PersistentSetting("use_mock_pen", False)
 
-
-def get_pen() -> str:
-    """The pen the walk page uses, a key of PENS, read as it opens: DEFAULT_PEN until the settings dialog sets one."""
-    return app.storage.general.get(PEN_STORAGE_KEY, DEFAULT_PEN)
-
-
-def set_pen(pen: str) -> None:
-    app.storage.general[PEN_STORAGE_KEY] = pen
-
-
-# Review (walk page) and Submit (review page) allowed only once every journal entry of the walk is confirmed, until
-# the settings dialog sets otherwise. True: allowed always, complete walk or not
+# Review (walk page) and Submit (review page) allowed only once every journal entry of the walk is confirmed, read at
+# each check: False until the settings dialog sets otherwise. True: allowed always, complete walk or not
 # - set True to try out the load report on a test csv: the walk cannot parse its values, such as ml 3.5
-DEFAULT_ALWAYS_ALLOW_REVIEW = False
-# the key of always allow review in app.storage.general, as the pen's
-ALWAYS_ALLOW_REVIEW_STORAGE_KEY = "always_allow_review"
-
-
-def get_always_allow_review() -> bool:
-    """Whether a walk not complete may be reviewed and submitted, read at each check: DEFAULT_ALWAYS_ALLOW_REVIEW until
-    the settings dialog sets it."""
-    return app.storage.general.get(ALWAYS_ALLOW_REVIEW_STORAGE_KEY, DEFAULT_ALWAYS_ALLOW_REVIEW)
-
-
-def set_always_allow_review(always_allow_review: bool) -> None:
-    app.storage.general[ALWAYS_ALLOW_REVIEW_STORAGE_KEY] = always_allow_review
+ALWAYS_ALLOW_REVIEW = PersistentSetting("always_allow_review", False)

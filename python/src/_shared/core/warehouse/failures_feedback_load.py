@@ -1,4 +1,4 @@
-"""A failure of the file as a whole, from a load's report (load_dataset.load_file): what the box above the grid shows.
+"""A failure of the file as a whole, from a load's report (load_dataset.read_report): what the box above the grid shows.
 
 - one per element of the report's failures_load (.scratch/report-failures/spec.md): a test that judged the load as a
   whole, such as the row count, so no cell to highlight

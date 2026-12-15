@@ -2,11 +2,11 @@
 (pages/home/home_page.py), today's GroSens readings as a grid, and Submit.
 
 - the pages: imported for their @ui.page (noqa: F401)
-- the logs: how each load ended (_shared/core/warehouse/submission.py)
 """
 
-from grosens_readings.core.grosens_readings_csv import GrosensReadingsCsv
+from _shared.core.web_apps import WebApp
+from grosens_readings import page_urls
 from grosens_readings.pages.home import home_page  # noqa: F401
+from grosens_readings.settings import TITLE
 
-# the datasets the app writes a file of: the server reads their bronze columns as it starts
-DATASETS = (GrosensReadingsCsv.DATASET,)
+WEB_APP = WebApp(title=TITLE, home_url=page_urls.HOME)

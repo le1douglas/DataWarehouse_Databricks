@@ -1,8 +1,11 @@
 """Temporary: the csv of a walk in the old journal entries format, the Bluelab export written before the new csv
-schema. Written by the review page's Submit, next to the new csv, until nothing reads the old format.
+schema. Written at each Submit of a walk, from its submitted file, once written and before its load starts, until
+nothing reads the old format: the review page's on_file_written (pages/walk_review/walk_review_page.py).
+
+- outside Airflow: written whatever the load ends with, a refused one too. The next Submit overwrites it
 
 The old format has no spot, bench or reading_status:
-- a spot is told only by its place in its room, so the rows are in the walk's order
+- a spot is told only by its place in its room, so the rows are in the walk's order: the draft's, as it was made
 - a room with every entry skipped has no row, as a skipped room had none
 - a skipped entry in a room with a measured one has a row, with 0 for ml, ec, ph and temp
 - an entry in_progress has no row, as it was not taken: only with always allow review set, as a walk is otherwise
@@ -13,9 +16,10 @@ import csv
 from datetime import datetime
 from pathlib import Path
 
-from _shared.core.work_in_progress_csv import IN_PROGRESS, NOT_AVAILABLE, SKIPPED
+from _shared.core.warehouse.submission import Submission
+from _shared.core.work_in_progress_row import IN_PROGRESS, NOT_AVAILABLE, SKIPPED
 from _shared.settings import TIMEZONE
-from journal_entries.settings import WalkSettings
+from journal_entries.settings import OLD_SUBMIT_DIR
 
 OLD_CSV_COLUMNS = (
     "date_time",
@@ -34,23 +38,28 @@ OLD_CSV_COLUMNS = (
 )
 
 
-def write_old_journal_entries(rows: list[dict[str, str]], walk: WalkSettings, target: Path) -> None:
-    """Writes the rows of the new csv to target in the old format, overwriting a file there. Makes the folder of
-    target when missing."""
+def write_old_format(submission: Submission) -> None:
+    """The review page's on_file_written: the submitted file in the old format, OLD_SUBMIT_DIR under the same name,
+    overwriting a file there.
+
+    - OSError: a file could not be read or written: not submitted, the Submit flow says why
+    """
+    with submission.target.open(newline="") as file:
+        rows = list(csv.DictReader(file))
+    write_old_journal_entries(rows, OLD_SUBMIT_DIR / submission.target.name)
+
+
+def write_old_journal_entries(rows: list[dict[str, str]], target: Path) -> None:
+    """Writes the rows of the new csv to target in the old format, in their order, overwriting a file there. Makes
+    the folder of target when missing."""
     taken = [row for row in rows if row["reading_status"] != IN_PROGRESS]
     measured_rooms = {row["room"] for row in taken if row["reading_status"] != SKIPPED}
     kept = [row for row in taken if row["room"] in measured_rooms]
-    kept.sort(key=lambda row: _walk_position(row, walk))
     target.parent.mkdir(parents=True, exist_ok=True)
     with target.open("w", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=OLD_CSV_COLUMNS, lineterminator="\n")
         writer.writeheader()
         writer.writerows(_to_old_row(row) for row in kept)
-
-
-def _walk_position(row: dict[str, str], walk: WalkSettings) -> tuple[int, int, int]:
-    """Where the row is taken in the walk: its room, then its bench, then its spot."""
-    return walk.rooms.index(row["room"]), walk.benches.index(row["bench"]), walk.spots.index(row["spot"])
 
 
 def _to_old_row(row: dict[str, str]) -> dict[str, str]:

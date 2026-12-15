@@ -1,36 +1,31 @@
 """The web apps, one server for all of them, each in its own folder of python/src (core/web_apps.py): its web_app.py
 imported here, before ui.run, and the list of them at / (pages/home/home_page.py).
 
-- web_app.py: imports the app's pages, each registering its route under /<name> with @ui.page, and names the datasets
-  it writes (DATASETS)
+- web_app.py: imports the app's pages, each registering its route under /<name> with @ui.page, and declares WEB_APP
+  (core/web_apps.py's WebApp): its title and its start
 - a new web app: a new folder with its web_app.py, nothing changed here
+- nothing read from the warehouse as the server starts: what a page needs, it reads when it needs it, such as the
+  rooms (core/warehouse/rooms.py)
 """
 
-import importlib
 import logging
 
 from nicegui import ui
 
+from _shared.core.web_apps import SRC_DIR, load_web_apps
+
 # the home page (noqa: F401): imported for its @ui.page
-from _shared.core.warehouse import bronze_columns
-from _shared.core.web_apps import SRC_DIR, get_web_app_names
 from _shared.pages.home import home_page  # noqa: F401
 
-# every web app's web_app.py, by the name of its folder
-WEB_APPS = [importlib.import_module(f"{name}.web_app") for name in get_web_app_names()]
+# every web app, its pages' routes registered
+load_web_apps()
 
 # __mp_main__: the reload process of ui.run imports this module under that name
 if __name__ in {"__main__", "__mp_main__"}:
-    # the apps' own info lines in the container's log too, such as how each load ended
-    # - httpx warnings only: its info is a line per request, one every POLL_INTERVAL while a load runs
+    # the apps' own info and warning lines in the container's log too, such as a load whose report was not read
+    # - httpx warnings only: its info is a line per request, one every POLL_INTERVAL per page following a load
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    # the columns of each dataset a web app writes, once per start: in __main__ only, so the reload process inherits
-    # them and a reload does not read them again. no answer from Airflow raises: the server does not start
-    if __name__ == "__main__":
-        for web_app in WEB_APPS:
-            for dataset in web_app.DATASETS:
-                bronze_columns.read_at_start(dataset)
     # - show=False: there is no browser in the container to open
     # - the reload polls python/src only, not the whole repo (the working directory), so a save comes through at once
     # - *.js and *.vue too: an app's own elements, read when their module is imported

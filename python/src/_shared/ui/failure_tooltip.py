@@ -22,7 +22,7 @@ from typing import Any
 
 from nicegui import ui
 
-from _shared.core.warehouse.failures_feedback_field import FailuresFeedbackField
+from _shared.core.warehouse.failures_feedback_lineage import FailuresFeedbackLineage
 from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow
 from _shared.ui.failure_status_classes import TEXT_CLASSES
 
@@ -64,13 +64,13 @@ def _build_failure(failure: FailuresFeedbackRow) -> None:
     with ui.column().classes("gap-1"):
         ui.label(f"⚠ {failure.status}").classes(f"font-medium {TEXT_CLASSES[failure.status]}")
         ui.label(failure.description)
-        for column, field in (failure.fields or {}).items():
-            _build_field(column, field)
+        for column, lineage in (failure.fields or {}).items():
+            _build_lineage(column, lineage)
 
 
-def _build_field(staging_column: str, field: FailuresFeedbackField) -> None:
+def _build_lineage(staging_column: str, lineage: FailuresFeedbackLineage) -> None:
     """spot | room → absolute_position over their values. without file columns, the staging column alone."""
-    sent = list(field.sent.items())
+    sent = list(lineage.sent.items())
     # the file columns, →, the staging column
     columns = len(sent) + 2 if sent else 1
     with ui.grid(columns=" ".join(["auto"] * columns)).classes("gap-0 mt-1"):
@@ -85,7 +85,7 @@ def _build_field(staging_column: str, field: FailuresFeedbackField) -> None:
             _build_value(text, has_line_right=place < len(sent) - 1)
         if sent:
             ui.label()
-        _build_value(field.value)
+        _build_value(lineage.value)
 
 
 def _build_name(column: str, *, has_line_right: bool = False) -> None:

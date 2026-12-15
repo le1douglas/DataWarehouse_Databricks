@@ -1,115 +1,41 @@
 """The csv of a walk's journal entries: one row per absolute position of the walk, from the start, what the walk page
 reads and writes, the review grid edits, and Submit copies as it is.
 
-What the dataset fills its rows with is here: n.a, the date_time with its offset, the reading_status. What a journal
-entry holds is journal_entry.py: the csv writes it as it is. Its ml and live values are text already, the decimals of
-the pen's included: only None is n.a, so a row read and written again is unchanged. The file's format and mechanics
-are the shared WorkInProgressCsv's.
+What the dataset fills its rows with is here: the walk's absolute positions. A row is a JournalEntry
+(journal_entry.py), written as it is. The file's format and mechanics are the shared WorkInProgressCsv's.
 """
 
-from datetime import datetime
+from datetime import date
 
-from _shared.core.work_in_progress_csv import IN_PROGRESS, NOT_AVAILABLE, WorkInProgressCsv, format_date_time
-from _shared.settings import TIMEZONE
-from journal_entries.core.journal_entry.journal_entry import METRICS, AbsolutePosition, JournalEntry
+from _shared.core.warehouse.rooms import get_room_names
+from _shared.core.work_in_progress_csv import WorkInProgressCsv
+from journal_entries.core.journal_entry.journal_entry import AbsolutePosition, JournalEntry
 from journal_entries.settings import WALKS
 
 
-class JournalEntryCsv(WorkInProgressCsv):
+class JournalEntryCsv(WorkInProgressCsv[JournalEntry]):
     """The csv of the walk of the name in WALKS, journal_entries/<walk>.csv: one row per absolute position of the
     walk, in walk order.
 
-    - one csv per walk: removed once the review page has submitted it, the next read makes it again, every row
-      in_progress, its values empty: a walk starts empty
-    - a row in_progress holds its key only: what is typed in its card is the page's, until it is confirmed or skipped
-    - the walk page writes one row at a time, by its key. the review page sets values in place (update_value)
+    - one csv per walk, a day's: each walk is done once a day. deleted by Submit, made again from the day's copy:
+      opened again the same day, the walk shows what was submitted, and a Submit again is a correction. the next day,
+      with no copy of the day, it starts new: every row in_progress, its values empty
+    - a row in_progress holds what is typed in its card, written at each change, and what the review or a Submit
+      that failed set in it
+    - the walk page writes one row at a time, by its key (write_row, reset_row). the review page sets values in place
     """
 
-    # its bronze table is brnz_journal_entries, and its submission a load of it (walk_submission.py)
+    # its bronze table is brnz_journal_entries, and its submission a load of it (the shared Submission)
     DATASET = "journal_entries"
-    # the absolute position: which journal entry of the walk it is
-    KEY_COLUMNS = ("room", "bench", "spot")
+    ROW = JournalEntry
 
-    def __init__(self, walk_name: str) -> None:
-        super().__init__(walk_name)
+    def __init__(self, walk_name: str, today: date) -> None:
+        super().__init__(walk_name, today)
         self._walk = WALKS[walk_name]
 
     def get_keys(self) -> list[AbsolutePosition]:
-        """Every absolute position of the walk, in walk order: rooms in their order, in each every spot of a bench,
-        then the next bench."""
+        """Every absolute position of the walk, in walk order: its rooms in walk order (get_room_names), in each
+        every spot of a bench, then the next bench."""
         walk = self._walk
-        return [(room, bench, spot) for room in walk.rooms for bench in walk.benches for spot in walk.spots]
-
-    def read_entries(self) -> dict[AbsolutePosition, JournalEntry]:
-        """Every journal entry of the csv, by absolute position, in the csv's order: the walk's.
-
-        - assumed, not checked: each absolute position is of the walk, and once only
-        """
-        entries = (_parse_row(row) for row in self.read_rows())
-        return {entry.get_absolute_position(): entry for entry in entries}
-
-    def write_entry(self, entry: JournalEntry) -> None:
-        """Writes the entry to its row, found by its absolute position, by writing the csv again. The other rows as
-        they were.
-
-        - confirmed or skipped: every value of it. in_progress: its key only, every other value empty
-        """
-        position = entry.get_absolute_position()
-        if entry.is_confirmed():
-            self.update_row(position, _format_row(entry))
-        else:
-            self.reset_row(position)
-
-
-def format_value(value: str | None) -> str:
-    """The ml or a live value as the csv writes it: as it is, n.a for none."""
-    return NOT_AVAILABLE if value is None else value
-
-
-def _format_row(entry: JournalEntry) -> dict[str, str]:
-    """The row of a confirmed entry, every value as text: None is n.a."""
-    row = {
-        "date_time": format_date_time(entry.date_time),
-        "device": entry.device,
-        "spot": entry.spot,
-        "ml": format_value(entry.ml),
-        "room": entry.room,
-        "bench": entry.bench,
-        # only spaces is none
-        "remarks": entry.remarks.strip(),
-        "reading_status": entry.reading_status,
-    }
-    for metric in METRICS:
-        row[metric] = format_value(getattr(entry, metric))
-    return {column: row[column] for column in JournalEntryCsv.get_columns()}
-
-
-def _parse_row(row: dict[str, str]) -> JournalEntry:
-    """The journal entry of a row: n.a becomes None, the ml and live values stay text as they are. In device and
-    remarks it becomes empty, their none: Submit writes it there, and a draft not published is read again.
-
-    - in_progress: a new entry of its position, its date_time none. any value a review set in it is not read, as the
-      walk page fills it
-    """
-    if row["reading_status"] == IN_PROGRESS:
-        return JournalEntry(row["spot"], room=row["room"], bench=row["bench"])
-    live = {metric: _parse_value(row[metric]) for metric in METRICS}
-    return JournalEntry(
-        spot=row["spot"],
-        room=row["room"],
-        bench=row["bench"],
-        date_time=datetime.fromisoformat(row["date_time"]).astimezone(TIMEZONE),
-        device=_parse_text(row["device"]),
-        ml=_parse_value(row["ml"]),
-        remarks=_parse_text(row["remarks"]),
-        reading_status=row["reading_status"],
-        **live,
-    )
-
-
-def _parse_value(text: str) -> str | None:
-    return None if text == NOT_AVAILABLE else text
-
-
-def _parse_text(text: str) -> str:
-    return "" if text == NOT_AVAILABLE else text
+        rooms = get_room_names(walk.assigned_stage, walk.room_time)
+        return [(room, bench, spot) for room in rooms for bench in walk.benches for spot in walk.spots]

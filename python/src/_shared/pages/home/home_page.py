@@ -1,20 +1,17 @@
-"""The page at /: every web app, a link to its start, /<name>, under the name of its folder."""
+"""The page at /: every web app, a link to its start under its title."""
 
 from nicegui import ui
 
-from _shared.core.web_apps import get_web_app_names
-from _shared.settings import VERSION
-from _shared.ui.status_bar import StatusBar
+from _shared.core.web_apps import WEB_APPS_URL, load_web_apps
+from _shared.ui.status_bar import StatusBar, draw_version_label
 
 
-@ui.page("/")
+@ui.page(WEB_APPS_URL)
 def draw_home_page() -> None:
     """The status bar, the version at its left, then the web apps, one link each."""
-    status_bar = StatusBar()
+    status_bar = StatusBar("Web apps")
     with status_bar.left:
-        ui.label(VERSION).classes("text-sm text-gray-500")
-    with status_bar.center:
-        ui.label("Web apps").classes("text-xl font-bold")
+        draw_version_label()
     with ui.column().classes("w-full items-center"):
-        for name in get_web_app_names():
-            ui.link(name, f"/{name}").classes("text-lg")
+        for web_app in load_web_apps():
+            ui.link(web_app.title, web_app.home_url).classes("text-lg")
