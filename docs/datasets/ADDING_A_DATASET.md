@@ -200,7 +200,7 @@ One load at a time, each a file in `/Volumes/dev/dw_landing/<dataset>/`. The fil
 
 ```bash
 curl -s -X POST "$AIRFLOW_API_URL/dags/load_dataset/dagRuns" -H 'Content-Type: application/json' \
-    -d '{"logical_date": null, "conf": {"dataset": "<dataset>", "file_name": "<file>.csv"}}'
+    -d '{"logical_date": null, "conf": {"dataset": "<dataset>", "landing_file_name": "<file>.csv"}}'
 ```
 
 | File | Expected | Where to look |

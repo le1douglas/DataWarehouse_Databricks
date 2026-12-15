@@ -1,4 +1,5 @@
-# the load dag, load_dataset, started by hand with the dataset and the file to load
+# the load dag, load_dataset, started with the dataset and the file to load: by hand for a file put in the landing
+# volume, or by a webapp's Submit, with its draft, which the run moves to the landing volume first
 # - ingest writes the file to bronze, dbt audits the load, and only an accepted load is published to silver and gold
 # - each step writes the load's state to dw_control.ctl_loads. no dbt build of a load reads it: it gets the load_id
 #   as a var. only the ctl_failures views read it
@@ -14,6 +15,7 @@ from airflow.sdk import Param, TriggerRule, dag, get_current_context, task
 from utils.control import ctl_loads
 from utils.datasets import list_datasets
 from utils.dbt_task import DBT_STATE_FOLDER_LOAD, make_dbt_task
+from utils.drafts import drafts
 from utils.failures_feedback import failures_report
 from utils.ingestion import ingest_file
 
@@ -43,12 +45,20 @@ _RECORD_RETRIES = {"retries": 3, "retry_delay": timedelta(seconds=30)}
     params={
         # the name gives the bronze table (brnz_<dataset>) and the dbt models (stg_, slvr_<dataset>)
         "dataset": Param(type="string", enum=list_datasets(), description="the dataset the file belongs to"),
-        # a file in the dataset's landing volume, /Volumes/<catalog>/dw_landing/<dataset>/: its name alone
+        # a file in the dataset's landing volume, /Volumes/<catalog>/dw_landing/<dataset>/: its name alone, where a
+        # person put it, or where move_draft puts the draft
         # - ingest refuses a name that is not a bare file name (utils/ingestion/landing.py)
-        "file_name": Param(
+        "landing_file_name": Param(
             type="string",
             minLength=1,
             description="the file's name in the dataset's landing volume, such as 2026-12-13_batches.csv",
+        ),
+        # a webapp's draft, <dataset>/<draft>.csv in the work-in-progress volume: moved to landing_file_name first.
+        # none for a file put in the landing volume by hand
+        "draft": Param(
+            None,
+            type=["null", "string"],
+            description="a webapp's draft to move to the landing volume first, such as morning. empty for a file there",
         ),
     },
 )
@@ -59,11 +69,20 @@ def load_dataset():
         return str(uuid7())
 
     @task
+    def move_draft() -> None:
+        # a webapp's draft to the landing volume, then deleted (utils/drafts/drafts.py). nothing without a draft
+        # - a failure, no draft or a copy that does not match it, fails the run before ingest: no load is recorded,
+        #   and the draft stays as it was
+        params = get_current_context()["params"]
+        if params["draft"]:
+            drafts.move(params["dataset"], params["draft"], params["landing_file_name"])
+
+    @task
     def ingest(load_id: str) -> None:
         # the file to bronze and its landed row in ctl_loads, or refused_at_ingest with no rows
         # - a csv file in the dataset's landing volume, read by the warehouse
         params = get_current_context()["params"]
-        ingest_file.ingest(params["dataset"], load_id, params["file_name"])
+        ingest_file.ingest(params["dataset"], load_id, params["landing_file_name"])
 
     # the staging view of the load and every data test of it
     # - any failure, a data test or a dbt error, refuses the whole load: the file is fixed and sent again
@@ -123,7 +142,7 @@ def load_dataset():
     # - upstream_failed when published did not run or failed, so the run fails
     load_published = EmptyOperator(task_id="load_published")
 
-    # make_load_id first: ingest and every state write need the load_id
+    # make_load_id first: ingest and every state write need the load_id. the draft moved before ingest reads it
     # - refused also follows accepted: a load whose accepted could not be written is refused, not left open
     # - the last tasks: load_published, which decides the run's outcome, and report_failures
     load_id = make_load_id()
@@ -131,7 +150,7 @@ def load_dataset():
     published_load = published(load_id)
     refused_load = refused(load_id)
     failed_load = failed(load_id)
-    ingest(load_id) >> audit >> accepted_load >> publish >> published_load >> load_published
+    move_draft() >> ingest(load_id) >> audit >> accepted_load >> publish >> published_load >> load_published
     [audit, accepted_load] >> refused_load
     publish >> failed_load
     [published_load, refused_load, failed_load] >> report_failures(load_id)

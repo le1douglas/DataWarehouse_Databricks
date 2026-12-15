@@ -1,8 +1,8 @@
 # a file to bronze: brnz_<dataset> gets its rows and ctl_loads its landed row, or ctl_loads gets it
 # refused_at_ingest
 # - imported as utils.ingestion.ingest_file: the dags folder is on the python path
-# - a csv file in the dataset's landing volume (utils.ingestion.landing). the work is sql on the warehouse: the file
-#   never leaves databricks
+# - a csv file in the dataset's landing volume (utils.ingestion.landing), looked up through the files api first: no
+#   file is its 404, not an error's wording. the rest is sql on the warehouse: the file never leaves databricks
 # - a refusal (utils.ingestion.refused_at_ingest) is a file that cannot be a load: a bad name, no file there, not
 #   utf-8, loaded before, a header that does not match bronze, or rows read_files cannot parse
 import csv
@@ -19,20 +19,15 @@ from utils.ingestion.refused_at_ingest import RefusedAtIngest
 _READ_FILE = read_query(__file__, "read_file")
 _INSERT_BRONZE = read_query(__file__, "insert_bronze")
 
-# the error classes of read_files that mean the file, not the warehouse: a refusal. any other error fails the task
-_NO_FILE = "[CF_PATH_DOES_NOT_EXIST_FOR_READ_FILES]"
+# the error class of read_files that means the file, not the warehouse: a refusal. any other error fails the task
 _NOT_PARSABLE = "[FAILED_READ_FILE"
 
 
 def _read_file(connection: Connection, path: str) -> tuple[str, list[str]]:
     # the file's sha256 and its header, each name as written
     # - the header line is parsed as csv here: only that line leaves the warehouse
-    try:
-        found = query(connection, _READ_FILE, {"path": path})
-    except ServerOperationError as error:
-        if _NO_FILE in str(error):
-            raise RefusedAtIngest(f"no file at {path}") from error
-        raise
+    # - the file was there when looked up (ingest): one removed since fails the task, as read_files finds nothing
+    found = query(connection, _READ_FILE, {"path": path})
     if len(found) != 1:
         raise RefusedAtIngest(f"{path} is not one file: {len(found)} found")
     (file,) = found
@@ -93,6 +88,8 @@ def ingest(dataset: str, load_id: str, file_name: str) -> None:
         # - any other error (the warehouse down, a bug) records nothing
         try:
             path = landing.get_path(dataset, file_name)
+            if landing.get_size(path) is None:
+                raise RefusedAtIngest(f"no file at {path}")
             content_hash, header = _read_file(connection, path)
             _refuse_seen(connection, content_hash)
             _check_header(get_bronze_column_names(connection, dataset), dataset, header)
