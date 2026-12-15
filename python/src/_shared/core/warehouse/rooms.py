@@ -26,7 +26,8 @@ type RoomRow = dict[str, str]
 
 
 def get_room_names(assigned_stage: str, room_time: str | None = None) -> list[str]:
-    """The names of the rooms of the stage, and of the room_time when given, in walk order, such as 1.30.
+    """The names of the rooms of the stage, and of the room_time when given, such as 1.30, in the order they are
+    walked: ref_rooms' record_index.
 
     - RuntimeError, TimeoutError, httpx.HTTPError: the rooms could not be read (AirflowDag.run_to_end)
     """
@@ -35,7 +36,7 @@ def get_room_names(assigned_stage: str, room_time: str | None = None) -> list[st
         for row in _read_rows()
         if row["assigned_stage"] == assigned_stage and (room_time is None or row["room_time"] == room_time)
     ]
-    return [row["room"] for row in sorted(rows, key=lambda row: int(row["walk_order"]))]
+    return [row["room"] for row in sorted(rows, key=lambda row: int(row["record_index"]))]
 
 
 @cache

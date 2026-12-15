@@ -9,7 +9,7 @@ This is a portfolio project on Databricks Free Edition: its limits are accepted,
 ## Handoff (for a new session)
 Read this section, then **Progress** below, then the decisions a step names. The owner lets the migration run without a stop after each step (2026-12-14), except: stop when a decided assumption breaks, when only an undocumented workaround is left, and after each phase, for a handoff. Before each handoff, add the phase's risks and what needs the owner's attention to **To review (owner)**, and name them in the closing message (owner, 2026-12-14).
 
-**Next: Phase 8**, the webapps as Databricks Apps on Lakebase (D17, D27, D28). First the Phase 8 questions, from the docs. Phase 7 is done: the ERD, Power BI Desktop and the Excel daily sheet read gold in `dev`. Prod is still not deployed: its first deploy and setup wait for the first Databricks release, after Phase 8, in Phase 9. Every step on prod is the owner's.
+**Next: Phase 8**, the webapps local, talking to the landing volume through Airflow. Planned with the owner (2026-12-15), every question settled; it starts at step 1 of its build, on the owner's go. Databricks Apps and Lakebase are dropped. Phase 7 is done: the ERD, Power BI Desktop and the Excel daily sheet read gold in `dev`. Prod is still not deployed: its first deploy and setup wait for the first Databricks release, after Phase 8, in Phase 9. Every step on prod is the owner's.
 
 **How to work** (all from the dev container, on `dev`):
 - Docs first, the vendor's page and its date in the docs; a probe in `dev` only to fill a gap. No decision codes or phase numbers in code or comments.
@@ -97,7 +97,7 @@ Updated as each step is done. A phase is done when its "Done when" is met.
   - Trial 2, Power BI Desktop (owner, 2026-12-14): the Databricks connector, OAuth with the owner's account, Import, all 8 tables of `dev.dw_gold`, with autodetect off. **All 7 foreign keys came in as relationships**, from "Import relationships from data sources on first load". Two things to fix by hand: every one came in 1:1 with cross filtering both ways, as the facts and `dim_plants_batches` were empty (`dev` had no loads since `reset_database`), so Power BI had no repeated value to tell many-to-one from; and `fct_journal_entries__daily` to `dim_plants_batches` came in inactive, as a second path from the sheet to `dim_rooms` (through `dim_plants_batches`) would be ambiguous. `floor_number` (`bigint`) reads as a whole number.
   - Trial 3, the Excel daily sheet (owner, 2026-12-14): the owner chose ODBC (D39, decided). The Databricks ODBC Driver 2.14.0 (64 bit), a User DSN `databricks_dev`: Host the hostname, Port `443`, **Database** `dw_gold` (the dialog's name for the schema; it has no catalog field, so the query names the table in full, `dev.dw_gold.fct_journal_entries__daily`), Mechanism **OAuth 2.0** with the browser flow, Thrift Transport HTTP, the HTTP Path, SSL on, and in Advanced Options **Default string column length** `4000` instead of `255`, as nothing limits a remark's length and the driver reports a string column's length from it. **Test** signed in through the browser. In Power Query, the credential is **Default or Custom**, empty: the Database tab would send a user name and password to the driver. After two loads in `dev` (`claude_test_good.csv`, plants batches; `claude_test_p5_good.csv`, journal entries: 40 rows in `fct_journal_entries`, 220 in the sheet), the sheet refreshed with every type right (dates, decimals, whole numbers). A refresh took about 20 s, the warehouse already running: its query history showed Power Query's navigation (`Odbc.DataSource` with `HierarchicalNavigation`, then the catalog, the schema, the table) sending about 20 `SHOW` metadata calls one after another, each 10 to 140 ms on the warehouse but 1 to 2 s apart, before two `SELECT`s of about 140 ms. With the query as SQL instead, `Odbc.Query("dsn=databricks_dev", "select * from dev.dw_gold.<table>")`, a refresh takes about 3 s (owner, 2026-12-14): every reader query in Excel is written that way.
   - Done when, met (2026-12-14): Excel and Power BI Desktop read gold through Databricks SQL, and the ERD comes from Catalog Explorer.
-- **Phase 8:** not started.
+- **Phase 8:** planned (2026-12-15), not started: see the phase, The build.
 - **Phase 9:** not started.
 - **Phase 10:** not started.
 
@@ -112,14 +112,14 @@ None.
 ### Phase 8
 Settled in Phase 8, the webapps.
 
-- **1. A row's place is the source's job (D37).** *Mostly decided.* Bronze no longer numbers rows. The webapps, on Databricks Apps (Phase 8), must send their own row number as a column, `record_index`, 0 for the first row, kept in bronze only (owner, 2026-12-14), and `ctl_failures__rows`, the report and their failure highlighting read it from there instead of `load_record_number`, and `ctl_failures__rows` leaves it out of the text the file sent. A hand-uploaded file's failures name a `row_id` and a value, never "row 12". `report_failures`' json changed with it (Phase 3): a record is `{row_id, failures}`. When `ctl_failures__rows` reads `record_index`, it orders a load's rows by it too: `load_recorded_at desc, load_id, record_index` (item 12).
+- **1. A row's place is the source's job (D37).** *Mostly decided.* Bronze no longer numbers rows. The webapps (Phase 8) must send their own row number as a column, `record_index`, 0 for the first row, kept in bronze only (owner, 2026-12-14), and `ctl_failures__rows`, the report and their failure highlighting read it from there instead of `load_record_number`, and `ctl_failures__rows` leaves it out of the text the file sent. A hand-uploaded file's failures name a `row_id` and a value, never "row 12". `report_failures`' json changed with it (Phase 3): a record is `{row_id, failures}`. When `ctl_failures__rows` reads `record_index`, it orders a load's rows by it too: `load_recorded_at desc, load_id, record_index` (item 12).
 
 ### Phase 9
 Settled in Phase 9, prod (see the phase).
 
 - **3. The bundle manages less than planned, and the grants are broad (D4).** *The broad grants are accepted until then (owner, 2026-12-14).* The catalogs are made by hand in the UI, once each; the bundle only manages what is inside them. `account users` holds `ALL PRIVILEGES` on `dev` and `prod`: revisit before anyone else joins the account. When the permissions are managed, the readers get their own read-only identity too, a group or a service principal with `SELECT` on gold only, as Postgres' `read_only_user` had (item 19, owner, 2026-12-14). `reset_database` keeps the bundle's schemas and drops only what is in them (Phase 6).
 - **8. `CLAUDE.md` still describes the Postgres project (Phase 3).** Every session loads it, and it contradicts the migration: pandas ingest, `load_record_number`, `psql`, `dbt_constraints`, the user files folder. A session that trusts it over the roadmap can undo a migrated step. Rewrite it when the migration ends, or earlier if a session goes wrong because of it.
-- **16. Prod starts from zero on Databricks, after Phase 8 (Phase 6).** *Decided (owner, 2026-12-14).* Nothing of the old prod is carried over: no data reloaded, no dump of its Postgres. The old prod keeps running until the webapps are Databricks Apps, as the new stack has none and the growers would have no way to enter their data; then it is removed and prod bootstrapped from zero. The release's steps, in order: merge to `dev`, release to `main` with a new tag, set `RELEASE` in `docker/.env.prod`, deploy prod's bundle from the tag (README step 3), `down` the old prod stack with its volumes (`-v`: the setup script's `up` has no `--remove-orphans`, so the old `webapps` would keep running against a database that is gone, and the old `pgdata` would stay on disk), then `03_setup_prod.cmd`, and last the readers, which point at `dev` until then (item 21): the real Excel sheet gets a DSN of its own, `databricks_prod` with `databricks_dev`'s settings, and its queries' SQL names `prod` (`Odbc.Query`, not navigation); Power BI's files read `prod` the same way. A forgotten deploy makes `setup_warehouse` fail on a missing schema, nothing worse.
+- **16. Prod starts from zero on Databricks, after Phase 8 (Phase 6).** *Decided (owner, 2026-12-14).* Nothing of the old prod is carried over: no data reloaded, no dump of its Postgres. The old prod keeps running until the webapps work on the new stack (Phase 8), as it has none until then and the growers would have no way to enter their data; then it is removed and prod bootstrapped from zero. The release's steps, in order: merge to `dev`, release to `main` with a new tag, set `RELEASE` in `docker/.env.prod`, deploy prod's bundle from the tag (README step 3), `down` the old prod stack with its volumes (`-v`: the setup script's `up` has no `--remove-orphans`, so the old `webapps` would keep running against a database that is gone, and the old `pgdata` would stay on disk), then `03_setup_prod.cmd`, and last the readers, which point at `dev` until then (item 21): the real Excel sheet gets a DSN of its own, `databricks_prod` with `databricks_dev`'s settings, and its queries' SQL names `prod` (`Odbc.Query`, not navigation); Power BI's files read `prod` the same way. A forgotten deploy makes `setup_warehouse` fail on a missing schema, nothing worse.
 - **17. Prod's bundle deploy is a step by hand, from the dev container (Phase 6).** *Open (owner, 2026-12-14): how prod is deployed, against the industry's way, CI/CD from git with a service principal (Databricks' [CI/CD](https://docs.databricks.com/aws/en/dev-tools/ci-cd/flows) and [GitHub Actions](https://docs.databricks.com/aws/en/dev-tools/ci-cd/github) pages, read 2026-12-14).* The prod setup script cannot do it: the Databricks CLI is only in the dev container. It deploys with the dev container's sign-in, the same service principal for both catalogs (D3, accepted). Putting the CLI in the pipeline image would let `03_setup_prod.cmd` deploy from the tag itself; not done, as D4 says the dev container deploys.
 - **19. The readers sign in as the owner, with every privilege (Phase 7).** *Folded into item 3 (owner, 2026-12-14).* Power BI Desktop and Excel use the owner's own account through OAuth, and `account users` holds `ALL PRIVILEGES` on both catalogs (item 3): a reader's sheet could write to the warehouse. Postgres had `read_only_user`, with `SELECT` on gold only. A read-only group or service principal for readers belongs with item 3.
 - **21. The readers point at `dev` (Phase 7).** *Folded into item 16 (owner, 2026-12-14), a step of prod's release.* The DSN, `databricks_dev`, and the Power BI trial file read the `dev` catalog, which `reset_database` empties and every test load changes. Once prod is deployed, the real sheet needs a DSN of its own (`databricks_prod`, the same settings) and its query's SQL naming `prod` (`Odbc.Query`, not navigation, Progress, Phase 7); Power BI the same. `dev` now holds the two test loads of trial 3.
@@ -285,17 +285,125 @@ Questions: Do Power BI Desktop and Excel import relationships from Unity Catalog
 
 Answered (2026-12-14, Progress, Phase 7): Power BI Desktop imports every foreign key as a relationship, on a file's first load; the ERD draws keys that are not enforced, one table and its parents at a time; Excel reads through the Databricks ODBC driver (D39) and takes no relationships, as the daily sheet reads one table.
 
-## Phase 8 (later): Webapps as Databricks Apps on Lakebase
+## Phase 8: The webapps, local, through Airflow
+
+*Proposed (2026-12-15), discussed with the owner: what is settled says so, the rest waits for the owner's go. It replaces the earlier plan, Databricks Apps on Lakebase, which the owner dropped (2026-12-15).*
 
 Until this phase the webapps don't work, and loads are tested with files placed by hand (D17).
 
-Goal: the NiceGUI webapps run as Databricks Apps, with their state in the Lakebase project. The bundle declares the Apps and the project (D4). Constraints: 3 apps, a 24 h auto-stop, one Lakebase project, and OAuth tokens that expire after an hour, so the connection pool has to refresh them.
+Goal: the NiceGUI webapps run locally again, in the compose next to Airflow, and a walk or a GroSens sheet is submitted, loaded and its failures shown on the grid, as before the migration.
 
-A walk's work in progress and its submission become rows in Lakebase, and there is no CSV any more (D8). Ingest copies a submission into bronze from the Lakebase database, registered in Unity Catalog as a read-only catalog. A "done" button starts the load from ingest to publish; how the app reaches the local Airflow is decided in this phase (D28 holds one idea, not accepted). The loaded-before check is a hash of the submission's rows, in `ctl_loads.content_hash` (D27).
+### The principles (owner, 2026-12-15)
+- **The webapps stay local**, in their own container: no Databricks Apps, no Lakebase. D28's question (how an app on Databricks reaches the local Airflow) goes away.
+- **The landing volume takes the place of the user files folder.** A submitted file lives in `/Volumes/<catalog>/dw_landing/<dataset>/`, under the name it has today (`<yyyy-mm-dd>-<draft>.csv`). Locally there is only the work in progress, in the webapps' Docker volume (`WORK_IN_PROGRESS_MOUNT`).
+- **The webapps never reach Databricks.** No Databricks credentials or SDK in their container. Airflow holds the only identity, and moves every file between the work-in-progress volume and the landing volume, both ways.
+- **Files move between the two volumes, never through Airflow's database.** A run's conf holds names only, and no file travels in an XCom: Airflow reads and writes the work-in-progress volume itself, mounted into its containers. Nothing is stored in between: no hand-off folder, no copy of a submission anywhere else.
+
+### Submit: the draft to the landing volume
+- The webapp starts `load_dataset` with names only, such as `{dataset, draft, landing_file_name}`: which draft, and its name in the landing volume. `landing_file_name` replaces the DAG's `file_name` (D8): the file's name in the landing volume, where a Submit puts it or a hand upload already put it.
+- Its first task reads the draft from the work-in-progress volume (`<dataset>/<draft>.csv`) and writes its bytes, unchanged, to the landing volume, overwriting a file of that name. Ingest then reads it from there, as today: the loaded-before check hashes the draft's own bytes.
+- Without `draft`, `load_dataset` reads a file already put in the landing volume by hand, as now.
+- The draft must not change from Submit until that task has moved it (below): the page already follows the run in its load dialog, and Submit starts nothing while a run of today's file has not ended. What a second tab or a reload does meanwhile is to check.
+- "Already submitted today?" is asked of the landing volume itself, through Airflow: a DAG, such as `find_landing_file`, with params `dataset` and `landing_file_name`, looks the file up in the volume and returns whether it is there, a yes or no in its XCom, never the file. Airflow's run history is not evidence of a file: a run can fail before writing it, a file can be removed by hand, and the history can be cleaned (owner, 2026-12-15).
+
+### The way back: the landing volume to the draft
+Decided: A, the way back through Airflow (owner, 2026-12-15), over keeping a dated copy in the work-in-progress volume. Each draft has one local file, `<dataset>/<draft>.csv`, and each submission one file, in the landing volume, `<dataset>/<yyyy-mm-dd>-<draft>.csv`: no file is held twice under two names, and a file copied back overwrites the draft, under the draft's name.
+- **Submit moves the draft.** The first task of `load_dataset` copies the draft to the landing volume, looks the file up there to confirm it arrived whole (its size), then deletes the draft from the work-in-progress volume. Airflow deletes it, not the webapp: a page closed or reloaded during the run leaves no draft behind. A copy that fails deletes nothing, and the draft stays as it was.
+- **A missing draft is asked of the landing volume.** The webapp starts a DAG, such as `restore_draft` (`dataset`, `draft`, `landing_file_name` of today), and waits for its end. The DAG looks today's file up in the landing volume: there, it copies it into the work-in-progress volume as `<draft>.csv`, overwriting; not there, it copies nothing. Its XCom says which, yes or no, never the file. Copied, the webapp reads the draft; not, it makes the draft new.
+- **A new day** has no file of its day in the landing volume, so the draft is made new, as today. A draft never submitted stays as it is, as today.
+- **Costs, accepted:** Airflow writes to the webapps' volume (a writable mount), and making a draft again waits for a run (a few seconds, and fails while Airflow is down: the page says why).
+
+### What each use of the user files becomes
+| Today (user files) | Proposed |
+|---|---|
+| Submit copies the draft to `user_files/<dataset>/<file>` (`Submission.write`) | Airflow's first task copies it from the work-in-progress volume to the landing volume |
+| Submit asks before overwriting today's file (`Submission.is_overwriting`) | Airflow looks the file up in the landing volume (`find_landing_file`), and the webapp waits for the answer |
+| Submit deletes the draft (`Submission.write`) | Airflow deletes it once its copy is confirmed in the landing volume |
+| A draft made again from today's submitted file (`WorkInProgressCsv._create`) | Airflow copies today's file back as the draft, when the landing volume has one (`restore_draft`) |
+| The run found by its `file_path` (`load_dataset.find_latest_run`) | Found by `dataset` and `landing_file_name` in the conf |
+| The settings dialog shows the submission folder | Shows the landing volume's path |
+
+- **`USER_FILES_MOUNT` goes** from the webapps, and the `user_files_dev/` and `user_files_prod/` folders from the repo.
+- **The rooms** still come as rows in an XCom (`get_reference_data`): reference rows, not a file: 22 rooms, a few columns each.
+
+### The flow
+```
+ WEB APP (local)            AIRFLOW (local)                       DATABRICKS
+ work-in-progress volume    REST API + tasks                      landing volume / warehouse
+ <dataset>/<draft>.csv                                            <dataset>/<day>-<draft>.csv
+
+ SUBMIT
+ 1. "already submitted?" ──► find_landing_file ──── files.get_metadata ──► 200 yes / 404 no
+    (yes: ask "Replace?")
+ 2. start load ────────────► load_dataset {dataset, draft, landing_file_name}
+                               task 1: read the draft (shared volume)
+                                       files.upload ──────────────────► file written
+                                       files.get_metadata ────────────► size matches?
+                                       delete the draft (shared volume)
+                               ingest: files.get_metadata ────────────► there? (404: refused)
+                                       read_files (SQL) ──────────────► bronze
+                               audit, publish (dbt) ──────────────────► staging, silver, gold
+                               report_failures (SQL) ─────────────────► ctl_failures
+ 3. poll the run, read the report (XCom); failures on the grid
+
+ PAGE OPENS, DRAFT MISSING (after a Submit, or a new day)
+ 4. start, wait ───────────► restore_draft {dataset, draft, landing_file_name of today}
+                               files.get_metadata ────────────────────► there?
+                               yes: files.download, written as <draft>.csv (shared volume)
+    XCom yes: read the draft; no: make it new
+
+ ROOMS
+ 5. first need ────────────► get_reference_data {ref_rooms} ── SQL ───► ref_rooms rows (XCom), by record_index
+```
+- The webapps talk only to Airflow's REST API. A conf carries names; an XCom carries a yes or no, a report or reference rows, never a file.
+- The polling is the webapps' own, unchanged (`_shared/ui/submit_flow.py`): every 2 s (`POLL_INTERVAL`) the run's state and its tasks' states, the steps of the load dialog, then the `report_failures` XCom once it ends; also once as a page opens, so a reload follows an unended run. The dialog gains one step, the draft's upload.
+
+### Where the webapps' code comes from
+The original repo, https://github.com/le1douglas/DataWarehouse (public), branch `feature-1-2-0` (2026-12-15). This repo forked from it at `3635eb7` (2026-12-10); its ten later commits came over as one commit here, `437dedb` ("refractor of python webapps"), with `python/` alone: `python/src` matches `feature-1-2-0` exactly. Its Airflow, dbt and docs half did not come (listed below). To read it: `git clone` it into the scratchpad, `git worktree add ../f120 origin/feature-1-2-0`, and `git diff 3635eb7 origin/feature-1-2-0 -- . ':!python'`.
+- Done since: the legacy journal entries format removed (`545410e`); `rooms.py` sorts by `record_index` already (uncommitted at the handoff, 2026-12-15), so the rooms fail until `ref_rooms` has it.
+
+### The build, in order (each step waits for the owner's go)
+1. **The refactor's missing half:** `get_reference_data` with `utils/reference_data/` (its query translated to Databricks), `record_index` in `seed_rooms.csv` and `ref_rooms` (0 to 21), `stg_grosens_readings`' row count against `ref_rooms`, `get_bronze_columns` removed. Then `setup_warehouse`.
+2. **`databricks-sdk`:** into `requirements-airflow.in`, the locks compiled again (Airflow's, then pytest's), the images built by the owner (`docker\02_setup_dev.cmd`), then a probe that `files` reaches Files API 3.0's host.
+3. **Airflow:** `load_dataset`'s `landing_file_name` and `draft`, its first task moving the draft, ingest's lookup before `read_files`, `find_landing_file`, `restore_draft`.
+4. **The webapps:** `USER_FILES_MOUNT` out, the DAGs above in, `record_index` written in the csv and read for the grid's highlighting; the webapps' bronze tables, `ctl_failures__rows` and the report with `record_index`.
+5. **The compose:** the webapps' service and image back, the work-in-progress volume shared with Airflow, readable and writable; the user files folders out.
+6. **The docs:** D0, D4, D8, D17, D27, D28; `CODING_STANDARDS.md`'s user files section; the webapps' docs with the two-tab limitation.
+
+### Before it: what the webapps refactor left behind
+The webapps' code here is the original repo's `feature-1-2-0` (2026-12-15), copied without its Airflow and dbt half. Ported first, translated to Databricks:
+- `get_reference_data`, the DAG `rooms.py` reads the rooms through, with `utils/reference_data/` (its query on `dw_silver`).
+- `record_index` in `seed_rooms.csv` and `ref_rooms` (its tests: not null, unique): each room's row in the seed, 0 for the first, the order the rooms are walked in, as a table keeps no order of its own. The same name and numbering as a submission's `record_index` (D37); the original repo named it `walk_order` (owner, 2026-12-15).
+- `stg_grosens_readings`' row count against `ref_rooms` (2 rows per flowering room) instead of a fixed 40.
+- `get_bronze_columns` goes: no webapp calls it.
+
+### The rest of the phase
+- **`record_index`** (To review 1, D37): the webapps write it in their csv (the draft's row, its grid row id); the webapps' bronze tables, `ctl_failures__rows`, the failures report and the grid's highlighting read it in place of `load_record_number`.
+- **`databricks-sdk` in Airflow** (Answered from the docs, below): every file of a volume through `WorkspaceClient().files`, signed in from the variables the scheduler already has, Files API 3.0's host found by the SDK from the workspace's endpoint list, a missing file a typed error (`NotFound`). Used for: the draft's upload (`upload`, then `get_metadata` to confirm its size), its way back (`download`), the lookups (`get_metadata`). Deleting the draft needs no SDK: it is a local file, in the work-in-progress volume. SQL stays on `databricks-sql-connector`, Databricks' own too, which dbt uses.
+- **Ingest's missing file, a lookup** (owner, 2026-12-15): `ingest` refuses a file not there by finding `[CF_PATH_DOES_NOT_EXIST_FOR_READ_FILES]` in `read_files`' error text (`utils/ingestion/ingest_file.py`). In its place, `files.get_metadata` before `read_files`: a missing file is the Files API's 404, documented behaviour rather than an error's wording, refused with the same reason, and the SQL warehouse is not woken for a file that is not there. A hand-uploaded file gains it too.
+- **The compose and the images:** the webapps' service back (`docker/compose.yaml`), depending on Airflow only, with its work-in-progress volume, also mounted into Airflow, and no user files mount; its image built again by the setup scripts (`02_setup_dev.ps1`, `setup_common.ps1`).
+- **The docs:** D0, D4, D8, D17, D27 and D28 updated to this plan; `CODING_STANDARDS.md`'s user files section.
+
+### Settled (owner, 2026-12-15)
+- **Overwriting in the landing volume:** a draft submitted again the same day overwrites its file, as it did in the user files. D27's "a file stays where it was put" is about the pipeline, which never moves or deletes a file; a new submission replacing it is the source's doing. Bronze and `ctl_loads.content_hash` keep every load.
+- **The shared volume:** the work-in-progress volume is mounted into Airflow's services that run tasks, readable and writable. Airflow then knows where the webapps keep their drafts, as it knew the user files folder.
+- **The draft between Submit and its move, a known limitation, accepted.** Submit starts the run; the first task copies the draft, then deletes it, seconds later, longer when the run waits its turn. The tab that submits cannot edit meanwhile: its load dialog is persistent, and a reload follows the unended run again. A second tab already open on the same draft follows no run, and its grid stays editable: an edit before the copy goes into the submission unseen; one during the copy fails the run at the size check; one between the copy and the delete is lost, as the draft comes back from the landing volume without it. Not guarded, as the draft assumes one visitor at a time (`WorkInProgressCsv`); written in the webapps' docs, so a user is told not to edit a draft in two tabs.
+
+### Answered from the docs
+- **How Airflow reaches the volume's files.** *Read in the docs and probed in `dev` (2026-12-15); the client chosen by the owner.* Docs: [work with files in volumes](https://docs.databricks.com/aws/en/volumes/volume-files) (updated 2026-12-15), the Files API [v2](https://docs.databricks.com/api/files/v2/file) and [v3](https://docs.databricks.com/api/files/v3/file) references, [Files API 3.0](https://docs.databricks.com/aws/en/volumes/files-api) (updated 2026-12-15), the SDK's [changelog](https://github.com/databricks/databricks-sdk-py/blob/main/CHANGELOG.md) (to v0.176.0, 2026-12-14), [privileges](https://docs.databricks.com/aws/en/data-governance/unity-catalog/manage-privileges/privileges) (updated 2026-11-26), [OAuth M2M](https://docs.databricks.com/aws/en/dev-tools/auth/oauth-m2m) (updated 2026-12-15), the [Python SDK's `files`](https://databricks-sdk-py.readthedocs.io/en/latest/workspace/files/files.html).
+   - **Files API 3.0, the GA version** (2.0 is labeled Public Preview), on `/api/3.0/fs/files<path>`: `PUT` uploads (raw bytes, `overwrite`, up to 5000 MiB in one request, multipart above), `GET` downloads (the body is the file), `HEAD` looks a file up (no body; `content-length`, `last-modified`, `etag`), `DELETE` deletes (204 even for a file not there).
+   - **Its own host:** 3.0 is served only at the workspace's regional hostname, `<workspace-id>.storage.<region>.cloud.databricks.com`, with the same token; at the workspace URL it answers 404 with no body (probed). The workspace lists it: `GET /api/2.0/fs/endpoints` (at the workspace URL) returns each Files API version with its host; `dev`'s 3.0 host is in `eu-west-1`. Read from that list, not written in the config.
+   - **A missing file is a 404,** probed on 3.0's host: `HEAD` and `GET` of a file not there return 404 (`FILES_API_FILE_NOT_FOUND`), one there 200 with its size and etag, `GET` its bytes. The docs state no status for it.
+   - **No compute:** no page says the Files API needs or starts compute, and the probe left the SQL warehouse `STOPPED` (three lookups, then 20 s). Only a data transfer charge is mentioned.
+   - **Privileges:** `READ VOLUME` reads a file, `WRITE VOLUME` adds, modifies or deletes one, with `USE CATALOG` and `USE SCHEMA`. The service principal has them through `account users`' `ALL PRIVILEGES` (To review 3), so prod's narrowing must keep them on `dw_landing`.
+   - **Sign-in:** the service principal's OAuth M2M token (`DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID`, `DATABRICKS_CLIENT_SECRET`, already in the compose) calls workspace REST APIs; each token lasts an hour, renewed by the client.
+   - **The client: `databricks-sdk`** (owner, 2026-12-15), in Airflow's venv (`requirements-airflow.in`, its version pinned by our lock, as Airflow's constraints do not pin it). Why: the Databricks provider has no Files API hook, and its generic call sends JSON alone, with no `PUT` or `HEAD`. Either `databricks-sdk` in Airflow's venv (`WorkspaceClient().files`: `upload`, `download`, `get_metadata`, `delete`, signing in from the same variables), which Airflow's constraints do not pin, so its version is ours: since v0.163.0 it follows the workspace's endpoint list by default, 3.0 included, by its changelog (not stated in its reference, so probed once installed); or `requests`, already pinned, with our own code fetching the token (`/oidc/v1/token`) and 3.0's host (`/api/2.0/fs/endpoints`). The SDK, the documented client, chosen.
+
+Done when (proposed): in `dev`, a walk and a GroSens sheet are submitted from the webapps, copied by Airflow to the landing volume and loaded, one refused with its failures on the grid, one published, the draft made again from the landing volume after its Submit and submitted again the same day, and made new the next day.
 
 ## Phase 9 (after Phase 8): Prod
 
-Prod goes to Databricks once the webapps are Databricks Apps (Phase 8): until then the old Postgres prod keeps running, as the growers enter their data through its webapps. Every step on prod is the owner's. This section gathers what is decided and what is not, so the phase starts with a plan of its own (owner, 2026-12-14).
+Prod goes to Databricks once the webapps work on it (Phase 8): until then the old Postgres prod keeps running, as the growers enter their data through its webapps. Every step on prod is the owner's. This section gathers what is decided and what is not, so the phase starts with a plan of its own (owner, 2026-12-14).
 
 Goal: prod runs on Databricks from zero, deployed the way the owner chooses (CI/CD, To review 17), with permissions narrowed, the readers on `prod`, and `CLAUDE.md` describing the Databricks project. The migration ends with this phase.
 
