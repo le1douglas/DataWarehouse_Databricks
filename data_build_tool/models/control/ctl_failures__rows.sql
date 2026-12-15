@@ -4,6 +4,8 @@
 {#
     the bronze tables: every brnz_ relation of dw_bronze, read when the model is compiled
     - a new dataset is in at the next build, nothing to add here
+    - every one must have the load metadata columns, as every dataset's does: a brnz_ relation without them, such as
+      a scratch copy, fails this model for every load, so scratch tables go in another schema
     - not source(): dbt reads a model's sources when it parses, before any query, so the bronze tables are not in
       this model's lineage (dbt docs, OpenMetadata)
     - empty while dbt parses
