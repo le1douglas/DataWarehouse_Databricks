@@ -10,6 +10,11 @@ apache-airflow-providers-standard
 # databricks from the dags: DatabricksSqlHook in python tasks, DatabricksSqlOperator for a task that is sql alone.
 # its version comes from the constraints file, as does the databricks-sql-connector it brings
 apache-airflow-providers-databricks
+# the files of the landing volume (Files API), from the dags: WorkspaceClient().files, signed in from the
+# DATABRICKS_ variables (docker/compose.yaml)
+# - not in the constraints file: its version is ours, the lock's
+# - 0.163.0 or later: from it the sdk finds the Files API's host in the workspace's endpoint list
+databricks-sdk>=0.163.0
 # psycopg 3: airflow's metadata connection (docker/compose.yaml). its version comes from the constraints file
 psycopg[binary]
 # the failures feedback: which columns of the file a staging column comes from (column level lineage)

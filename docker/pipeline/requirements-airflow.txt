@@ -100,6 +100,7 @@ cadwyn==8.2.0
     #   apache-airflow-task-sdk
 certifi==2026.10.23
     # via
+    #   databricks-sdk
     #   httpcore
     #   httpx
     #   requests
@@ -120,7 +121,11 @@ cron-descriptor==2.2.1
 croniter==6.2.4
     # via apache-airflow-core
 cryptography==50.0.2
-    # via apache-airflow-core
+    # via
+    #   apache-airflow-core
+    #   google-auth
+databricks-sdk==0.176.0
+    # via -r docker/pipeline/requirements-airflow.in
 databricks-sql-connector==4.8.0
     # via apache-airflow-providers-databricks
 deprecated==3.0.1
@@ -147,6 +152,8 @@ fsspec==2026.9.0
     # via
     #   apache-airflow-task-sdk
     #   universal-pathlib
+google-auth==2.62.0
+    # via databricks-sdk
 googleapis-common-protos==1.76.0
     # via
     #   opentelemetry-exporter-otlp-proto-grpc
@@ -324,6 +331,7 @@ propcache==0.5.4
     #   yarl
 protobuf==6.33.6
     # via
+    #   databricks-sdk
     #   googleapis-common-protos
     #   opentelemetry-proto
 psutil==7.2.2
@@ -340,6 +348,10 @@ psycopg2-binary==2.9.13
     # via apache-airflow-providers-postgres
 pyarrow==25.0.1
     # via apache-airflow-providers-databricks
+pyasn1==0.6.5
+    # via pyasn1-modules
+pyasn1-modules==0.4.2
+    # via google-auth
 pybreaker==1.4.1
     # via databricks-sql-connector
 pycparser==3.12
@@ -403,6 +415,7 @@ requests==2.34.2
     # via
     #   apache-airflow-core
     #   apache-airflow-providers-databricks
+    #   databricks-sdk
     #   databricks-sql-connector
     #   opentelemetry-exporter-http-transport
     #   opentelemetry-exporter-otlp-proto-http
@@ -505,6 +518,7 @@ universal-pathlib==0.3.10
     # via apache-airflow-core
 urllib3==2.8.0
     # via
+    #   databricks-sdk
     #   databricks-sql-connector
     #   requests
 uuid6==2025.0.1
