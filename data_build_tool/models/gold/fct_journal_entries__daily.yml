@@ -4,7 +4,8 @@ models:
       The journal entries as the growers' daily sheet, one row per flowering room per day from the first measured day
       to the day of the build, empty when the room was not measured that day: the drip (up) and the drain (down) of the left and the right side, and
       the drain per plant and as a percentage of the drip, and the GroSens readings of each side.
-    # keys, declared in the catalog for the readers, not enforced: staging's tests guard them
+    # keys, declared in the catalog for the readers, not enforced: staging's tests guard them, and a relationships
+    # test on each foreign key catches a seed row removed after the load (docs/CODING_STANDARDS.md)
     # - primary key: room and local_date. two readings of one position on one local day are refused in staging. a
     #   room with two batches on one day would repeat the row: nothing catches it, as the key is not enforced
     # - foreign keys: room and pp_number, to their dims. a day without a flowering batch has no pp_number
@@ -28,6 +29,14 @@ models:
         description: The room.
         constraints:
           - type: not_null
+        data_tests:
+          - elementary.relationships_with_context:
+              arguments:
+                to: ref('dim_rooms')
+                field: room
+              config:
+                meta:
+                  description: room is not in dim_rooms
       - name: room_time
         data_type: string
         description: The part of the day the room is measured in, morning, afternoon or all_day.
@@ -37,6 +46,14 @@ models:
       - name: pp_number
         data_type: string
         description: The plants batch flowering in the room on that day, null when there is none.
+        data_tests:
+          - elementary.relationships_with_context:
+              arguments:
+                to: ref('dim_plants_batches')
+                field: pp_number
+              config:
+                meta:
+                  description: pp_number is not in dim_plants_batches
       - name: local_date
         data_type: date
         description: The day of the measurements, in Europe/Amsterdam.

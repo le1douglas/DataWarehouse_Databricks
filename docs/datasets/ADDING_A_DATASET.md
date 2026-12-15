@@ -162,6 +162,7 @@ The only code written for one source. `docs/CODING_STANDARDS.md` (Naming) holds 
   - other columns unique together: `unique_columns_in_load_and_silver`.
   - rules across columns: `elementary.expression_is_true_with_context` (with a `where:` when the rule holds for some rows only), `elementary.expect_column_pair_values_A_to_be_greater_than_B_with_context`.
 - on each column:
+  - `elementary.expect_column_values_to_be_unique_with_context` on `row_id`, as on every staging model: ingest gives it, so a duplicate is the pipeline's bug, never the file's.
   - `elementary.not_null_with_context` on every required column. A value that cannot be cast is null too, so its message names both: `ml is missing or not a whole number`.
   - a format: `elementary.expect_column_values_to_match_regex_with_context`.
   - a range: `dbt_utils.accepted_range`. Its `inclusive` is for both ends: a range open at one end only is two tests, two messages.
@@ -274,7 +275,8 @@ The dataset's own gold models, from its silver. Gate: you look at the gold table
   - the precision of the dataset reduced here, not earlier: `date_trunc('SECOND', ...)`, `::decimal(4, 2)` (rounded half away from zero).
   - a day is `local_date`, never a timestamp's: on Databricks that is UTC's day. Today is `cast(convert_timezone('{{ var("timezone") }}', current_timestamp()) as date)`, never `current_date()`, also UTC's.
   - a pivot (`dbt_utils.pivot`) aggregates with `max`, not `any_value`: Databricks' `any_value` keeps nulls, and every other value's row is null in the pivot's `case`.
-  - the yml: every column with its `data_type` (sized types allowed here), a description, `constraints:` with a `primary_key` on the business key (its columns `not_null`) and a `foreign_key` to each dim (`docs/CODING_STANDARDS.md`).
+  - the yml: every column with its `data_type` (sized types allowed here), a description, `constraints:` with a `primary_key` on the business key (its columns `not_null`) and a `foreign_key` to each dim, each foreign key column with an `elementary.relationships_with_context` test to its dim, gold's only data tests (`docs/CODING_STANDARDS.md`).
+  - every join matches at most one row: on a key unique before gold, or on a condition a staging or `ref_` test keeps to one match. That is the model's code, checked when it is written, not by a data test.
 
 ### 4.2 Build and test loads through gold
 

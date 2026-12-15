@@ -3,7 +3,8 @@ models:
     description: The GroSens readings, the day's min and max EC and WC per flowering room side, one row per room side
                 per day, skipped ones included, with a key to each dimension and the measures. Filter on
                 reading_status, as a skipped row has null measures.
-    # keys, declared in the catalog for the readers, not enforced: staging's tests guard them
+    # keys, declared in the catalog for the readers, not enforced: staging's tests guard them, and a relationships
+    # test on each foreign key catches a seed row removed after the load (docs/CODING_STANDARDS.md)
     # - primary key: the business key, silver's unique_key
     # - foreign key: room, to dim_rooms
     # - row_id is unique, from bronze, but not declared: databricks' unique constraint is not one dbt declares
@@ -35,6 +36,14 @@ models:
         description: The flowering room, such as 1.30.
         constraints:
           - type: not_null
+        data_tests:
+          - elementary.relationships_with_context:
+              arguments:
+                to: ref('dim_rooms')
+                field: room
+              config:
+                meta:
+                  description: room is not in dim_rooms, removed from seed_rooms while a grosens reading names it
       - name: room_side
         data_type: string
         description: The half of the room, left (benches 1 to 3) or right (benches 5 to 7), each with 3 GroSens

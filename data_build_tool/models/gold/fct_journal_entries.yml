@@ -2,7 +2,8 @@ models:
   - name: fct_journal_entries
     description: The journal entries, one row per position per day, taken or skipped, with a key to each dimension
                 and the measures. Filter on reading_status, as a skipped or unreliable row has null measures.
-    # keys, declared in the catalog for the readers, not enforced: staging's tests guard them
+    # keys, declared in the catalog for the readers, not enforced: staging's tests guard them, and a relationships
+    # test on each foreign key catches a seed row removed after the load (docs/CODING_STANDARDS.md)
     # - primary key: the business key, silver's unique_key. untouched by the truncation of date_time
     # - foreign keys: device, absolute_position and pp_number, to their dims. a skipped row has no device, a day
     #   without a flowering batch no pp_number
@@ -46,14 +47,38 @@ models:
       - name: device
         data_type: string
         description: The device that took the measurement.
+        data_tests:
+          - elementary.relationships_with_context:
+              arguments:
+                to: ref('dim_devices')
+                field: device
+              config:
+                meta:
+                  description: device is not in dim_devices, removed from seed_devices while a journal entry names it
       - name: absolute_position
         data_type: string
         description: Where it was measured, such as 1.30_4_front_left_up.
         constraints:
           - type: not_null
+        data_tests:
+          - elementary.relationships_with_context:
+              arguments:
+                to: ref('dim_absolute_positions')
+                field: absolute_position
+              config:
+                meta:
+                  description: absolute_position is not in dim_absolute_positions, removed from its seeds
       - name: pp_number
         data_type: string
         description: The plants batch flowering in the room of the measurement on its day, null when there is none.
+        data_tests:
+          - elementary.relationships_with_context:
+              arguments:
+                to: ref('dim_plants_batches')
+                field: pp_number
+              config:
+                meta:
+                  description: pp_number is not in dim_plants_batches
       - name: ml
         data_type: int
         description: The volume.

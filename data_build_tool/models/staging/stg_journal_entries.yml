@@ -37,8 +37,15 @@ models:
             meta:
               description: the room was skipped, so ml, ec, ph and temperature must be n.a or empty
     columns:
+      # given by ingest (uuid()), never by the file: a duplicate is a bug of the pipeline, not of the file
+      # - within the load only: staging holds one load
       - name: row_id
         data_type: string
+        data_tests:
+          - elementary.expect_column_values_to_be_unique_with_context:
+              config:
+                meta:
+                  description: row_id must be unique
       - name: date_time
         data_type: timestamp
         data_tests:
