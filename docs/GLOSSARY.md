@@ -133,7 +133,7 @@ The columns bronze adds to every row of every dataset, which the source never se
 _Avoid_: Generated columns, system columns (Postgres terms for something else), audit columns, load columns
 
 **Refused**:
-What happens to a file that fails a data test: none of it reaches silver, the user is told each failing row, and it is fixed where it came from. One bad row refuses the whole file. Bronze keeps it, as the record of what arrived. A file ingest cannot take (a path that is not a file in the user files folder, sent before, not parsable, a header that does not match bronze) is refused before bronze, state `refused_at_ingest`: it has a `load_id` and the reason, and no rows (`dw_control.ctl_failures__ingest`).
+What happens to a file that fails a data test: none of it reaches silver, the user is told each failing row, and it is fixed where it came from. One bad row refuses the whole file. Bronze keeps it, as the record of what arrived. A file ingest cannot take (a name that is not a file in the dataset's landing volume, sent before, not parsable, a header that does not match bronze) is refused before bronze, state `refused_at_ingest`: it has a `load_id` and the reason, and no rows (`dw_control.ctl_failures__ingest`).
 _Avoid_: Rejected, flagged
 
 **File failure**:

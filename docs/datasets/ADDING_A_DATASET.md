@@ -127,11 +127,11 @@ Nothing else knows the dataset yet: `load_dataset` lists the datasets from the s
 
 ### 2.2 Landing volume
 
-Where the files are dropped: a volume named after the dataset, `/Volumes/<catalog>/dw_landing/<dataset>/`, in each environment's catalog. A file stays there, loaded or refused.
+Where the files are dropped: a volume named after the dataset, `/Volumes/<catalog>/dw_landing/<dataset>/`, in each environment's catalog. A file stays there, loaded or refused. A web app's Submit puts its file there too, through Airflow (3.2).
 
 - `databricks_bundle/databricks.yml`: the volume, under `volumes`, as `plants_batches`' is. Then a deploy from the dev container (`databricks_bundle/README.md`, step 3): `dev` now, `prod` with the release.
 - A file gets there through the workspace's UI (Catalog, the volume, Upload to this volume) or from the dev container: `databricks fs cp <file> dbfs:/Volumes/dev/dw_landing/<dataset>/<file>`.
-- The `file_name` of a load is the file's name alone. `ingest` refuses a name with a `/`, a `\`, a glob character (`* ? [ ] { }`), or one that starts with `_` or `.`, which Databricks reads as an empty file.
+- The `landing_file_name` of a load is the file's name alone. `ingest` refuses a name with a `/`, a `\`, a glob character (`* ? [ ] { }`), or one that starts with `_` or `.`, which Databricks reads as an empty file.
 
 ### 2.3 Reference data
 
@@ -246,17 +246,16 @@ Anything of an existing app the new one needs moves to `_shared/` first, as a st
 ### 3.2 The app against bronze
 
 - the web app's own folder, `<dataset>/`, named after its dataset: a new web app is a new folder with its `web_app.py`, which the server finds (`_shared/main.py`).
-- the module that writes the file names its dataset, `DATASET` (`journal_entries/core/journal_entry/journal_entry_csv.py`), and the web app lists it in `DATASETS` (`<web app>/web_app.py`) from the start: the server reads its bronze columns as it starts, through the DAG `get_bronze_columns` (`_shared/core/warehouse/bronze_columns.py`), and stops when there are none. The file is written in bronze's order.
-- two files: the draft, in the work-in-progress volume, written on every edit; and the submitted file, in the user files, written by Submit, which the load reads.
-- the file goes to the dataset's user files folder, `USER_FILES_MOUNT / "<dataset>"` (`<web app>/settings.py`), made when missing: the webapps container mounts the whole user files folder (`docker/compose.yaml`, the `webapps` service's `volumes`), so nothing there changes.
+- the module that writes the file names its dataset, `DATASET` (`journal_entries/core/journal_entry/journal_entry_csv.py`), and its row class (`journal_entries/core/journal_entry/journal_entry.py`) declares the file's columns, one field per column of the bronze table, in its order: the csv's columns are the row class's fields, then `record_index` (`WorkInProgressCsv.get_file_columns`). A row class that drifts from bronze is caught by the load: ingest refuses a header that is not bronze's columns, and the page shows why.
+- its bronze table (2.1) has `reading_status` first and `record_index` last, as every web app's dataset (`create_tables.sql`): `record_index` is the row's place in the draft, which `ctl_failures__rows` and the report send back, so the grid finds the failing row. Staging leaves it out.
+- one draft, in the work-in-progress volume, written on every edit. Submit starts the load, whose first task moves the draft to the dataset's landing volume (2.2) as `<yyyy-mm-dd>-<draft>.csv` (`get_submitted_file_name`, `_shared/settings.py`), then deletes it: the web app writes no file of its own. A missing draft is made again from today's file there, through Airflow (`restore_draft`), else new (`WorkInProgressCsv._create`). Nothing to mount or bind for a new dataset (`docs/CODING_STANDARDS.md`, Drafts and the landing volume).
 - the load is started through Airflow's API (`_shared/core/warehouse/load_dataset.py`), and the failures it reports shown row by row and field by field (`_shared/core/warehouse/failures_feedback_*.py`).
 - what the app reuses:
-  - `Submission` (`_shared/core/warehouse/submission.py`): the file's load, its steps, one load per key at a time, found again by a page opened while it runs.
-  - in `_shared/ui/`: `LoadDialog`, `LoadReportBox`, `FailureTooltip`, `StatusBar`, `ConfirmDialog`.
+  - `Submission` (`_shared/core/warehouse/submission.py`): the question before today's file is overwritten (`find_landing_file`), and the load started. The run is only in Airflow: nothing of it is kept on the server.
+  - in `_shared/ui/`: `SubmitFlow` (`submit_flow.py`, the question, the load dialog and the report box of every Submit), `FailureTooltip`, `StatusBar`, `ConfirmDialog`. The flow reads the load from Airflow itself: as the page opens, the latest run of the draft's file of today (`conf_contains` on its name); while a run has not ended, every 2 seconds. A refresh and a restart of the web app are one case; a second tab on the same draft is not guarded (`docs/CODING_STANDARDS.md`, One tab per draft).
 - what the app writes itself (GroSens' in `grosens_readings/`):
-  - its csv module, `core/<dataset>_csv.py`: `DATASET`, the columns read from bronze, the rows, the rule of a typed value.
-  - its `Submission` subclass, `core/<dataset>_submission.py`: the file's name, how it is written (`write`), its key.
-  - its grid or form: the shared `WorkInProgressGrid` (`_shared/ui/`), subclassed only for behaviour of its own, such as what a cell takes (`validate_cell_input`). A row's grid row id is its place in the draft, AG Grid's own; a failure's `load_record_number` is the row's place in the submitted file, the draft copied, 0 for the first: its grid row id.
+  - its csv module, `core/<dataset>_csv.py`: `DATASET`, its keys, the rows, the rule of a typed value.
+  - its grid or form: the shared `WorkInProgressGrid` (`_shared/ui/`), with what a cell takes and how it is written (`read_cell_input`). A row's grid row id is its place in the draft, AG Grid's own, the same as its `record_index`.
 
 ### 3.3 Its tests on dev
 

@@ -27,10 +27,10 @@ State: not started, building, at the gate, done.
 
 *The person who knows the data, and you.*
 
-- **Samples** (in `user_files_dev/<dataset>/`): the good one; the real bad ones, and what is wrong with each.
+- **Samples** (in the scratchpad until they are test files, then in `dev`'s landing volume, `/Volumes/dev/dw_landing/<dataset>/`): the good one; the real bad ones, and what is wrong with each.
 - **Who writes it**: a program of ours / a person / a program not ours.
 - **Format**: a csv with a header row, `,`, UTF-8, `"` as quote? If not, what.
-- **How it arrives**: dropped in the user files folder by hand / written by a program that starts the load.
+- **How it arrives**: put in the landing volume by hand / submitted by a web app, which Airflow moves there / read by a program that starts the load.
 - **How often and how big**: files per day or month, rows per file.
 
 ## The content
