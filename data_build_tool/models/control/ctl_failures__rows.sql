@@ -37,16 +37,26 @@ assign_row_id as (
 ),
 
 -- the row as the file sent it, without the load metadata columns: one select per bronze table
--- - a json object as text, every column kept, a null too
+-- - a json object as text, every column kept, a null too, but record_index, a column of its own
+-- - record_index: the row's place in the web app's draft, from the bronze tables of the datasets a web app writes.
+--   null for any other, a file placed by hand
 -- - only the failing rows, found by row_id before the json is built: the rest of bronze is read for its row_id alone
 -- - every bronze table, not the load's dataset's: a test on gold can fail on a row of another dataset, such as
 --   fct_journal_entries' rows in a plants_batches load
 collect_source_rows as (
     {%- for bronze_table in bronze_tables %}
+        {%- set column_names = adapter.get_columns_in_relation(bronze_table) | map(attribute="name") | list %}
+        {%- set has_record_index = "record_index" in column_names %}
+        {%- set left_out = var("load_metadata_columns") + (["record_index"] if has_record_index else []) %}
         select
             bronze_row.row_id,
+            {% if has_record_index -%}
+                try_cast(bronze_row.record_index as int)
+            {%- else -%}
+                cast(null as int)
+            {%- endif %} as record_index,
             to_json(
-                struct(bronze_row.* except ({{ var("load_metadata_columns") | join(", ") }})),
+                struct(bronze_row.* except ({{ left_out | join(", ") }})),
                 map('ignoreNullFields', 'false')
             ) as source_row
         from {{ bronze_table }} as bronze_row
@@ -86,6 +96,7 @@ select
     failures.model as model,
     failures.field as field,
     assign_row_id.row_id as row_id,
+    collect_source_rows.record_index as record_index,
     assign_values.failing_value as failing_value,
     assign_values.source_value as source_value,
     assign_row_id.failing_row as failing_row,
@@ -96,5 +107,5 @@ inner join failures using (elementary_test_results_id)
 left join collect_source_rows using (row_id)
 left join assign_values using (elementary_test_results_id, row_id)
 
--- newest load first, its rows together
-order by load_recorded_at desc, load_id
+-- newest load first, its rows together, in the draft's order when the source gave it
+order by load_recorded_at desc, load_id, record_index

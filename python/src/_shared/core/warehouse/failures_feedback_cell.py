@@ -15,14 +15,14 @@ from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow
 class FailuresFeedbackCell:
     """One cell of the file with a failure on it.
 
-    - load_record_number: the row's place in the file, 0 for the first row after the header
+    - record_index: the row's place in the draft, 0 for the first row after the header
     - column: the file column
     - status: of the first failure naming the cell, which highlights it. None: only whole rows' failures are on it,
       the row's highlight is its own
     - failures: every failure on it, fail first: its own and its whole row's
     """
 
-    load_record_number: int
+    record_index: int
     column: str
     status: str | None
     failures: list[FailuresFeedbackRow]
@@ -37,23 +37,23 @@ def read_failures_feedback_cells(
     for failure in _sort_fail_first(failures):
         cells = columns if failure.is_whole_row() else failure.get_cells()
         for column in cells:
-            cell = (failure.load_record_number, column)
+            cell = (failure.record_index, column)
             statuses.setdefault(cell, None)
             if not failure.is_whole_row() and statuses[cell] is None:
                 statuses[cell] = failure.status
             cell_failures.setdefault(cell, []).append(failure)
     return [
-        FailuresFeedbackCell(load_record_number=number, column=column, status=statuses[number, column], failures=found)
-        for (number, column), found in cell_failures.items()
+        FailuresFeedbackCell(record_index=index, column=column, status=statuses[index, column], failures=found)
+        for (index, column), found in cell_failures.items()
     ]
 
 
 def read_whole_row_statuses(failures: list[FailuresFeedbackRow]) -> dict[int, str]:
-    """The status that highlights each row with a whole row's failure, by load_record_number: its first one's."""
+    """The status that highlights each row with a whole row's failure, by record_index: its first one's."""
     statuses: dict[int, str] = {}
     for failure in _sort_fail_first(failures):
         if failure.is_whole_row():
-            statuses.setdefault(failure.load_record_number, failure.status)
+            statuses.setdefault(failure.record_index, failure.status)
     return statuses
 
 

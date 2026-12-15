@@ -18,6 +18,8 @@
 --   them, so the first of the file's (CLAUDE.md, Data rules)
 -- - no row number of the pipeline's: a row's place is the source's to give, as a column of its own, when it has one.
 --   a file placed by hand has none: nothing on databricks reads a csv row's place in the file
+-- - a dataset a web app writes: record_index the last of its columns, the row's place in the draft, 0 for the first
+--   row after the header. bronze only: staging leaves it out, ctl_failures__rows reads it to place a failure
 CREATE TABLE IF NOT EXISTS dw_bronze.brnz_journal_entries (
     row_id STRING NOT NULL COMMENT 'given by ingest, uuid(): see brnz_plants_batches',
     load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from the load dag',
@@ -31,7 +33,8 @@ CREATE TABLE IF NOT EXISTS dw_bronze.brnz_journal_entries (
     ec STRING,
     ph STRING,
     temperature STRING,
-    remarks STRING
+    remarks STRING,
+    record_index STRING COMMENT 'the row''s place in the web app''s draft, 0 for the first: where its failures show'
 )
 COMMENT 'journal entries as the web app sent them, all text'
 TBLPROPERTIES ('delta.appendOnly' = 'true');
@@ -69,7 +72,8 @@ CREATE TABLE IF NOT EXISTS dw_bronze.brnz_grosens_readings (
     ec_min STRING,
     ec_max STRING,
     wc_min STRING,
-    wc_max STRING
+    wc_max STRING,
+    record_index STRING COMMENT 'the row''s place in the web app''s draft, 0 for the first: where its failures show'
 )
 COMMENT 'grosens readings as the web app sent them, all text'
 TBLPROPERTIES ('delta.appendOnly' = 'true');

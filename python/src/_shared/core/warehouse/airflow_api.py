@@ -1,8 +1,8 @@
 """Airflow's REST API, the web apps' only way to the warehouse: a DAG's runs started, looked at and read, one class
 for every DAG a web app uses (load_dataset.py, rooms.py).
 
-- async only: a page calls it in the event loop. a read that a sync caller needs, such as the rooms, runs it with
-  asyncio.run in a thread of its own (rooms.py)
+- async: a page calls it in the event loop. a sync caller that must wait for a run, such as the rooms or a draft made
+  again, calls run_to_end_blocking, which runs it with asyncio.run in a thread of its own
 - what a run's end means is the caller's: a failed run is a state like any other, never raised here
 - a read (GET) tried again after a failure that may pass (is_transient), a start (POST) never: a second try could
   start a second run
@@ -12,6 +12,7 @@ for every DAG a web app uses (load_dataset.py, rooms.py).
 import asyncio
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
@@ -105,6 +106,16 @@ class AirflowDag:
         if run.state != SUCCESS_STATE:
             raise RuntimeError(f"the run {run_id} of {self.dag_id} failed: its log in Airflow says why")
         return await self.read_xcom(run_id, task_id)
+
+    def run_to_end_blocking(self, conf: dict[str, Any], task_id: str, timeout: float) -> Any:
+        """run_to_end, for a sync caller in the event loop: the run waited for in a thread, with its own loop, the
+        event loop held meanwhile, a few seconds. One visitor at a time, so accepted where the page cannot go on
+        without the answer, such as its rows.
+
+        - RuntimeError, TimeoutError, httpx.HTTPError: as run_to_end
+        """
+        with ThreadPoolExecutor(max_workers=1) as thread:
+            return thread.submit(asyncio.run, self.run_to_end(conf, task_id, timeout)).result()
 
     async def wait_for_end(self, run_id: str, timeout: float) -> DagRun:
         """The run once it has ended, looked at every POLL_INTERVAL. TimeoutError: not ended after timeout seconds."""

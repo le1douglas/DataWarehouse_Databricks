@@ -37,6 +37,10 @@ models:
                     for a test that names none, such as the business key.
       - name: row_id
         description: The failing row, the same row_id in bronze, staging, silver and gold.
+      - name: record_index
+        description: The failing row's place in the web app's draft, 0 for the first row after the header, as the
+                    web app sent it (record_index in bronze), so the grid row it shows on. Null for a dataset no web
+                    app writes, such as a file placed by hand.
       - name: failing_value
         description: The field's value as staging judged it, after the cast. Null when the value could not be cast,
                     or when field names more than one column, or none.

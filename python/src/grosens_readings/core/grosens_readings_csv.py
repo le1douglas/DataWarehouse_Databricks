@@ -1,5 +1,5 @@
 """The csv of a day's draft of GroSens readings: one row per flowering room side, what the grid shows and edits, and
-what Submit copies to the user files as it is.
+what Submit moves to the landing volume as it is.
 
 What the dataset fills its rows with is here: the room sides, the reading_status and date_time set as the draft is
 made ready for Submit. A row is a GrosensReading (grosens_reading.py). The file's format

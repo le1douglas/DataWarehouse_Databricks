@@ -1,6 +1,7 @@
-"""What Submit starts, the same for every web app: the question, the draft made ready, its file written, its load
-started, then the load shown in the page, which reads it from Airflow itself. A page that opens reads the latest load
-of its draft's file of today the same way: a refresh, a second tab and a restart of the web app are one case.
+"""What Submit starts, the same for every web app: the question, the draft made ready, its load started, which moves
+it to the landing volume, then the load shown in the page, which reads it from Airflow itself. A page that opens
+reads the latest load of its draft's file of today the same way: a refresh, a second tab and a restart of the web app
+are one case.
 
 What it asks of the draft and the submission is core (_shared/core/warehouse/submission.py, load_dataset.py): here how
 it is shown.
@@ -82,11 +83,13 @@ class SubmitFlow:
 
         1. the moment taken, the submission made from it: its file named
         2. Airflow asked for the file's latest run: one not ended, followed, nothing done. Not reached, not submitted
-        3. the file of the day there: the question first. Cancel, nothing written
-        4. the draft made ready with the moment, then the file written
-        5. the load started, then followed. Not started: why, in the report box
+        3. the file of the day in the landing volume, asked through Airflow: the question first. Cancel, nothing
+           written. Not known: not submitted
+        4. the draft made ready with the moment
+        5. the load started, which moves the draft to the landing volume, then followed. Not started: why, in the
+           report box, the draft as it was made ready
 
-        - an OSError or ValueError at 4: not submitted, or not loaded once the file is written, its message
+        - an OSError or ValueError at 4: not submitted, its message
         """
         if self._is_submitting:
             return
@@ -107,11 +110,15 @@ class SubmitFlow:
         if run is not None and not run.has_ended():
             self._follow(run.run_id, submission.file_name)
             return
-        if submission.is_overwriting() and not await self._confirm_dialog.ask(_REPLACE_QUESTION, "Replace", "save"):
+        try:
+            is_overwriting = await submission.is_overwriting()
+        except (httpx.HTTPError, RuntimeError, TimeoutError) as error:
+            ui.notify(f"Not submitted, today's submission not looked up: {error}", type="negative")
+            return
+        if is_overwriting and not await self._confirm_dialog.ask(_REPLACE_QUESTION, "Replace", "save"):
             return
         try:
             self._draft.prepare_for_submit(moment)
-            submission.write()
         except (OSError, ValueError) as error:
             ui.notify(f"Not submitted: {error}", type="negative")
             return
@@ -135,7 +142,7 @@ class SubmitFlow:
         if run is None:
             return
         if not run.has_ended():
-            self._follow(run.run_id, self._draft.get_submitted_file_path(today).name)
+            self._follow(run.run_id, self._draft.get_landing_file_name(today))
             return
         outcome = await read_run_outcome(run.run_id)
         self._on_load_ended(outcome)

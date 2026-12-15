@@ -5,7 +5,7 @@ from nicegui import events, ui
 
 from _shared.core import clock
 from _shared.core.warehouse.rooms import get_room_names
-from _shared.settings import TIMEZONE, get_submitted_file_name, get_submitted_files_folder
+from _shared.settings import TIMEZONE, get_landing_folder, get_submitted_file_name
 from journal_entries import settings
 from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
 from journal_entries.core.walk.walk import get_walk_title
@@ -33,10 +33,10 @@ class SettingsDialog(ui.dialog):
 
 
 def _show_shared_settings() -> None:
-    """The timezone, the folder of the submission, the mock pen and always allow review."""
+    """The timezone, the landing volume a submission goes to, the mock pen and always allow review."""
     ui.input("Timezone", value=TIMEZONE.key).props("readonly").classes("w-full")
-    submit_dir = get_submitted_files_folder(JournalEntryCsv.DATASET)
-    ui.input("Submission folder", value=str(submit_dir)).props("readonly").classes("w-full")
+    landing_folder = get_landing_folder(JournalEntryCsv.DATASET)
+    ui.input("Submission folder", value=landing_folder).props("readonly").classes("w-full")
     ui.switch("Mock pen", value=settings.USE_MOCK_PEN.get(), on_change=_set_use_mock_pen)
     ui.switch("Always allow review", value=settings.ALWAYS_ALLOW_REVIEW.get(), on_change=_set_always_allow_review)
 

@@ -24,10 +24,13 @@ type LoadStepStatus = Literal["pending", "running", "done", "failed", "skipped"]
 # the run's state while it waits for another load to end: load_dataset runs one load at a time (max_active_runs)
 _QUEUED_RUN_STATE = "queued"
 # the tasks of each step after the wait, by its description, in the order they run
-# - make_load_id with ingest: the load's first task, a moment long
+# - move_draft: the draft copied to the landing volume, then deleted. none for a file placed by hand, which no web
+#   app follows
+# - make_load_id with ingest: a moment long
 # - accepted and published with their builds: the step is done once its ctl_loads state is written
 # - report_failures: it reads what the load ended with, once every task that ends it has run
 _STEP_TASK_IDS = {
+    "Sending the file": ("move_draft",),
     "Uploading to database": ("make_load_id", "ingest"),
     "Running Tests": ("audit", "accepted"),
     "Publishing for reports": ("publish", "published"),

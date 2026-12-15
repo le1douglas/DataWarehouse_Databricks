@@ -8,8 +8,6 @@ assigned_stage and room_time, never by a list of its own.
 - a seed changed: read at the server's next start, after setup_warehouse rebuilt ref_rooms
 """
 
-import asyncio
-from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 
 from _shared.core.warehouse.airflow_api import AirflowDag
@@ -42,7 +40,5 @@ def get_room_names(assigned_stage: str, room_time: str | None = None) -> list[st
 @cache
 def _read_rows() -> list[RoomRow]:
     """Every row of ref_rooms, read from Airflow at the first call of the process, kept after. A sync call from the
-    event loop: the async read runs with its own loop in a thread, waited for."""
-    read = DAG.run_to_end({"reference": REFERENCE}, ROWS_TASK_ID, READ_TIMEOUT)
-    with ThreadPoolExecutor(max_workers=1) as thread:
-        return thread.submit(asyncio.run, read).result()
+    event loop, waited for (run_to_end_blocking)."""
+    return DAG.run_to_end_blocking({"reference": REFERENCE}, ROWS_TASK_ID, READ_TIMEOUT)

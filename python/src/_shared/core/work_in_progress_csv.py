@@ -4,19 +4,23 @@ written back to its row by its key.
 
 Here the file's format and mechanics, the same for every dataset: the columns, its rows as objects (WorkInProgressRow,
 work_in_progress_row.py), reading and writing, a row set by its key, the rows it is made with, the draft made ready for
-Submit, and its submitted file of a day (the folder and the name are the shared settings'). What a dataset fills its
-rows with is its subclasses': its row class and its csv class.
+Submit, and its submitted file of a day (its name is the shared settings'). What a dataset fills its rows with is its
+subclasses': its row class and its csv class.
 """
 
 import csv
-import shutil
 from abc import ABC, abstractmethod
 from dataclasses import asdict, fields
 from datetime import date, datetime
-from pathlib import Path
 
+from _shared.core.warehouse import landing_files
 from _shared.core.work_in_progress_row import NOT_AVAILABLE, WorkInProgressRow
-from _shared.settings import WORK_IN_PROGRESS_MOUNT, get_submitted_file_name, get_submitted_files_folder
+from _shared.settings import WORK_IN_PROGRESS_MOUNT, get_submitted_file_name
+
+# the csv's last column, after ROW's fields: each row's place in the csv, 0 for the first row after the header, written
+# with every write. the load sends it back with a row's failures, so the grid finds the row (its grid row id)
+# - the file's, not the row's: no ROW has it, the grid does not show it, and only bronze keeps it
+RECORD_INDEX = "record_index"
 
 
 class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
@@ -24,16 +28,16 @@ class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
     grosens_readings/grosens.csv, each row a ROW.
 
     - in the work-in-progress volume: it outlives a refresh and the container, and dev and prod each have their own
-    - deleted by Submit once copied to the user files, its submitted file of the day (get_submitted_file_path,
-      submission.py): the load reads the copy, never the working file
-    - made when missing (_create), by a read or a write: from today's copy in the user files when there is one, else
-      with one row per key of the unit (get_keys), in their order: its key, in_progress, every other value empty
-      (ROW.initial)
+    - moved by Submit's load to the landing volume, as its submitted file of the day (get_landing_file_name,
+      submission.py): Airflow copies it there, then deletes it here
+    - made when missing (_create), by a read or a write: copied back by Airflow from today's file in the landing
+      volume when there is one, else with one row per key of the unit (get_keys), in their order: its key,
+      in_progress, every other value empty (ROW.initial)
     - today: given by the page as it makes the draft, which reads no clock
     - only the web app works on it, one visitor at a time, so nothing guards against another program or writer. a few
       rows on a local disk, so it is read and written in the event loop
     - each subclass sets DATASET and ROW, and gives the keys of its unit (get_keys): one without them cannot be made
-    - the columns ROW's fields, in their order: the bronze table's columns, declared once in Python
+    - the columns ROW's fields, in their order, then RECORD_INDEX: the bronze table's columns, declared once in Python
     - every field can be set (write_row): which ones a person edits is the page's
     """
 
@@ -49,17 +53,24 @@ class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
 
     @classmethod
     def get_columns(cls) -> tuple[str, ...]:
-        """The columns of the csv, in its order: ROW's fields, as the bronze table brnz_<dataset> has them.
+        """The columns of a row, in the csv's order: ROW's fields, the ones a grid shows."""
+        return tuple(field.name for field in fields(cls.ROW))
+
+    @classmethod
+    def get_file_columns(cls) -> tuple[str, ...]:
+        """The columns of the csv, in its order: ROW's fields, then RECORD_INDEX, as the bronze table brnz_<dataset>
+        has them.
 
         - a ROW that drifts from bronze is caught by the load: ingest refuses a header that is not bronze's columns,
           and the page shows why
         """
-        return tuple(field.name for field in fields(cls.ROW))
+        return (*cls.get_columns(), RECORD_INDEX)
 
-    def get_submitted_file_path(self, day: date) -> Path:
-        """The draft's submitted file of the day, its folder and name the shared settings' (get_submitted_files_folder,
-        get_submitted_file_name): written by its Submit that day, read to make the working file again (_create)."""
-        return get_submitted_files_folder(self.DATASET) / get_submitted_file_name(self.name, f"{day:%Y-%m-%d}")
+    def get_landing_file_name(self, day: date) -> str:
+        """The name of the draft's submitted file of the day in the landing volume, the shared settings' rule
+        (get_submitted_file_name): written by its Submit that day, copied back to make the working file again
+        (_create)."""
+        return get_submitted_file_name(self.name, f"{day:%Y-%m-%d}")
 
     @abstractmethod
     def get_keys(self) -> list[tuple[str, ...]]:
@@ -68,15 +79,19 @@ class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
     def read_rows(self) -> list[Row]:
         """Every row as it is on disk, every value as text. Made when missing.
 
-        - ValueError: its header is not ROW's fields, in their order, such as a working file written before ROW
+        - ValueError: its header is not the file's columns, in their order, such as a working file written before ROW
           changed
+        - RECORD_INDEX left out: a row's place is its place in the list
         """
         self._create()
         with self.path.open(newline="") as file:
             reader = csv.DictReader(file)
-            if tuple(reader.fieldnames or ()) != self.get_columns():
+            if tuple(reader.fieldnames or ()) != self.get_file_columns():
                 raise ValueError(f"header of {self.path.name} not recognized: {','.join(reader.fieldnames or ())}")
-            return [self.ROW(**row) for row in reader]
+            rows = list(reader)
+        for row in rows:
+            del row[RECORD_INDEX]
+        return [self.ROW(**row) for row in rows]
 
     def read_row(self, key: tuple[str, ...]) -> Row:
         """The row of the key, as it is on disk.
@@ -141,23 +156,25 @@ class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
         raise ValueError(f"no row for {names}")
 
     def _write_rows(self, rows: list[Row]) -> None:
-        """The rows as the csv, in the bronze table's columns' order."""
+        """The rows as the csv, in the bronze table's columns' order, each with its place, RECORD_INDEX."""
         with self.path.open("w", newline="") as file:
-            writer = csv.DictWriter(file, fieldnames=self.get_columns(), lineterminator="\n")
+            writer = csv.DictWriter(file, fieldnames=self.get_file_columns(), lineterminator="\n")
             writer.writeheader()
-            writer.writerows(asdict(row) for row in rows)
+            writer.writerows(asdict(row) | {RECORD_INDEX: str(index)} for index, row in enumerate(rows))
 
     def _create(self) -> None:
         """Makes the working file when missing:
-        - today's copy in the user files there, such as after a Submit: copied as it is, the rows as Submit made them
-          ready
+        - today's file in the landing volume there, such as after a Submit: copied back by Airflow as it is, the rows
+          as Submit made them ready (restore_draft, a run waited for: a few seconds)
         - otherwise, such as the next day: one row per key of the unit, new
+
+        - RuntimeError, TimeoutError, httpx.HTTPError: Airflow could not say, nothing made. the page fails with why, and
+          the next read tries again
         """
         if self.path.exists():
             return
+        landing_file_name = self.get_landing_file_name(self._today)
+        if landing_files.restore_draft(self.DATASET, self.name, landing_file_name):
+            return
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        todays_copy = self.get_submitted_file_path(self._today)
-        if todays_copy.exists():
-            shutil.copyfile(todays_copy, self.path)
-        else:
-            self._write_rows([self.ROW.initial(key) for key in self.get_keys()])
+        self._write_rows([self.ROW.initial(key) for key in self.get_keys()])

@@ -1,8 +1,8 @@
 """A failure of one row of the file, from a load's report (load_dataset.read_report): what the grid highlights.
 
 - one per test that failed or warned on a record: the report's failures_rows (.scratch/report-failures/spec.md),
-  one element per record with its failures inside, flattened, each failure with its record's load_record_number
-- in the report's order: by load_record_number, fail before warn within one
+  one element per record with its failures inside, flattened, each failure with its record's record_index
+- in the report's order: by record_index, fail before warn within one
 """
 
 from dataclasses import dataclass
@@ -14,14 +14,14 @@ from _shared.core.warehouse.failures_feedback_lineage import FailuresFeedbackLin
 class FailuresFeedbackRow:
     """A test that failed or warned on one row of the file.
 
-    - load_record_number: the row's place in the file, 0 for the first row after the header
+    - record_index: the row's place in the draft, 0 for the first row after the header, as the csv sent it
     - status: fail or warn
     - description: the test's message, meta.description
     - fields: each staging column the test names → its lineage, its value and the file's cells it comes from
       (FailuresFeedbackLineage). None: the test names no column, the whole row is highlighted
     """
 
-    load_record_number: int
+    record_index: int
     status: str
     description: str
     fields: dict[str, FailuresFeedbackLineage] | None
@@ -43,7 +43,7 @@ def read_failures_feedback_rows(report: dict) -> list[FailuresFeedbackRow]:
     shaped as the spec."""
     return [
         FailuresFeedbackRow(
-            load_record_number=record["load_record_number"],
+            record_index=record["record_index"],
             status=failure["status"],
             description=failure["description"],
             fields=_read_fields(failure["fields"]),

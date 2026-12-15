@@ -1,7 +1,7 @@
 # what a load sends back to the webapp that sent its file: the json of load_dataset's task report_failures, its xcom
 # - imported as utils.failures_feedback.failures_report: the dags folder is on the python path
-# - a failing record is named by its row_id: bronze does not number the file's rows, a row's place is the source's
-#   to give
+# - a failing record is named by its row_id, and placed by its record_index: its place in the web app's draft, the
+#   source's to give. none for a file placed by hand, as bronze does not number a file's rows
 # - audit's failures only: the queries keep the tests of stg_<dataset>
 import json
 from itertools import groupby
@@ -48,7 +48,10 @@ class RowFailure(TypedDict):
 
 class RecordFailures(TypedDict):
     # one record of the file and every test that failed or warned on it
+    # - record_index: its place in the web app's draft, 0 for the first: the grid row it shows on. none for a file
+    #   placed by hand
     row_id: str
+    record_index: int | None
     failures: list[RowFailure]
 
 
@@ -96,9 +99,9 @@ def _group_by_record(row_failures: list[dict[str, Any]], lineage: dict[str, tupl
     # one element per record, its failures inside
     # - groupby needs the rows sorted by record: the query orders them, fail before warn within one
     records = []
-    for row_id, failures in groupby(row_failures, key=itemgetter("row_id")):
+    for (row_id, record_index), failures in groupby(row_failures, key=itemgetter("row_id", "record_index")):
         failures_of_record = [_make_row_failure(failure, lineage) for failure in failures]
-        records.append(RecordFailures(row_id=row_id, failures=failures_of_record))
+        records.append(RecordFailures(row_id=row_id, record_index=record_index, failures=failures_of_record))
     return records
 
 

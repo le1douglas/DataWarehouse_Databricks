@@ -29,7 +29,7 @@ class WorkInProgressGrid(ui.aggrid):
 
     - not sorted, columns not moved: the draft's order
     - a row's grid row id, AG Grid's name for it, not the warehouse's row_id: its place in the draft, from 0, AG
-      Grid's own when it has no getRowId, the same as load_record_number's. the draft's rows never added, removed or
+      Grid's own when it has no getRowId, the same as the csv's record_index. the draft's rows never added, removed or
       moved, so the place is enough
     - the headers the csv's names, not AG Grid's capitalized ones: the names the failure tooltip uses
     - every column in the width, sharing it
@@ -82,7 +82,7 @@ class WorkInProgressGrid(ui.aggrid):
         draft. None: every highlight gone.
 
         - which cell and which row shows which failures, in which status: FailuresFeedbackCell's
-        - the submission is the draft copied: a failure's load_record_number is its row in the draft, its grid row id
+        - the submission is the draft moved: a failure's record_index is its row in the draft, its grid row id
         - cells with the same failures share one tooltip: its key, their place among the tooltips
         - drawn again from the draft, not from rowData: the grid's rowData is the draft as the page was drawn, without
           the edits since
@@ -93,7 +93,7 @@ class WorkInProgressGrid(ui.aggrid):
         tooltip_keys: dict[str, dict[str, str]] = {}
         tooltips: list[list[FailuresFeedbackRow]] = []
         for cell in read_failures_feedback_cells(failures, self._draft.get_columns()):
-            grid_row_id = str(cell.load_record_number)
+            grid_row_id = str(cell.record_index)
             if cell.status is not None:
                 cell_classes.setdefault(grid_row_id, {})[cell.column] = CELL_CLASSES[cell.status]
             if cell.failures not in tooltips:
