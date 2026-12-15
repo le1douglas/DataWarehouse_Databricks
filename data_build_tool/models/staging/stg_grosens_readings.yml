@@ -12,14 +12,16 @@ models:
     data_tests:
       # the file as a whole: staging holds one load, so this counts its rows
       # - with the unique key and the room test: every flowering room side once
-      # - a change to the flowering rooms changes this and FLOWERING_ROOMS of the web app, by hand
-      #   (python/src/grosens_readings/settings.py)
-      - dbt_expectations.expect_table_row_count_to_equal:
+      # - 2 rows per flowering room of ref_rooms: the same rooms the web app makes its draft with, read from ref_rooms
+      #   (python/src/_shared/core/warehouse/rooms.py), so a change of seed_rooms.csv needs nothing here
+      - dbt_expectations.expect_table_row_count_to_equal_other_table:
           arguments:
-            value: 40 # 20 flowering rooms, 2 room sides each: a file cut short has fewer
+            compare_model: ref("ref_rooms")
+            compare_row_condition: assigned_stage = 'flowering'
+            factor: 2 # the room sides, left and right: a file cut short has fewer
           config:
             meta:
-              description: the file must have 40 rows (20 flowering rooms with 2 room sides each)
+              description: the file must have 2 rows per flowering room (seed_rooms), one per room side
       # the business key, read from slvr_grosens_readings.yml: one row per room side per day
       # - its fields named in the description too, as the failure names none: change both together
       # - an empty room side too: it is that day's row

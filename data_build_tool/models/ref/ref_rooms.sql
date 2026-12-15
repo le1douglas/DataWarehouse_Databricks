@@ -5,5 +5,6 @@ select
     room_time,
     cast(floor_number as int) as floor_number,
     assigned_stage,
-    cast(benches_total as int) as benches_total
+    cast(benches_total as int) as benches_total,
+    cast(record_index as int) as record_index
 from {{ ref("seed_rooms") }}

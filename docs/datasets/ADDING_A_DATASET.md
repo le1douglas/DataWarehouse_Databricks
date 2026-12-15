@@ -123,7 +123,7 @@ Bronze is the file as sent, not the model: one column per header name.
 - Applied to dev by the DAG `setup_warehouse`, its task `create_tables`.
 - `IF NOT EXISTS` never changes a table that exists. While the header is still being settled on dev, a changed column list needs the table dropped by hand on dev first, with its test rows (append-only allows a `DROP TABLE`). Once the table is in prod, changing it is an `ALTER TABLE` next to the create, not covered yet.
 
-Nothing else knows the dataset yet: `load_dataset` and `get_bronze_columns` list the datasets from the staging models (`airflow/dags/utils/datasets.py`), so the dataset appears in their dropdowns with step 2.4, after its table exists.
+Nothing else knows the dataset yet: `load_dataset` lists the datasets from the staging models (`airflow/dags/utils/datasets.py`), so the dataset appears in its dropdown with step 2.4, after its table exists.
 
 ### 2.2 Landing volume
 
@@ -174,7 +174,7 @@ The only code written for one source. `docs/CODING_STANDARDS.md` (Naming) holds 
 - a threshold that is a rule of its own is a var in `dbt_project.yml`, named and commented (`unreliable_reading_max_ml`).
 - no `: ` in a description: yml reads it as a mapping and the parse fails. Rephrase (parentheses) or quote it.
 
-From here on the dataset is in the dropdowns of `load_dataset` and `get_bronze_columns`, from the next parse of their DAG files.
+From here on the dataset is in the dropdown of `load_dataset`, from the next parse of its DAG file.
 
 ### 2.5 Silver
 
