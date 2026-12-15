@@ -15,4 +15,4 @@ data_build_tool:
       client_secret: "{{ env_var('DATABRICKS_CLIENT_SECRET') }}"
       database: "{{ env_var('DBT_CATALOG') }}" # the catalog: dev or prod
       schema: dw # the prefix of every schema dbt creates, such as dw_silver
-      threads: 1
+      threads: 8
