@@ -33,12 +33,10 @@ class SettingsDialog(ui.dialog):
 
 
 def _show_shared_settings() -> None:
-    """The timezone, the folders of the submission, in both formats, the mock pen and always allow review."""
+    """The timezone, the folder of the submission, the mock pen and always allow review."""
     ui.input("Timezone", value=TIMEZONE.key).props("readonly").classes("w-full")
     submit_dir = get_submitted_files_folder(JournalEntryCsv.DATASET)
     ui.input("Submission folder", value=str(submit_dir)).props("readonly").classes("w-full")
-    # temporary: the same submission in the old format, as long as a published load writes it
-    ui.input("Old submission folder", value=str(settings.OLD_SUBMIT_DIR)).props("readonly").classes("w-full")
     ui.switch("Mock pen", value=settings.USE_MOCK_PEN.get(), on_change=_set_use_mock_pen)
     ui.switch("Always allow review", value=settings.ALWAYS_ALLOW_REVIEW.get(), on_change=_set_always_allow_review)
 

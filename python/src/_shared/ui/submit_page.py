@@ -1,6 +1,6 @@
 """The submit page of a draft, the same for every web app: its grid, each value edited in place, Submit, and the load
 of the submission. A web app's page calls draw_submit_page with what differs: its title, where Back goes, what a cell
-takes, when Submit is allowed, and what follows Done or the file written.
+takes, when Submit is allowed, and what follows Done.
 
 How the parts work together:
 - StatusBar: Back, the title, Submit
@@ -13,7 +13,6 @@ from collections.abc import Callable
 
 from nicegui import ui
 
-from _shared.core.warehouse.submission import Submission
 from _shared.core.work_in_progress_csv import WorkInProgressCsv
 from _shared.ui.page_layout import fill_screen_height
 from _shared.ui.status_bar import StatusBar
@@ -30,7 +29,6 @@ def draw_submit_page(
     read_cell_input: CellInput = keep_as_typed,
     is_submit_allowed: bool = True,
     on_user_done: Callable[[], None] = do_nothing,
-    on_file_written: Callable[[Submission], None] = do_nothing,
 ) -> None:
     """The draft as a grid under the status bar, Submit at its right. Published, the load dialog says so and Done
     calls on_user_done; otherwise why above the grid and on its cells.
@@ -39,7 +37,7 @@ def draw_submit_page(
     - back_url: where Back goes
     - read_cell_input: what a cell takes (CellInput), as typed by default
     - is_submit_allowed: Submit enabled, asked once as the page is drawn: the grid adds, deletes and moves no row
-    - on_user_done, on_file_written: SubmitFlow's, nothing by default
+    - on_user_done: SubmitFlow's, nothing by default
     """
     ui.page_title(title)
     fill_screen_height()
@@ -52,7 +50,6 @@ def draw_submit_page(
     submit_flow = SubmitFlow(
         draft,
         on_user_done=on_user_done,
-        on_file_written=on_file_written,
         on_load_ended=lambda outcome: grid.show_outcome(outcome),
     )
     grid = WorkInProgressGrid(draft, read_cell_input).classes("w-full grow")

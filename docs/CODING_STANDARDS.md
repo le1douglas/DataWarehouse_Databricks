@@ -98,10 +98,8 @@ The files a person or a program hands on, which the loads read: `user_files_dev/
 ```
 user_files_<env>/
     <dataset>/                  one per dataset, named after it, such as plants_batches
-    journal_entries__legacy/    the one exception
 ```
 
 - A load's `file_path` is relative to the folder: `journal_entries/2026-12-01-morning.csv`.
-- `journal_entries__legacy/` holds the same walks in the old format, which the journal entries web app writes next to its dataset's folder. Nothing loads it. It is temporary, until the old format is no longer needed.
 - Git keeps only the folders, each with a `.gitkeep` (`.gitignore`).
 - The webapps container mounts the whole folder, writable, at the same path as in Airflow (`docker/compose.yaml`): a web app writes only its datasets' folders, `USER_FILES_MOUNT / "<dataset>"`, and makes one when missing, so a new dataset needs no bind of its own. Chosen 2026-12-09 over one bind per folder, which kept the container away from the other datasets' files but needed a compose change for every new one.

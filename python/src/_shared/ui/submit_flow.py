@@ -50,8 +50,6 @@ class SubmitFlow:
     - knows no grid: on_load_ended gives the page the outcome, to highlight its rows
     - the page's callbacks, each optional:
       - on_user_done: Done of a published load clicked
-      - on_file_written: given the submission, its file just written, before its load starts, such as another file
-        written from it. An OSError: the load not started, its message
       - on_load_ended: given the outcome of a run that ended, followed or read as the page opened
     """
 
@@ -59,12 +57,10 @@ class SubmitFlow:
         self,
         draft: WorkInProgressCsv,
         on_user_done: Callable[[], None] = do_nothing,
-        on_file_written: Callable[[Submission], None] = do_nothing,
         on_load_ended: Callable[[LoadOutcome], None] = do_nothing,
     ) -> None:
         self._draft = draft
         self._on_user_done = on_user_done
-        self._on_file_written = on_file_written
         self._on_load_ended = on_load_ended
         # the run followed: None while none is
         self._run_id: str | None = None
@@ -87,7 +83,7 @@ class SubmitFlow:
         1. the moment taken, the submission made from it: its file named
         2. Airflow asked for the file's latest run: one not ended, followed, nothing done. Not reached, not submitted
         3. the file of the day there: the question first. Cancel, nothing written
-        4. the draft made ready with the moment, the file written, then the page's on_file_written
+        4. the draft made ready with the moment, then the file written
         5. the load started, then followed. Not started: why, in the report box
 
         - an OSError or ValueError at 4: not submitted, or not loaded once the file is written, its message
@@ -116,7 +112,6 @@ class SubmitFlow:
         try:
             self._draft.prepare_for_submit(moment)
             submission.write()
-            self._on_file_written(submission)
         except (OSError, ValueError) as error:
             ui.notify(f"Not submitted: {error}", type="negative")
             return

@@ -8,7 +8,6 @@ page, their defaults here. What every web app shares is in python/src/_shared/se
 from dataclasses import dataclass
 
 from _shared.persistent_setting import PersistentSetting
-from _shared.settings import USER_FILES_MOUNT
 
 # the app's name for people: at /, and in its pages' titles
 TITLE = "Journal entries"
@@ -55,13 +54,6 @@ WALKS = {
         spots=("drip_left", "drain_left"),
     ),
 }
-
-
-# temporary: the folder the same submission writes the walk to in the old format
-# (core/journal_entry/to_old_journal_entries.py)
-# - next to the dataset's folder, in the same user files (USER_FILES_DIR in the env file): dev and prod each have
-#   their own
-OLD_SUBMIT_DIR = USER_FILES_MOUNT / "journal_entries__legacy"
 
 
 # the walk page uses the MockPen instead of the OnePen (core/pens), read as it opens: False until the settings dialog

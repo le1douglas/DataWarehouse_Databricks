@@ -7,7 +7,6 @@ from _shared.core import clock
 from _shared.ui.submit_page import draw_submit_page
 from journal_entries import page_urls
 from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
-from journal_entries.core.journal_entry.to_old_journal_entries import write_old_format
 from journal_entries.core.walk.walk import get_walk_title, is_review_allowed
 from journal_entries.settings import ALWAYS_ALLOW_REVIEW, WALKS
 
@@ -16,10 +15,7 @@ from journal_entries.settings import ALWAYS_ALLOW_REVIEW, WALKS
 def draw_walk_review_page(name: str) -> None:
     """The csv of the walk of the name as a grid, each value edited in place. Back to the walk page, where the pen is
     connected again. Done of a published load goes back to the app's start, the walk done. Another name goes back to
-    the app's start, a walk not complete to its page (but with always allow review set, settings dialog).
-
-    - the old format of the submitted file written once the file is (temporary, to_old_journal_entries.py)
-    """
+    the app's start, a walk not complete to its page (but with always allow review set, settings dialog)."""
     if name not in WALKS:
         ui.navigate.to(page_urls.HOME)
         return
@@ -36,5 +32,4 @@ def draw_walk_review_page(name: str) -> None:
         back_url=page_urls.get_walk_url(name),
         is_submit_allowed=review_allowed,
         on_user_done=lambda: ui.navigate.to(page_urls.HOME),
-        on_file_written=write_old_format,
     )
