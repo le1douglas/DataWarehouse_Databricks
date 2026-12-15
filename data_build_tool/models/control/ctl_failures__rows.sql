@@ -36,6 +36,9 @@ assign_row_id as (
 
 -- the row as the file sent it, without the load metadata columns: one select per bronze table
 -- - a json object as text, every column kept, a null too
+-- - only the failing rows, found by row_id before the json is built: the rest of bronze is read for its row_id alone
+-- - every bronze table, not the load's dataset's: a test on gold can fail on a row of another dataset, such as
+--   fct_journal_entries' rows in a plants_batches load
 collect_source_rows as (
     {%- for bronze_table in bronze_tables %}
         select
@@ -45,6 +48,7 @@ collect_source_rows as (
                 map('ignoreNullFields', 'false')
             ) as source_row
         from {{ bronze_table }} as bronze_row
+        where bronze_row.row_id in (select assign_row_id.row_id from assign_row_id)
         {%- if not loop.last %}
             union all
         {%- endif %}
