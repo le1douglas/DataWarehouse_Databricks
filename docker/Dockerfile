@@ -47,6 +47,10 @@ RUN --mount=from=uv,source=/uv,target=/bin/uv \
     uv venv --python /usr/local/bin/python /opt/venvs/airflow \
     && uv pip install --python /opt/venvs/airflow/bin/python -r /tmp/requirements.txt
 
+# the databricks driver is not in the image: dbt downloads it from public.cdn.getdbt.com on its first run in each
+# container, into ~/.cache/com.getdbt/adbc/, so a new container needs that host. the documented way to install
+# drivers at build time, dbt system install-drivers, takes no flags and downloads every platform's at once (12, 534 MB)
+# for the one we use (32 MB). each dbt version names the one driver it fetches, so the driver moves only with the lock
 FROM base AS venv-dbt
 RUN --mount=from=uv,source=/uv,target=/bin/uv \
     --mount=type=bind,source=docker/pipeline/requirements-dbt.txt,target=/tmp/requirements.txt \
