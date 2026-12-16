@@ -233,7 +233,7 @@ No transaction: ingest writes the file's rows into bronze in one `INSERT` (one D
 
 ## D31. Time zones: the system in UTC, the data in Amsterdam (decided, 2026-12-13)
 - **System default, UTC:** the SQL warehouse's and dbt's session time zone.
-- **Data default, `Europe/Amsterdam`:** every datetime carries its zone, or staging adds the `timezone` var (`Europe/Amsterdam`) to it explicitly, as `cast_select` does today, with a warning every time the assumption is made. Parsing then never depends on a session setting.
+- **Data default, `Europe/Amsterdam`:** every datetime carries its zone, or staging adds the `timezone` var (`Europe/Amsterdam`) to it explicitly, as `cast_select` does today, with a warning every time the assumption is made. Parsing then never depends on a session setting. *Built otherwise (Phase 2):* staging adds no zone. `cast_select` accepts only a datetime that carries an unambiguous one, so a time without a zone is null and its row is refused, never assumed Amsterdam's. The `timezone` var is used only for gold's today (`fct_journal_entries__daily`).
 - **Consequence:** a `TIMESTAMP` is an instant, and taking its day (`to_date`, `date_trunc`) gives the UTC day. Every day in silver and gold is `local_date`, the day as the source wrote it, never a timestamp's day, so the rules already avoid this. Phase 5 checks gold's models for it, the date spine of `fct_journal_entries__daily` included.
 
 ## D32. Silver is written with `merge` (decided, 2026-12-13)

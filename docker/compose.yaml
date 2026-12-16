@@ -1,4 +1,5 @@
-# every container's time zone, written only here. a time sent without a zone is assumed to be in it
+# every container's time zone, written only here, and the data's: gold's today is this zone's day. a time sent without
+# a zone is refused in staging, never assumed to be in it (data_build_tool/macros/cast_select.sql)
 x-timezone: &timezone Europe/Amsterdam
 
 # each mount path is written only here: the anchor is both the mount target and the env var the code reads

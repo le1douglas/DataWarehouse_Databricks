@@ -4,7 +4,8 @@ version: '1.0.0'
 profile: 'data_build_tool'
 
 vars:
-  # appended in staging to a datetime sent without a zone
+  # the data's zone: gold's today is its day (fct_journal_entries__daily). never appended to a datetime: one sent
+  # without a zone is refused (macros/cast_select.sql)
   # - TZ is set once, in docker/compose.yaml
   # - no default: without TZ dbt stops instead of guessing
   timezone: "{{ env_var('TZ') }}"
