@@ -20,7 +20,6 @@ from _shared.core.warehouse.load_outcome import LoadOutcome, read_run_outcome
 from _shared.core.warehouse.load_step import FIRST_LOAD_STEPS
 from _shared.core.warehouse.submission import Submission, find_todays_run
 from _shared.core.work_in_progress_csv import WorkInProgressCsv
-from _shared.ui.confirm_dialog import ConfirmDialog
 from _shared.ui.load_dialog import LoadDialog
 from _shared.ui.load_report_box import LoadReportBox
 
@@ -39,6 +38,8 @@ class SubmitFlow:
     drawn where the flow is made, above the page's grid.
 
     - Submit: the page's own button, wherever it likes, calls submit. whether it is allowed is the page's
+    - one dialog from the click: the load dialog, its spinner while Airflow is asked, its question when today's file
+      is there, then the load's steps. Submit stopped, by Cancel or an error: the dialog closed
     - as the page opens: the latest run of the draft's file of today read once. Not ended, followed; ended, its
       outcome shown, but for a published one, which shows nothing
     - a run followed: Airflow asked every POLL_INTERVAL, its steps in the load dialog, until it ends, however long.
@@ -67,8 +68,7 @@ class SubmitFlow:
         self._run_id: str | None = None
         # a Submit not finished, so a second click starts nothing
         self._is_submitting = False
-        # one dialog each for the page: the question, and the load
-        self._confirm_dialog = ConfirmDialog()
+        # one dialog for the page, from the click on Submit to the load's end: its question included
         self._load_dialog = LoadDialog(on_done=self._finish)
         # why the load was not published: hidden until one is not
         self._report_box = LoadReportBox()
@@ -90,6 +90,8 @@ class SubmitFlow:
            report box, the draft as it was made ready
 
         - an OSError or ValueError at 4: not submitted, its message
+        - the load dialog open from the click, its spinner until the question or the load's steps. Closed when
+          Submit stops before a load is followed
         """
         if self._is_submitting:
             return
@@ -98,10 +100,13 @@ class SubmitFlow:
             await self._submit()
         finally:
             self._is_submitting = False
+            if self._run_id is None:
+                self._load_dialog.close()
 
     async def _submit(self) -> None:
         moment = clock.now()
         submission = Submission(self._draft, moment)
+        self._load_dialog.show_checking(submission.file_name)
         try:
             run = await find_todays_run(self._draft, moment.date())
         except httpx.HTTPError as error:
@@ -115,7 +120,7 @@ class SubmitFlow:
         except (httpx.HTTPError, RuntimeError, TimeoutError) as error:
             ui.notify(f"Not submitted, today's submission not looked up: {error}", type="negative")
             return
-        if is_overwriting and not await self._confirm_dialog.ask(_REPLACE_QUESTION, "Replace", "save"):
+        if is_overwriting and not await self._load_dialog.ask(_REPLACE_QUESTION, "Replace", "save"):
             return
         try:
             self._draft.prepare_for_submit(moment)
