@@ -5,7 +5,7 @@ One entry per decision. **Decided**: settled by the owner. **Proposed**: recomme
 ## D0. The brief (decided, 2026-12-13)
 What the owner set out at the start:
 - **A complete migration, built up in phases.** First one dataset, without the webapps.
-- **Airflow stays the orchestrator**, run locally.
+- **Airflow stays the orchestrator**, run locally. *Changed (owner, 2026-12-19):* Lakeflow Jobs take its place, and the webapps talk to Databricks' REST API (D40).
 - **dbt v2 runs locally.** The free `dbt` distribution (`pip install dbt`), not the dbt platform. `dbt-oss` is the Apache 2.0 alternative, if the licence ever matters ([upgrading to v2](https://docs.getdbt.com/docs/dbt-versions/core-upgrade/upgrading-to-v2), read 2026-12-13).
 - **The webapps come last**, as Databricks Apps on Lakebase. *Changed (owner, 2026-12-15):* they stay local, in the compose next to Airflow, and talk only to Airflow's REST API; Databricks Apps and Lakebase are dropped (Phase 8, D28).
 - **Databricks' own docs are the primary source**, because the product changes often.
@@ -106,6 +106,7 @@ D15's ERD is drawn from these constraints, and D16's end of `refresh_gold` depen
 
 ## D12. Databricks features not adopted (decided, 2026-12-13)
 Lakeflow pipelines and their built-in data-quality rules, Lakeflow Jobs and Auto Loader. They are built for continuous, automatic ingestion. Here a load is started by hand, one file at a time, can be refused, and runs through dbt and Airflow.
+- *Changed (owner, 2026-12-19):* Lakeflow Jobs are adopted (D40). They were turned down with the declarative pipelines, but a job is general orchestration: a run started on request, with parameters, one at a time, its tasks dbt, SQL, notebooks or Python. The declarative pipelines and Auto Loader stay out, for the reason above.
 
 ## D13. Elementary stays (decided, 2026-12-13)
 Elementary keeps storing test results and failing rows, and its `*_with_context` tests stay. We will not write our own versions of them. Its support for dbt v2 (Fusion) is beta, from package 0.20; the project already uses 0.26.1, the latest (released 11 Oct). Source: [Elementary and dbt Fusion](https://docs.elementary-data.com/oss/integrations/dbt-fusion), [releases](https://github.com/elementary-data/dbt-data-reliability/releases), both read 2026-12-13.
@@ -214,6 +215,8 @@ Whatever the source (an app submission, a CSV uploaded by the engineer, an API l
 - **No fallback is built in advance** (2026-12-13): if `read_files` does not work, the owner decides then what replaces it. There is no transaction around it (D30).
 
 ## D28. How the app starts a load (deferred to Phase 8, 2026-12-13; decided, 2026-12-15)
+*Changed (owner, 2026-12-19):* the webapps start a load through Databricks' Jobs API, not Airflow's, and follow it by polling the run; they upload the draft and look files up through the Files API themselves (D40).
+
 *Decided (owner, 2026-12-15):* the question goes away with D0's change. The app is local, next to Airflow, and starts `load_dataset` through Airflow's REST API, as the webapps did before the migration: no request file, no polling. It asks the landing volume through two more DAGs, `find_landing_file` and `restore_draft`, and waits for their XCom, a yes or no. The idea below is not built.
 
 The owner is not convinced by the idea below; it is decided in Phase 8, with the webapps. Only the requirement is settled (D27). The app cannot call the local Airflow. An idea, not proposed: "done" writes a request file for the submission into a volume, and Airflow checks that folder every minute through the Files API and starts `load_dataset` for each request.
@@ -283,6 +286,17 @@ The Excel daily sheet keeps reading over ODBC: a User DSN with the Databricks OD
 - **Decided (owner, 2026-12-14),** after the trial (roadmap, Phase 7): the DSN signs in and the sheet's types read right. Excel on the web, the Add-in's other reason (with its scheduled refresh, in Public Preview), is not used. The ODBC driver is current, not legacy: renamed from the Simba Spark ODBC Driver in February 2026, its download page updated 2026-12-11; only its personal access token sign-in is called legacy.
 - **Consequence:** refresh happens in Excel on the desktop only, while the file is open (on open, or every N minutes).
 - **A query is SQL, not navigation:** `Odbc.Query("dsn=<dsn>", "select * from <catalog>.dw_gold.<table>")`. Power Query's navigation (`Odbc.DataSource`) sends about 20 metadata calls a refresh, one after another, about 20 s; the SQL skips them, about 3 s (tried by the owner, 2026-12-14).
+
+## D40. Lakeflow Jobs orchestrate the pipeline, in place of Airflow (decided, 2026-12-19)
+Every DAG becomes a Lakeflow Job in the bundle, and the local webapps talk to Databricks' REST API, as they talk to Airflow's today. Airflow, its Postgres, the DAGs and the Databricks provider (D34) go. Amends D0, D12 and D28. Planned and probed in the roadmap's Phase 8.1, where each probe's result is recorded.
+- **Why it can work:** nothing needs Databricks to call the local machine. Every reader pulls: Excel and Power BI query gold when refreshed, the `ctl_` views are read on demand, no DAG is scheduled, and a webapp only waits for the answer to its own request. A local client calling Databricks is ordinary REST.
+- **dbt v2 in the native dbt task** (probe 1): Databricks' dbt task, its library `dbt` at our lock's version in place of the documented `dbt-databricks<2.0.0`. The task is documented; only the library is not, as users report and Databricks' blog says v2 support "is on the way" ([How to get the most out of running dbt on Databricks](https://www.databricks.com/blog/how-get-most-out-running-dbt-databricks), 2026-10-19). Probed in `dev`: `dbt deps` and a build of a seed, a view and 13 tests passed. Each task pays about 30 s to start, whichever dbt (v1 was no faster): accepted. Risks accepted: the package and dbt's driver come from dbt's hosts, which Free Edition's unlisted network allowlist reaches today; the binary must run on `aarch64` and `x86_64`.
+- **The webapps poll** (probe 3): Submit uploads the draft to the landing volume (Files API) and starts the load job (`jobs/run-now`); the load dialog polls the run (`jobs/runs/get`) every 1 s, each task a step; a stopped warehouse stayed stopped through it. Notification (Lakebase's LISTEN/NOTIFY) was weighed and not taken: a notification is lost when nobody listens and a run that dies sends none, so polling is needed anyway.
+- **Databricks builds the report** (probe 2): the job's last task, a notebook task, the only type that hands a value back, builds its load's report from `ctl_loads__current` and the `ctl_failures` views, and the webapp reads it once (`jobs/runs/get-output`), up to 5 MiB, flagged when cut; `ctl_failures__rows` keeps every failure. The webapp never sees a `load_id` and never queries the views.
+- **One run at a time per job, guards, and the rule** (probe 4): Lakeflow Jobs have nothing to keep different jobs apart. Each job runs one at a time, Databricks' default; setup and reset start with a guard that refuses while a load is queued or running; the rule stays for the rest: no setup, reset or `bundle deploy` while a load runs. No shared pool, no merged job.
+- **Each step its task type:** dbt tasks for `audit` and `publish`, SQL tasks for the state writes, a notebook task for the report, a Python script task for `ingest`.
+- **The bundle deploys the code:** `bundle deploy -t dev` from the working copy, prod from the release tag. dbt is developed as now, against `dev` from the dev container; the Python is tested with pytest and run from the dev container against `dev`, its work in plain functions behind thin task entry points; a deploy only for a load end to end.
+- **The webapps' identity** (probe 5): one service principal per environment, from Phase 9; until then the existing one, through the webapps' own variables. A job runs as its run-as identity, not as the one that started it.
 
 ## Possible simplifications
 Not decided. Each one is checked against the docs and settled in the phase named.
