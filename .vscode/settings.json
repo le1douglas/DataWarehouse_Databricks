@@ -5,9 +5,11 @@
     // the python path of the code, for pylance:
     // - airflow puts the dags folder on it, so the dags import utils/ from it
     // - PYTHONPATH of the images has python/src, so the web apps import their packages from it
+    // - a databricks job's script imports the modules of its own folder
     "python.analysis.extraPaths": [
         "airflow/dags",
-        "python/src"
+        "python/src",
+        "databricks/src/load_dataset"
     ],
     "dbt.perspectiveTheme": "Vintage",
     "jupyter.interactiveWindow.cellMarker.codeRegex": "^# COMMAND ----------|^# Databricks notebook source|^(#\\s*%%|#\\s*\\<codecell\\>|#\\s*In\\[\\d*?\\]|#\\s*In\\[ \\])",

@@ -1,0 +1,48 @@
+# the load of one file of one dataset, put in the dataset's landing volume first, by a person or by a webapp's Submit
+# - ingest writes the file to bronze and its first state to ctl_loads
+# - started with the dataset and the file's name: databricks bundle run -t dev load_dataset --params \
+#     dataset=plants_batches,landing_file_name=<file>
+resources:
+  jobs:
+    load_dataset:
+      name: load_dataset
+      # one load at a time, of any dataset: a second run waits for the first
+      max_concurrent_runs: 1
+      queue:
+        enabled: true
+      # a person waits for the result
+      performance_target: PERFORMANCE_OPTIMIZED
+      # no list of allowed values: ingest refuses a dataset without a bronze table, the empty default too
+      parameters:
+        - name: dataset
+          default: ""
+        - name: landing_file_name
+          default: ""
+
+      environments:
+        - environment_key: python
+          spec:
+            environment_version: "6"
+            # the versions of docker/pipeline/requirements-databricks.txt, the dev container's: they move together
+            dependencies:
+              - databricks-sdk==0.178.0
+              - databricks-sql-connector==4.11.0
+
+      tasks:
+        # the file to bronze, landed or refused_at_ingest. its load_id is a task value, set before anything can fail
+        # - never retried, by serverless on its own neither: a second try could write the rows twice
+        - task_key: ingest
+          environment_key: python
+          max_retries: 0
+          disable_auto_optimization: true
+          spark_python_task:
+            python_file: ../src/load_dataset/ingest.py
+            parameters:
+              - --schema-prefix
+              - ${var.schema_prefix}
+              - --warehouse-id
+              - ${var.warehouse_id}
+              - --dataset
+              - "{{job.parameters.dataset}}"
+              - --landing-file-name
+              - "{{job.parameters.landing_file_name}}"

@@ -1,4 +1,5 @@
-# the workspace objects of the warehouse, as code: the schemas of an environment's catalog and its landing volumes.
+# the workspace objects of the warehouse, as code: the schemas of an environment's catalog, its landing volumes and the
+# jobs (resources/).
 # no table: dbt owns the models, and the DDL creates bronze and ctl_loads (src/warehouse_setup/create_tables.sql)
 # - deployed from the dev container, from this folder: databricks bundle deploy -t dev (or prod)
 # - not the catalog: the api the bundle calls cannot create one on default storage, only sql or the ui can. the owner
@@ -16,10 +17,21 @@ bundle:
 sync:
   exclude:
     - README.md
+    - tests
+
+# the jobs, a file each
+include:
+  - resources/*.yml
 
 variables:
   catalog:
     description: the environment's catalog, dev or prod, created by the owner in the ui
+  schema_prefix:
+    description: the catalog and the start of its schemas' names, as name_prefix makes them, for the jobs' python and sql
+  warehouse_id:
+    description: the sql warehouse the jobs use, the workspace's only one, found by its name
+    lookup:
+      warehouse: Serverless Starter Warehouse
   # prod's objects are kept by a deploy that would drop them (destroy, or a resource removed from this file)
   prevent_destroy:
     description: true in prod
@@ -41,11 +53,13 @@ targets:
       host: https://dbc-8b830ee2-a067.cloud.databricks.com
     variables:
       catalog: dev
+      schema_prefix: dev.dev
   prod:
     presets:
       name_prefix: "[prod] "
     variables:
       catalog: prod
+      schema_prefix: prod.prod
       prevent_destroy: true
 
 resources:
