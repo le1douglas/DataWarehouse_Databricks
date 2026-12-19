@@ -25,7 +25,7 @@ Open:
 - **Samples**: none from a source: the web app writes the file. The test files of 2026-12-09 were in the old user files folder (`test_*.csv`, never in git), described in the log; a new test file goes into `dev`'s landing volume, `/Volumes/dev/dev_landing/grosens_readings/`.
 - **Who writes it**: a program of ours, the grosens_readings web app. A person reads the values off GroSens and types them in, the same kind of user as the drip and drain web app's. Anything off is an upstream fault, refused.
 - **Format**: a csv with a header row, `,`, UTF-8, `"` as quote.
-- **How it arrives**: Submit starts the load through Airflow's API, whose first task moves the draft to the landing volume as `grosens_readings/<yyyy-mm-dd>-grosens.csv`, overwriting the day's file.
+- **How it arrives**: Submit writes the draft to the landing volume as `grosens_readings/<yyyy-mm-dd>-grosens.csv`, overwriting the day's file, then starts the load.
 - **How often and how big**: one file a day, sent again whole when changed; 40 rows. A day can have every room, some, or none; a day skipped has no file.
 
 ## The content
@@ -133,12 +133,12 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
   ```
 
 - Each cell edited in place, written at once. Nothing checked: staging judges.
-- The rooms: every flowering room of `ref_rooms`, in the order they are walked (its `record_index`), read from the warehouse through the DAG `get_reference_data` the first time a draft is made new in a server's process (`_shared/core/warehouse/rooms.py`). Staging's row count reads the same rooms, so nothing is kept by hand.
+- The rooms: every flowering room of `ref_rooms`, in the order they are walked (its `record_index`), read from the warehouse the first time a draft is made new in a server's process (`_shared/core/warehouse/rooms.py`). Staging's row count reads the same rooms, so nothing is kept by hand.
 
 ### The day's draft
 
 - One file, `WORK_IN_PROGRESS_MOUNT/grosens_readings/grosens.csv`, as each walk's (`journal_entries/<walk>.csv`), the shared `WorkInProgressCsv` (`_shared/core/work_in_progress_csv.py`): it outlives a refresh and a restart. One tab at a time (`docs/CODING_STANDARDS.md`, One tab per draft).
-- Submit's load moves it to the landing volume (Airflow copies it, then deletes it here). Made again when missing, by the page or an edit: copied back from today's file in the landing volume when there is one (`restore_draft`, a run waited for), its rows as Submit made them ready; else 2 rows per flowering room, `in_progress`, their values empty.
+- Submit writes it to the landing volume, and deletes it here once the load has started. Made again when missing, by the page or an edit: copied back from today's file in the landing volume when there is one, its rows as Submit made them ready; else 2 rows per flowering room, `in_progress`, their values empty.
 - A new day starts empty: the next day there is no file of the day, so new rows. Nothing compared.
 - Never submitted, such as left past midnight: the draft is there, so kept, and its next Submit is that day's file. A file is always one day, as Submit gives every row its moment.
 - Its format is the submitted file's: bronze's columns, `reading_status` and `date_time` set as above, then `record_index`, each row's place, which the grid does not show. A line of the grid is a row, its grid row id its `record_index`.
@@ -147,10 +147,10 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 ### Submit
 
 - Takes the moment once, which names the file and is every row's `date_time`.
-- Asks the landing volume, through Airflow (`find_landing_file`), whether the day's file is there: then the question first (Replace or Cancel).
+- Asks the landing volume whether the day's file is there: then the question first (Replace or Cancel).
 - Makes the draft ready (`prepare_for_submit(moment)`): every row `measured` or `skipped` from its values, `date_time` the moment on every row, every value left empty `n.a`.
-- Starts the load with `{dataset, draft, landing_file_name}`: its first task copies the draft as it is to `/Volumes/<catalog>/<catalog>_landing/grosens_readings/<yyyy-mm-dd>-grosens.csv`, overwriting the day's file, checks its size, then deletes the draft. The shared rule, `<yyyy-mm-dd>-<draft name>.csv` (`get_submitted_file_name`).
-- What Submit does is the shared `SubmitFlow` (`_shared/ui/submit_flow.py`), the same for every web app. The load in the load dialog, "Sending the file" its first step, read from Airflow by the page every 2 seconds until it ends. A page that opens reads the latest load of today's file: running, it follows it; refused, its failures shown again. A Submit while a load of the file runs follows it, nothing started.
+- Writes the draft as it is to `/Volumes/<catalog>/<catalog>_landing/grosens_readings/<yyyy-mm-dd>-grosens.csv`, overwriting the day's file, starts the job `load_dataset` with `{dataset, landing_file_name}`, then deletes the draft. A failed write or start keeps it. The shared rule, `<yyyy-mm-dd>-<draft name>.csv` (`get_submitted_file_name`).
+- What Submit does is the shared `SubmitFlow` (`_shared/ui/submit_flow.py`), the same for every web app. The load in the load dialog, read from Databricks by the page every second until it ends. A page that opens reads the latest load of today's file: running, it follows it; refused, its failures shown again. A Submit while a load of the file runs follows it, nothing started.
 - Published: the dialog says so, with the rows replaced, and Done closes it.
 - Refused: the load's failures of the file above the grid, its failures of rows on the grid's cells, each row found by its `record_index`. Fixed in place, then submitted again.
 
@@ -158,7 +158,7 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 
 - `grosens_readings/core/`: the day's csv, `grosens_readings_csv.py` (`DATASET`, the keys, the rows), its row class, `grosens_reading.py`; its submission is the shared `Submission`. No UI, so tested without a browser.
 - `grosens_readings/pages/home/`: the page, `home_page.py`, the shared submit page (`_shared/ui/submit_page.py`) with what a cell takes, `read_cell_input`: a number, its `,` made `.` (`core/decimal_input.py`).
-- Shared with journal entries: in `_shared/core/warehouse/`, `submission.py`, `load_dataset.py` and `landing_files.py` (Airflow's calls), the file's name in `_shared/settings.py`, and in `_shared/ui/` the submit flow with its load dialog and report box, and the failure tooltip.
+- Shared with journal entries: in `_shared/core/warehouse/`, `submission.py`, `load_dataset.py` and `landing_files.py` (the calls to Databricks, through `databricks_api.py`), the file's name in `_shared/settings.py`, and in `_shared/ui/` the submit flow with its load dialog and report box, and the failure tooltip.
 - The csv's columns are `GrosensReading`'s fields, in bronze's order, then `record_index` (`WorkInProgressCsv.get_file_columns`): a row class that drifts from bronze is refused by the load, at ingest.
 
 ## The output

@@ -26,7 +26,7 @@ So phase 1 answers every question, gold's and the readers' included, and the pha
 
 - **You**: what only you know or decide (what the data means, its rules, what gold shows and to whom), what runs on Windows (the setup scripts, Excel, Power BI), anything on prod, and every commit, merge and release.
 - **The person who knows the data**, if not you: answers the form with you.
-- **Claude**: in the dev container, on a `feature-*` branch: the code and the docs, the DDL on dev's database, the DAG runs on dev through Airflow's API, and reading their results.
+- **Claude**: in the dev container, on a `feature-*` branch: the code and the docs, the bundle's deploys to dev, the job runs on dev, and reading their results.
 
 | Phase | Steps | Gate: what you judge |
 |---|---|---|
@@ -60,8 +60,8 @@ Claude copies the form to `docs/datasets/<DATASET>.md`, fills in what the sample
   - a program of ours (`journal_entries`, the web app): anything off is an upstream fault, refused. Only what our own format needs is mapped (`spot` to relative position).
   - a person (`plants_batches`): only what is unambiguous is mapped (`PP000366` to `PP-000366`, `dd/mm/yyyy` to ISO), anything else refused and fixed in the file.
   - a program that is not ours and cannot be fixed at its end: fixed in staging with code instead of refused. Not built yet (see [Not covered yet](#not-covered-yet)).
-- **Format**: a csv with a header row, `,` as delimiter, UTF-8, `"` as quote (`airflow/dags/utils/ingestion/csv_file.py`). Anything else is not covered yet.
-- **How it arrives**: a person drops it in the dataset's landing volume and starts `load_dataset` by hand (`plants_batches`), or a program writes it and starts the load through Airflow's API (`journal_entries`).
+- **Format**: a csv with a header row, `,` as delimiter, UTF-8, `"` as quote (`databricks/src/load_dataset/ingest/`). Anything else is not covered yet.
+- **How it arrives**: a person drops it in the dataset's landing volume and starts `load_dataset` by hand (`plants_batches`), or a web app's Submit writes it there and starts the load (`journal_entries`).
 - **How often and how big**: files per day or month, rows per file.
 
 #### The content
@@ -99,7 +99,7 @@ Claude copies the form to `docs/datasets/<DATASET>.md`, fills in what the sample
 
 ### 1.2 Names and glossary
 
-- The dataset's name: plural, snake case, the same everywhere (`docs/CODING_STANDARDS.md`, Naming). It gives `brnz_`, `stg_`, `slvr_` and the gold models their names, the `dataset` param of the DAGs, and a web app's folder and url.
+- The dataset's name: plural, snake case, the same everywhere (`docs/CODING_STANDARDS.md`, Naming). It gives `brnz_`, `stg_`, `slvr_` and the gold models their names, the `dataset` parameter of the job `load_dataset`, and a web app's folder and url.
 - `docs/GLOSSARY.md`: the dataset's terms, with what to avoid, in a section of its own (`### Plants batches`).
 
 ### 1.3 Feature branch
@@ -120,14 +120,14 @@ Bronze is the file as sent, not the model: one column per header name.
   - `TBLPROPERTIES ('delta.appendOnly' = 'true')`.
   - a column staging derives is not here (`journal_entries`' `absolute_position`, `local_date`), a column staging drops is (`room`, `bench`, `spot`).
 - `data_build_tool/models/sources.yml`: the table, with a description (what the file is, one row per what).
-- Applied to dev by the DAG `setup_warehouse`, its task `create_tables`.
+- Applied to dev by the job `setup_warehouse`, its task `create_tables` (2.6).
 - `IF NOT EXISTS` never changes a table that exists. While the header is still being settled on dev, a changed column list needs the table dropped by hand on dev first, with its test rows (append-only allows a `DROP TABLE`). Once the table is in prod, changing it is an `ALTER TABLE` next to the create, not covered yet.
 
-Nothing else knows the dataset yet: `load_dataset` lists the datasets from the staging models (`airflow/dags/utils/datasets.py`), so the dataset appears in its dropdown with step 2.4, after its table exists.
+No list names the datasets: `ingest` refuses one without a bronze table, so `load_dataset` takes the new one once its table exists, and its `audit` needs the staging model (2.4).
 
 ### 2.2 Landing volume
 
-Where the files are dropped: a volume named after the dataset, `/Volumes/<catalog>/<catalog>_landing/<dataset>/`, in each environment's catalog. A file stays there, loaded or refused. A web app's Submit puts its file there too, through Airflow (3.2).
+Where the files are dropped: a volume named after the dataset, `/Volumes/<catalog>/<catalog>_landing/<dataset>/`, in each environment's catalog. A file stays there, loaded or refused. A web app's Submit puts its file there too (3.2).
 
 - `databricks/databricks.yml`: the volume, under `volumes`, as `plants_batches`' is. Then a deploy from the dev container (`databricks/README.md`, step 3): `dev` now, `prod` with the release.
 - A file gets there through the workspace's UI (Catalog, the volume, Upload to this volume) or from the dev container: `databricks fs cp <file> dbfs:/Volumes/dev/dev_landing/<dataset>/<file>`.
@@ -174,8 +174,6 @@ The only code written for one source. `docs/CODING_STANDARDS.md` (Naming) holds 
 - a threshold that is a rule of its own is a var in `dbt_project.yml`, named and commented (`unreliable_reading_max_ml`).
 - no `: ` in a description: yml reads it as a mapping and the parse fails. Rephrase (parentheses) or quote it.
 
-From here on the dataset is in the dropdown of `load_dataset`, from the next parse of its DAG file.
-
 ### 2.5 Silver
 
 - `models/silver/slvr_<dataset>.sql`: one line, `select * from {{ ref("stg_<dataset>") }}  -- noqa: AM04`, with the same three comment lines as the others.
@@ -184,12 +182,13 @@ From here on the dataset is in the dropdown of `load_dataset`, from the next par
 ### 2.6 Build on dev
 
 - `dbt parse`. `dbt lint --select <models>` runs, but with its default rules, some against the coding standards (ordinal `group by`): read it for real faults only, until its rules are set.
-- No `load_dataset` run queued or running, then a run of `setup_warehouse`: it creates the staging view, silver and gold empty, and rebuilds the rest of gold from silver. A `dbt build` by hand is unsupported.
+- No `load_dataset` run queued or running, then a deploy, as the jobs run the deployed copy, and a run of `setup_warehouse`: it creates the staging view, silver and gold empty, and rebuilds the rest of gold from silver. A `dbt build` by hand is unsupported.
 
   ```bash
-  curl -s "$AIRFLOW_API_URL/dags/load_dataset/dagRuns?state=queued&state=running"
-  curl -s -X POST "$AIRFLOW_API_URL/dags/setup_warehouse/dagRuns" \
-      -H 'Content-Type: application/json' -d '{"logical_date": null}'
+  cd /usr/app/databricks
+  databricks jobs list-runs --active-only     # no run of load_dataset
+  databricks bundle deploy -t dev
+  databricks bundle run -t dev setup_warehouse
   ```
 
 - Done when the run succeeds and `bronze.stg_<dataset>` and `silver.slvr_<dataset>` exist, empty.
@@ -199,8 +198,8 @@ From here on the dataset is in the dropdown of `load_dataset`, from the next par
 One load at a time, each a file in `/Volumes/dev/dev_landing/<dataset>/`. The files are written by a script from the good sample, one bad value per row of the form's rules table, and a loop runs each load and waits for it. Both live in the scratchpad until tests are allowed (`docs/REMINDERS.md`, the test helpers).
 
 ```bash
-curl -s -X POST "$AIRFLOW_API_URL/dags/load_dataset/dagRuns" -H 'Content-Type: application/json' \
-    -d '{"logical_date": null, "conf": {"dataset": "<dataset>", "landing_file_name": "<file>.csv"}}'
+cd /usr/app/databricks
+databricks bundle run -t dev load_dataset --params dataset=<dataset>,landing_file_name=<file>.csv
 ```
 
 | File | Expected | Where to look |
@@ -248,11 +247,11 @@ Anything of an existing app the new one needs moves to `_shared/` first, as a st
 - the web app's own folder, `<dataset>/`, named after its dataset: a new web app is a new folder with its `web_app.py`, which the server finds (`_shared/main.py`).
 - the module that writes the file names its dataset, `DATASET` (`journal_entries/core/journal_entry/journal_entry_csv.py`), and its row class (`journal_entries/core/journal_entry/journal_entry.py`) declares the file's columns, one field per column of the bronze table, in its order: the csv's columns are the row class's fields, then `record_index` (`WorkInProgressCsv.get_file_columns`). A row class that drifts from bronze is caught by the load: ingest refuses a header that is not bronze's columns, and the page shows why.
 - its bronze table (2.1) has `reading_status` first and `record_index` last, as every web app's dataset (`create_tables.sql`): `record_index` is the row's place in the draft, which `ctl_failures__rows` and the report send back, so the grid finds the failing row. Staging leaves it out.
-- one draft, in the work-in-progress volume, written on every edit. Submit starts the load, whose first task moves the draft to the dataset's landing volume (2.2) as `<yyyy-mm-dd>-<draft>.csv` (`get_submitted_file_name`, `_shared/settings.py`), then deletes it: the web app writes no file of its own. A missing draft is made again from today's file there, through Airflow (`restore_draft`), else new (`WorkInProgressCsv._create`). Nothing to mount or bind for a new dataset (`docs/CODING_STANDARDS.md`, Drafts and the landing volume).
-- the load is started through Airflow's API (`_shared/core/warehouse/load_dataset.py`), and the failures it reports shown row by row and field by field (`_shared/core/warehouse/failures_feedback_*.py`).
+- one draft, in the work-in-progress volume, written on every edit. Submit writes it to the dataset's landing volume (2.2) as `<yyyy-mm-dd>-<draft>.csv` (`get_submitted_file_name`, `_shared/settings.py`), starts the load, then deletes the draft. A missing draft is made again from today's file there, else new (`WorkInProgressCsv._create`). Nothing to mount or bind for a new dataset (`docs/CODING_STANDARDS.md`, Drafts and the landing volume).
+- the load is a run of the job `load_dataset`, started through the Jobs API (`_shared/core/warehouse/load_dataset.py`), and the failures it reports shown row by row and field by field (`_shared/core/warehouse/failures_feedback_*.py`).
 - what the app reuses:
-  - `Submission` (`_shared/core/warehouse/submission.py`): the question before today's file is overwritten (`find_landing_file`), and the load started. The run is only in Airflow: nothing of it is kept on the server.
-  - in `_shared/ui/`: `SubmitFlow` (`submit_flow.py`, the question, the load dialog and the report box of every Submit), `FailureTooltip`, `StatusBar`, `ConfirmDialog`. The flow reads the load from Airflow itself: as the page opens, the latest run of the draft's file of today (`conf_contains` on its name); while a run has not ended, every 2 seconds. A refresh and a restart of the web app are one case; a second tab on the same draft is not guarded (`docs/CODING_STANDARDS.md`, One tab per draft).
+  - `Submission` (`_shared/core/warehouse/submission.py`): the question before today's file is overwritten, the file written and the load started. The run is only in Databricks: nothing of it is kept on the server.
+  - in `_shared/ui/`: `SubmitFlow` (`submit_flow.py`, the question, the load dialog and the report box of every Submit), `FailureTooltip`, `StatusBar`, `ConfirmDialog`. The flow reads the load from Databricks itself: as the page opens, the latest run of the draft's file of today, found by its parameters; while a run has not ended, every second. A refresh and a restart of the web app are one case; a second tab on the same draft is not guarded (`docs/CODING_STANDARDS.md`, One tab per draft).
 - what the app writes itself (GroSens' in `grosens_readings/`):
   - its csv module, `core/<dataset>_csv.py`: `DATASET`, its keys, the rows, the rule of a typed value.
   - its grid or form: the shared `WorkInProgressGrid` (`_shared/ui/`), with what a cell takes and how it is written (`read_cell_input`). A row's grid row id is its place in the draft, AG Grid's own, the same as its `record_index`.
@@ -312,19 +311,19 @@ What reads the new gold models from outside the dataset. Gate: your sheets and r
 ### 6.2 Commit, merge, release
 
 - Commits only when you ask (the skill `git-commit`), then `git-merge-feature` into `dev`, and `git-release-to-prod` (`docs/GIT_STANDARDS.md`).
-- From the dev container, prod's bundle from the release tag (`databricks/README.md`, step 3): the new landing volume.
-- On Windows, `docker/03_setup_prod.cmd`, never while a load runs: it builds prod's images from the release tag, and `setup_warehouse` creates the new bronze table (its DDL) and builds the new models.
+- From the dev container, never while a load runs, prod's bundle from the release tag (`databricks/README.md`, step 3): the new landing volume, the jobs and the dbt project. Then its `setup_warehouse` (step 5): the new bronze table and the new models.
+- On Windows, `docker/03_setup_prod.cmd`: it builds the web apps' image from the release tag and starts it.
 - Claude does not touch prod.
 
 ### 6.3 First load on prod
 
-The first real file in `/Volumes/prod/prod_landing/<dataset>/` (or the first Submit from prod's web app), then `load_dataset` in prod's Airflow, and its state in `ctl_loads__current`.
+The first real file in `/Volumes/prod/prod_landing/<dataset>/` (or the first Submit from prod's web app), then a run of prod's `load_dataset`, and its state in `ctl_loads__current`.
 
 ## Not covered yet
 
 To work out when a dataset needs it, then added here:
-- **A file that is not a csv**, such as Excel (`docs/REMINDERS.md`, Source 2): another `read_files` format in `utils/ingestion/sql/insert_bronze.sql`, and a way for `load_dataset` to pick it: today every dataset is read as csv.
-- **A delivery other than the landing volume**, such as an API or a database: another way to fill bronze next to `utils/ingestion/ingest_file.py`. Its rows' order is the source's: a row number, when it has one, is a column it sends.
+- **A file that is not a csv**, such as Excel (`docs/REMINDERS.md`, Source 2): another `read_files` format in `databricks/src/load_dataset/ingest/sql/insert_bronze.sql`, and a way for `load_dataset` to pick it: today every dataset is read as csv.
+- **A delivery other than the landing volume**, such as an API or a database: another way to fill bronze next to `databricks/src/load_dataset/ingest/ingest_file.py`. Its rows' order is the source's: a row number, when it has one, is a column it sends.
 - **A source whose faults are fixed in staging**, not refused (`docs/REMINDERS.md`, Source 3).
 - **Changing a dataset already in prod**: a column added or renamed (bronze is `IF NOT EXISTS`, silver has `on_schema_change: fail` and `full_refresh: false`), a new business key (journal entries' on 2026-12-08). A deleted or renamed model leaves its relation behind (`docs/REMINDERS.md`).
 
@@ -332,6 +331,7 @@ To work out when a dataset needs it, then added here:
 
 What following this guide changed, newest first: the date, the dataset, the step, what was wrong.
 
+- 2026-12-20, no dataset, steps 2.1, 2.4, 2.6, 2.7, 3.2, 6.2 and 6.3: Airflow is gone. The loads and the setup are jobs of the bundle, which run its deployed copy, so a deploy comes before each run that needs a change.
 - 2026-12-14, `journal_entries` and `grosens_readings` on Databricks, steps 1.1, 2.4, 2.5, 2.6 and 4.1: Postgres' types and tools. Staging's types are Databricks' (`string`, `int`, `timestamp`), its decimals `decimal(10,2)`, as a bare `numeric` rounded `1.5` to `2`; silver has no index; `dbt lint` replaces `sqlfluff`; in gold, today in the timezone var and `max` in a pivot, as `any_value` on Databricks gave a daily sheet with readings missing.
 - 2026-12-10, `grosens_readings`, steps 1.1 (The web app, The output): GroSens had no row status, and an empty row stood for a side not read. Now every dataset a web app writes has `reading_status`, decided with you in phase 1, and its skipped rows reach gold.
 - 2026-12-09, `grosens_readings`, steps 2.4, 2.6, 2.7 and 3.2: what building it showed, folded in from its log: `accepted_range`'s `inclusive`, the tests of a pair of columns, no `: ` in a description, the staging models' sqlfluff findings, the test files' script, what a web app reuses and writes itself.

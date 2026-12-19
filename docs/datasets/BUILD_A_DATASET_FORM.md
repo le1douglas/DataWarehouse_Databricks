@@ -30,7 +30,7 @@ State: not started, building, at the gate, done.
 - **Samples** (in the scratchpad until they are test files, then in `dev`'s landing volume, `/Volumes/dev/dev_landing/<dataset>/`): the good one; the real bad ones, and what is wrong with each.
 - **Who writes it**: a program of ours / a person / a program not ours.
 - **Format**: a csv with a header row, `,`, UTF-8, `"` as quote? If not, what.
-- **How it arrives**: put in the landing volume by hand / submitted by a web app, which Airflow moves there / read by a program that starts the load.
+- **How it arrives**: put in the landing volume by hand / submitted by a web app, which writes it there / read by a program that starts the load.
 - **How often and how big**: files per day or month, rows per file.
 
 ## The content
@@ -136,7 +136,7 @@ Each range's ends, rounded to gold's precision, stay inside the range.
 
 *Claude drafts, you agree.*
 
-- **The dataset**: `<dataset>` (bronze, staging, silver, gold, the DAGs' `dataset` param, a web app's folder and url).
+- **The dataset**: `<dataset>` (bronze, staging, silver, gold, the job's `dataset` parameter, a web app's folder and url).
 - **The csv header, so bronze's columns, in order**:
 - **Terms for `docs/GLOSSARY.md`**:
 

@@ -7,7 +7,7 @@ How a catalog, `dev` or `prod`, is made ready for the pipeline: once per environ
 | 1. Create the catalog | the owner | the workspace's UI |
 | 2. Grant the catalog | the owner | the workspace's SQL editor |
 | 3. Deploy the bundle | anyone in the dev container | `databricks bundle deploy` |
-| 4. Check the connections | the dev container, then Windows | `dbt debug` |
+| 4. Check the connection (dev) | the dev container | `dbt debug` |
 | 5. Make the tables | anyone in the dev container | the job `setup_warehouse` |
 
 ## 1. Create the catalog (the UI)
@@ -59,7 +59,7 @@ databricks bundle deploy -t dev
 databricks bundle plan -t dev      # after a deploy: nothing to add, change or delete
 ```
 
-Prod's from the release's tag, as prod's images are: the tag's `databricks` and `data_build_tool` folders, exported with `git archive` into a folder of its own, never the working copy. Deploy it before `03_setup_prod.cmd` whenever the release changed `databricks.yml`, and on the first release: `setup_warehouse` needs the schemas. The deployment's state is kept in the workspace, not in the folder, so a new folder each time is fine.
+Prod's from the release's tag, as the web apps' image is: the tag's `databricks` and `data_build_tool` folders, exported with `git archive` into a folder of its own, never the working copy. Deploy it before `03_setup_prod.cmd` whenever the release changed `databricks.yml`, `resources/`, `src/` or the dbt project, and on the first release: the web apps start its job. The deployment's state is kept in the workspace, not in the folder, so a new folder each time is fine.
 
 ```bash
 cd /usr/app
@@ -77,25 +77,15 @@ Prod's schemas and volumes have `prevent_destroy`: a deploy that would drop one,
 
 A new dataset adds its volume to `databricks.yml`, then a deploy.
 
-## 4. Check the connections
+## 4. Check the connection (dev)
 
-From the dev container, which is dev's (`DBT_CATALOG=dev`):
+dbt's from the dev container, which is dev's (`DBT_CATALOG=dev`). It ends with `All checks passed!`:
 
 ```bash
 dbt debug --connection
 ```
 
-From Windows, in PowerShell at the repo root, with the environment's stack up (`exec` runs in the running container, so it recreates nothing):
-
-```
-# dev
-docker compose -f docker/compose.yaml -f docker/compose.dev.yaml exec airflow-scheduler dbt debug --connection
-
-# prod: its own stack, reading docker/.env.prod (DBT_CATALOG=prod)
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml --env-file docker/.env.prod exec airflow-scheduler dbt debug --connection
-```
-
-Both end with `All checks passed!`.
+Prod has no dbt of its own to check with: its jobs sign in inside Databricks, and the first run of `setup_warehouse` (step 5) shows that they work.
 
 ## 5. Make the tables (the job `setup_warehouse`)
 
