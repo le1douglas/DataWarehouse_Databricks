@@ -1,5 +1,5 @@
 -- the tables and views of the warehouse's schemas (dw_), in the connection's catalog: what a reset drops
--- - the schemas and the landing volumes are the bundle's (databricks_bundle/databricks.yml) and stay. dw_landing
+-- - the schemas and the landing volumes are the bundle's (databricks/databricks.yml) and stay. dw_landing
 --   holds volumes only, no table, so its files stay too
 -- - views first: nothing is left that reads a dropped table
 select

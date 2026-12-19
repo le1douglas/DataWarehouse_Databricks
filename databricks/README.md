@@ -53,20 +53,20 @@ From this folder:
 Dev's from the working copy, whatever the branch:
 
 ```bash
-cd /usr/app/databricks_bundle
+cd /usr/app/databricks
 databricks bundle deploy -t dev
 databricks bundle plan -t dev      # after a deploy: nothing to add, change or delete
 ```
 
-Prod's from the release's tag, as prod's images are: the tag's `databricks_bundle` folder, exported with `git archive` into a folder of its own, never the working copy. Deploy it before `03_setup_prod.cmd` whenever the release changed `databricks.yml`, and on the first release: `setup_warehouse` needs the schemas. The deployment's state is kept in the workspace, not in the folder, so a new folder each time is fine.
+Prod's from the release's tag, as prod's images are: the tag's `databricks` folder, exported with `git archive` into a folder of its own, never the working copy. Deploy it before `03_setup_prod.cmd` whenever the release changed `databricks.yml`, and on the first release: `setup_warehouse` needs the schemas. The deployment's state is kept in the workspace, not in the folder, so a new folder each time is fine.
 
 ```bash
 cd /usr/app
 git fetch --tags
 V=vX.Y.Z                           # the release, RELEASE in docker/.env.prod
 rm -rf /tmp/bundle-$V && mkdir /tmp/bundle-$V
-git archive "$V" databricks_bundle | tar -x -C /tmp/bundle-$V
-cd /tmp/bundle-$V/databricks_bundle
+git archive "$V" databricks | tar -x -C /tmp/bundle-$V
+cd /tmp/bundle-$V/databricks
 databricks bundle plan -t prod     # read it: what the deploy will add, change or delete
 databricks bundle deploy -t prod
 databricks bundle plan -t prod     # after a deploy: nothing to add, change or delete

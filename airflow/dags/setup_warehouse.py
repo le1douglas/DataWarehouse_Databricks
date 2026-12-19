@@ -2,7 +2,7 @@
 # by hand after a seed or a model changes
 # - first the ddl: the tables python writes and dbt does not create, bronze's and ctl_loads, if they do not exist
 #   (utils/warehouse_setup/sql/create_tables.sql). the catalog and its schemas are there before: the owner and the
-#   bundle make them (databricks_bundle/README.md)
+#   bundle make them (databricks/README.md)
 # - then the setup build (data_build_tool/selectors.yml): the seeds, every model and elementary's tables, without the
 #   data tests of a load. silver and gold are created empty, or keep what they hold
 # - in the publish pool, as every dbt task, so it never meets a load's dbt task. still never run it

@@ -129,7 +129,7 @@ Nothing else knows the dataset yet: `load_dataset` lists the datasets from the s
 
 Where the files are dropped: a volume named after the dataset, `/Volumes/<catalog>/dw_landing/<dataset>/`, in each environment's catalog. A file stays there, loaded or refused. A web app's Submit puts its file there too, through Airflow (3.2).
 
-- `databricks_bundle/databricks.yml`: the volume, under `volumes`, as `plants_batches`' is. Then a deploy from the dev container (`databricks_bundle/README.md`, step 3): `dev` now, `prod` with the release.
+- `databricks/databricks.yml`: the volume, under `volumes`, as `plants_batches`' is. Then a deploy from the dev container (`databricks/README.md`, step 3): `dev` now, `prod` with the release.
 - A file gets there through the workspace's UI (Catalog, the volume, Upload to this volume) or from the dev container: `databricks fs cp <file> dbfs:/Volumes/dev/dw_landing/<dataset>/<file>`.
 - The `landing_file_name` of a load is the file's name alone. `ingest` refuses a name with a `/`, a `\`, a glob character (`* ? [ ] { }`), or one that starts with `_` or `.`, which Databricks reads as an empty file.
 
@@ -312,7 +312,7 @@ What reads the new gold models from outside the dataset. Gate: your sheets and r
 ### 6.2 Commit, merge, release
 
 - Commits only when you ask (the skill `git-commit`), then `git-merge-feature` into `dev`, and `git-release-to-prod` (`docs/GIT_STANDARDS.md`).
-- From the dev container, prod's bundle from the release tag (`databricks_bundle/README.md`, step 3): the new landing volume.
+- From the dev container, prod's bundle from the release tag (`databricks/README.md`, step 3): the new landing volume.
 - On Windows, `docker/03_setup_prod.cmd`, never while a load runs: it builds prod's images from the release tag, and `setup_warehouse` creates the new bronze table (its DDL) and builds the new models.
 - Claude does not touch prod.
 

@@ -1,6 +1,6 @@
 -- the tables python writes and dbt does not create: bronze's, which ingest fills, and ctl_loads, the loads' states
 -- - run by the dag setup_warehouse before the setup build, in the environment's catalog (DBT_CATALOG), one statement
---   at a time. the schemas are the bundle's (databricks_bundle/databricks.yml)
+--   at a time. the schemas are the bundle's (databricks/databricks.yml)
 -- - safe to run again: if not exists throughout. never create or replace: append only refuses it once the table exists
 -- - append only (delta.appendOnly): databricks refuses an update, a delete, a truncate or an overwrite, so no row is
 --   changed or removed by mistake. a drop, or turning the property off, still works: a guard against accidents, not

@@ -1,6 +1,6 @@
 # the landing volumes: where a file to load is put, one volume per dataset, in the environment's catalog
 # - imported as utils.ingestion.landing: the dags folder is on the python path
-# - /Volumes/<catalog>/dw_landing/<dataset>/<file_name>, declared by the bundle (databricks_bundle/databricks.yml)
+# - /Volumes/<catalog>/dw_landing/<dataset>/<file_name>, declared by the bundle (databricks/databricks.yml)
 # - a file is put there by a person, or by load_dataset's move_draft for a webapp's Submit, which overwrites the file of
 #   the same name: a draft submitted again the same day. the pipeline never moves or deletes one, loaded or refused
 # - its files through the files api (databricks-sdk), signed in as the service principal from DATABRICKS_HOST,

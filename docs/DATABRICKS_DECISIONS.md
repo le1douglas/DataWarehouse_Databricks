@@ -24,7 +24,7 @@ There is one Free Edition workspace, so dev and prod are two catalogs in it, nam
 - dbt keeps its single target. The catalog comes from an environment variable in compose (`DBT_CATALOG`), the way the database does today.
 
 ## D4. Workspace objects as code: bundles (decided, 2026-12-13)
-A Declarative Automation Bundle (formerly Asset Bundle), `databricks_bundle/databricks.yml`, deployed from the dev container with `databricks bundle deploy -t <dev|prod>` from its folder, declares:
+A Declarative Automation Bundle (formerly Asset Bundle), `databricks/databricks.yml`, deployed from the dev container with `databricks bundle deploy -t <dev|prod>` from its folder, declares:
 - now: the schemas and the landing volumes of an environment's catalog;
 - later: the Databricks Apps and the Lakebase project. *Dropped (owner, 2026-12-15):* the webapps stay local (D0), so the bundle declares nothing more for them.
 
