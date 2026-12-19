@@ -29,6 +29,12 @@ resources:
             # spark is the environment's own
             dependencies:
               - databricks-sdk==0.178.0
+        # the report's: sqlglot, for the lineage, at the version in docker/pipeline/requirements-databricks.txt
+        - environment_key: report
+          spec:
+            environment_version: "6"
+            dependencies:
+              - sqlglot==30.41.0
         # dbt v2 in databricks' dbt task, in place of its default, dbt-databricks
         # - the version in docker/pipeline/requirements-dbt.in, the dev container's: they move together
         - environment_key: dbt
@@ -155,3 +161,22 @@ resources:
               schema_prefix: ${var.schema_prefix}
               load_id: "{{tasks.ingest.values.load_id}}"
               state: failed
+
+        # what the load sends back to the webapp that sent its file: its state and its failures, as the notebook's exit
+        # value, read through jobs/runs/get-output with this task's run id
+        # - after every task that ends the load, whatever their outcome, so it reads the state the run ended with
+        # - it succeeds whatever the load's outcome: the report's state says it, not the run's result
+        - task_key: report_failures
+          depends_on:
+            - task_key: record_published
+            - task_key: record_refused
+            - task_key: record_failed
+          run_if: ALL_DONE
+          environment_key: report
+          max_retries: 3
+          min_retry_interval_millis: 30000
+          notebook_task:
+            notebook_path: ../src/load_dataset/report_failures/report_failures.py
+            base_parameters:
+              schema_prefix: ${var.schema_prefix}
+              load_id: "{{tasks.ingest.values.load_id}}"
