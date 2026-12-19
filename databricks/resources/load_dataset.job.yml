@@ -36,7 +36,7 @@ resources:
           max_retries: 0
           disable_auto_optimization: true
           spark_python_task:
-            python_file: ../src/load_dataset/ingest.py
+            python_file: ../src/load_dataset/ingest/ingest.py
             parameters:
               - --schema-prefix
               - ${var.schema_prefix}

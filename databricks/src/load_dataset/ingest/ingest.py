@@ -2,7 +2,7 @@
 # - only the way in: the arguments read, the load_id made and handed to the later tasks. the work is ingest_file's
 # - the modules next to it are imported by name: a script's own folder is on python's path
 # - by hand from the dev container, the same code on the same warehouse:
-#   /opt/venvs/databricks/bin/python databricks/src/load_dataset/ingest.py --schema-prefix dev.dev \
+#   /opt/venvs/databricks/bin/python databricks/src/load_dataset/ingest/ingest.py --schema-prefix dev.dev \
 #       --warehouse-id <id> --dataset plants_batches --landing-file-name <file>
 import argparse
 

@@ -1,6 +1,6 @@
 # the workspace objects of the warehouse, as code: the schemas of an environment's catalog, its landing volumes and the
 # jobs (resources/).
-# no table: dbt owns the models, and the DDL creates bronze and ctl_loads (src/warehouse_setup/create_tables.sql)
+# no table: dbt owns the models, and the DDL creates bronze and ctl_loads (src/setup_warehouse/create_tables/)
 # - deployed from the dev container, from this folder: databricks bundle deploy -t dev (or prod)
 # - not the catalog: the api the bundle calls cannot create one on default storage, only sql or the ui can. the owner
 #   creates it in the ui, once per environment, with its grants

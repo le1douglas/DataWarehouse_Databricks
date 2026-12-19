@@ -47,7 +47,7 @@ How code in this repository is named and written. Domain terms are defined in `d
 - Do not repeat logic across CTEs: compute a value once and reuse it.
 - Before writing SQL or Jinja for a common pattern (pivot, unpivot, date spine, surrogate key, union of relations, deduplication, a column list from a relation), check the installed packages (`packages.yml`) for a macro that does it, dbt_utils first, and use it, with a short comment when an argument is not obvious. Write it by hand only when no macro fits, and say why in a comment (such as `pivot` writing its own alias, so nothing can wrap it). Example: `fct_journal_entries__daily` pivots with `dbt_utils.pivot`. The same holds for data tests (dbt_expectations, dbt_utils, Elementary, above) before a test in `tests/generic/`.
 - Repeated column lists go in a Jinja `{% set %}` list and a loop.
-- Hand-written DDL (`databricks/src/warehouse_setup/create_tables.sql`): uppercase keywords, `CREATE TABLE IF NOT EXISTS`, never `CREATE OR REPLACE` (append-only tables refuse it). It is not formatted by any tool.
+- Hand-written DDL (`databricks/src/setup_warehouse/create_tables/create_tables.sql`): uppercase keywords, `CREATE TABLE IF NOT EXISTS`, never `CREATE OR REPLACE` (append-only tables refuse it). It is not formatted by any tool.
 - A bronze table declares the load metadata columns first (`docs/GLOSSARY.md`), then only the columns the source sends, every one `STRING`, with `TBLPROPERTIES ('delta.appendOnly' = 'true')`. Databricks has no table inheritance and enforces no key. The list of the load metadata columns is declared three times, once per language, each naming the other two: bronze's DDL, `LOAD_METADATA_COLUMNS` in `airflow/dags/utils/database.py` and the `load_metadata_columns` var in `data_build_tool/dbt_project.yml`.
 - `dbt format` (layout) and `dbt lint` (every rule, reported) are the only SQL tools, run from `data_build_tool/`: do not add another formatter next to them. They read `data_build_tool/.sqlfluff`, SQLFluff's format and rule codes, as SQLFluff does not run on dbt v2 (D21). A cast is `::`, not `cast()`; `group by` and `order by` name their columns, never a number. The hand-written DDL is not formatted by any tool.
 
@@ -59,6 +59,28 @@ How code in this repository is named and written. Domain terms are defined in `d
 - A function used only inside its module starts with `_`.
 - A function is named with a verb, where one fits: `get_bronze_column_names`, `read_query`, `draw_walk_page`.
 - A query is a `.sql` file of its own in a `sql/` folder next to the module that runs it, read once at import with `read_query` (`airflow/dags/utils/database.py`), its comment as `--` lines at the top. A query more than one goal reads is a string in `database.py` instead, with a function of its own (`get_bronze_column_names`). Values are psycopg parameters, `%(name)s`, never pasted into the text; a table that changes per call is a `{name}` filled with `psycopg.sql.Identifier`. Only SQL that code puts together (the `copy` of `ingest`, with the header's columns) stays in Python. No tool lints them: `dbt lint` reads only the dbt project, and SQLFluff went with Postgres (D21).
+
+## The Databricks jobs
+
+Everything the bundle deploys is in `databricks/`:
+
+```
+databricks/
+    databricks.yml                  the targets, the variables, the schemas and the landing volumes
+    resources/<job>.job.yml         a job: its tasks, their order, parameters, retries and packages
+    src/<job>/<task>/<task>.py      what a task runs, a script or a notebook, or <task>.sql
+                     <module>.py    what only that task uses
+                     sql/           the queries its python runs
+    tests/<job>/test_<module>.py    the unit tests
+```
+
+- A job has one name, its `.job.yml`, its key there and its folder in `src/`: `load_dataset`.
+- A task is named with a verb: `ingest`, `audit`, `record_accepted`. Its folder has its name, and so does the file it runs. Several tasks that run one file with other parameters share a folder, named after what it does: `record_state/record_state.sql`, run by `record_accepted`, `record_refused`, `record_published` and `record_failed`.
+- The `.job.yml` holds no logic, only what is around a task. A dbt task is the one without a folder: Databricks takes its commands from the yml only, and its code is the dbt project.
+- A task's Python imports only the modules of its own folder, by their bare name: Databricks puts no other folder on the import path, and a script has no `__file__` there (an imported module has). What two tasks need is kept small enough to write in each.
+- A whole task that more than one job runs is in `src/_shared/<task>/`.
+- A notebook is a `.py` file with `# Databricks notebook source` as its first line, never an `.ipynb`: it reads in a diff and ruff checks it.
+- The tests run in the jobs' own venv: `/opt/venvs/databricks/bin/python -m pytest databricks/tests`. A task folder with Python is added to `pythonpath` and ruff's `src` in `pyproject.toml`, so a module's name is used once across the tasks.
 
 ## Web apps
 

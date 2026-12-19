@@ -14,7 +14,7 @@ vars:
   # python/src/_shared/core/work_in_progress_csv.py
   not_available: "n.a"
   # the load metadata columns (docs/GLOSSARY.md): every bronze table declares them, the source never sends them
-  # - the same list as bronze's ddl (databricks/src/warehouse_setup/create_tables.sql) and
+  # - the same list as bronze's ddl (databricks/src/setup_warehouse/create_tables/create_tables.sql) and
   #   LOAD_METADATA_COLUMNS (airflow/dags/utils/database.py)
   load_metadata_columns: ["row_id", "load_id"]
   # below this many ml the probe can be dry: a journal entry may then have no ec, ph and temperature

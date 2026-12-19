@@ -9,7 +9,7 @@
     "python.analysis.extraPaths": [
         "airflow/dags",
         "python/src",
-        "databricks/src/load_dataset"
+        "databricks/src/load_dataset/ingest"
     ],
     "dbt.perspectiveTheme": "Vintage",
     "jupyter.interactiveWindow.cellMarker.codeRegex": "^# COMMAND ----------|^# Databricks notebook source|^(#\\s*%%|#\\s*\\<codecell\\>|#\\s*In\\[\\d*?\\]|#\\s*In\\[ \\])",
