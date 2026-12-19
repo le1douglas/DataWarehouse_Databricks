@@ -5,7 +5,7 @@
 # - not the catalog: the api the bundle calls cannot create one on default storage, only sql or the ui can. the owner
 #   creates it in the ui, once per environment, with its grants
 # - the service principal owns what it deploys. the owner owns the catalog: its grants give the owner access inside
-# - its own folder, so a deploy uploads this file and src/ only, never the repo
+# - a deploy uploads this folder and the dbt project (sync), never the rest of the repo
 # - the sign-in comes from the environment, the service principal's, and prod's host too. dev's host is written in
 #   its target: the databricks vs code extension reads it from there only
 bundle:
@@ -13,11 +13,16 @@ bundle:
   # the only engine since cli 1.20.0
   engine: direct
 
-# the setup steps, README.md, stay in the repo
+# what a deploy uploads: this folder and the dbt project, which the jobs' dbt tasks run
+# - not the setup steps and the tests, nor the dev container's dbt profile: a dbt task makes its own
 sync:
+  paths:
+    - .
+    - ../data_build_tool
   exclude:
     - README.md
     - tests
+    - ../data_build_tool/profiles.yml
 
 # the jobs, a file each
 include:

@@ -2,5 +2,6 @@
 # dbt v2, the free distribution: one self-contained binary, the databricks adapter in it
 # - on pypi a source package whose build downloads the binary's wheel for the platform from dbt's cdn
 #   (public.cdn.getdbt.com) and checks it against the sha256 the package carries: this version pins the binary too
+# - the jobs' dbt tasks install the same version (databricks/resources/load_dataset.job.yml): they move together
 # - linux needs glibc 2.28 or later (manylinux_2_28): the base image has it
 dbt==2.0.20

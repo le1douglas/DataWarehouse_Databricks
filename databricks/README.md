@@ -44,7 +44,7 @@ A grant that already exists changes nothing, so running them again is harmless. 
 
 ## 3. Deploy the bundle (the dev container)
 
-It creates the schemas (`bronze`, `silver`, `gold`, `seeds`, `control`, `elementary`, `landing`, each with the environment's prefix) and one landing volume per dataset, owned by the service principal, and the jobs (`resources/`, their code in `src/`).
+It creates the schemas (`bronze`, `silver`, `gold`, `seeds`, `control`, `elementary`, `landing`, each with the environment's prefix) and one landing volume per dataset, owned by the service principal, and the jobs (`resources/`, their code in `src/`, and the dbt project, uploaded with them). Never while a load runs: its next tasks would run the new code.
 
 The prefix is each target's `name_prefix` in `databricks.yml`, `[dev] ` or `[prod] `: a schema is `dev_bronze` or `prod_bronze`, a job `[dev] <name>` or `[prod] <name>`, and the volumes keep their names, in `dev_landing` or `prod_landing`. Dev is also in development mode (`mode: development`), so only the service principal `dev` can deploy it: the mode wants the deployer's name in the prefix.
 
@@ -58,14 +58,14 @@ databricks bundle deploy -t dev
 databricks bundle plan -t dev      # after a deploy: nothing to add, change or delete
 ```
 
-Prod's from the release's tag, as prod's images are: the tag's `databricks` folder, exported with `git archive` into a folder of its own, never the working copy. Deploy it before `03_setup_prod.cmd` whenever the release changed `databricks.yml`, and on the first release: `setup_warehouse` needs the schemas. The deployment's state is kept in the workspace, not in the folder, so a new folder each time is fine.
+Prod's from the release's tag, as prod's images are: the tag's `databricks` and `data_build_tool` folders, exported with `git archive` into a folder of its own, never the working copy. Deploy it before `03_setup_prod.cmd` whenever the release changed `databricks.yml`, and on the first release: `setup_warehouse` needs the schemas. The deployment's state is kept in the workspace, not in the folder, so a new folder each time is fine.
 
 ```bash
 cd /usr/app
 git fetch --tags
 V=vX.Y.Z                           # the release, RELEASE in docker/.env.prod
 rm -rf /tmp/bundle-$V && mkdir /tmp/bundle-$V
-git archive "$V" databricks | tar -x -C /tmp/bundle-$V
+git archive "$V" databricks data_build_tool | tar -x -C /tmp/bundle-$V
 cd /tmp/bundle-$V/databricks
 databricks bundle plan -t prod     # read it: what the deploy will add, change or delete
 databricks bundle deploy -t prod
