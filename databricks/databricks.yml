@@ -1,10 +1,10 @@
 # the workspace objects of the warehouse, as code: the schemas of an environment's catalog and its landing volumes.
-# no table: dbt owns the models, and setup_warehouse's DDL creates bronze and ctl_loads
+# no table: dbt owns the models, and the DDL creates bronze and ctl_loads (src/warehouse_setup/create_tables.sql)
 # - deployed from the dev container, from this folder: databricks bundle deploy -t dev (or prod)
 # - not the catalog: the api the bundle calls cannot create one on default storage, only sql or the ui can. the owner
 #   creates it in the ui, once per environment, with its grants
 # - the service principal owns what it deploys. the owner owns the catalog: its grants give the owner access inside
-# - its own folder, so a deploy uploads this file only, never the repo
+# - its own folder, so a deploy uploads this file and src/ only, never the repo
 # - the sign-in comes from the environment, the service principal's, and prod's host too. dev's host is written in
 #   its target: the databricks vs code extension reads it from there only
 bundle:

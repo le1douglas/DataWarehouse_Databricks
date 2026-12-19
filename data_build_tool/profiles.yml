@@ -1,6 +1,6 @@
-# every value is an environment variable, from x-databricks-env and x-dbt-env in docker/compose.yaml
+# the dev container's profile, for dbt run by hand against dev: a job's dbt task makes its own
+# - every value but the schema is an environment variable, from x-databricks-env and x-dbt-env in docker/compose.yaml
 data_build_tool:
-  # one target for every environment: each environment is its own catalog
   target: dw
   outputs:
     dw:
@@ -13,6 +13,7 @@ data_build_tool:
       auth_type: oauth
       client_id: "{{ env_var('DATABRICKS_CLIENT_ID') }}"
       client_secret: "{{ env_var('DATABRICKS_CLIENT_SECRET') }}"
-      database: "{{ env_var('DBT_CATALOG') }}" # the catalog: dev or prod
-      schema: dw # the prefix of every schema dbt creates, such as dw_silver
+      database: "{{ env_var('DBT_CATALOG') }}" # the catalog
+      # the prefix of every schema dbt creates, such as dev_dw_silver: the bundle puts dev_ in front of dev's schemas
+      schema: dev_dw
       threads: 8

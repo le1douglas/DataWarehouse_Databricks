@@ -17,7 +17,7 @@ models:
         description: The load's state now in words, such as 3 data tests failed on 21 rows, 1 file failures. Null
                     when nothing was found to describe it.
       - name: load_uri
-        description: Where the load came from, such as /Volumes/dev/dw_landing/plants_batches/2026-12-13_batches.csv.
+        description: Where the load came from, such as /Volumes/prod/dw_landing/plants_batches/2026-12-13_batches.csv.
       - name: load_recorded_at
         description: When the load reached its current state.
       - name: test_invocation_id

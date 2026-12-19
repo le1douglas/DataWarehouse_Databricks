@@ -2,7 +2,7 @@
 -- - only the runs whose stored rows carry a row_id (is_single_row): ctl_failures__load has the others
 -- - failing_value and source_value are null when field names more than one column, or none
 {#
-    the bronze tables: every brnz_ relation of dw_bronze, read when the model is compiled
+    the bronze tables: every brnz_ relation of the bronze schema, read when the model is compiled
     - a new dataset is in at the next build, nothing to add here
     - every one must have the load metadata columns, as every dataset's does: a brnz_ relation without them, such as
       a scratch copy, fails this model for every load, so scratch tables go in another schema
@@ -10,7 +10,7 @@
       this model's lineage (dbt docs, OpenMetadata)
     - empty while dbt parses
 #}
-{%- set bronze_tables = dbt_utils.get_relations_by_pattern("dw_bronze", "brnz_%") %}
+{%- set bronze_tables = dbt_utils.get_relations_by_pattern(target.schema ~ "_bronze", "brnz_%") %}
 
 with
 failures as (select * from {{ ref("ctl_failures") }}),

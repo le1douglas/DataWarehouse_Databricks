@@ -114,7 +114,7 @@ The dataset loadable on dev from a file, before any code writes one. Gate: each 
 
 Bronze is the file as sent, not the model: one column per header name.
 
-- `airflow/dags/utils/warehouse_setup/sql/create_tables.sql`: `CREATE TABLE IF NOT EXISTS dw_bronze.brnz_<dataset>`, with:
+- `databricks/src/warehouse_setup/create_tables.sql`: `CREATE TABLE IF NOT EXISTS IDENTIFIER(:schema_prefix || '_bronze.brnz_<dataset>')`, with:
   - the load metadata columns first, `row_id` and `load_id`, as the other bronze tables declare them.
   - one `STRING` column per header name, spelled as the file spells it: `ingest` refuses a header that is not these columns, each once, in any order. A row number, when the source sends one, is one of them.
   - `TBLPROPERTIES ('delta.appendOnly' = 'true')`.

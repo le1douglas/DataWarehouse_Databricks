@@ -1,6 +1,6 @@
 -- the tables python writes and dbt does not create: bronze's, which ingest fills, and ctl_loads, the loads' states
--- - run by the dag setup_warehouse before the setup build, in the environment's catalog (DBT_CATALOG), one statement
---   at a time. the schemas are the bundle's (databricks/databricks.yml)
+-- - run before the setup build. the schemas are the bundle's (databricks/databricks.yml)
+-- - the parameter schema_prefix: the catalog and the start of its schemas' names, dev.dev_dw or prod.dw
 -- - safe to run again: if not exists throughout. never create or replace: append only refuses it once the table exists
 -- - append only (delta.appendOnly): databricks refuses an update, a delete, a truncate or an overwrite, so no row is
 --   changed or removed by mistake. a drop, or turning the property off, still works: a guard against accidents, not
@@ -20,7 +20,7 @@
 --   a file placed by hand has none: nothing on databricks reads a csv row's place in the file
 -- - a dataset a web app writes: record_index the last of its columns, the row's place in the draft, 0 for the first
 --   row after the header. bronze only: staging leaves it out, ctl_failures__rows reads it to place a failure
-CREATE TABLE IF NOT EXISTS dw_bronze.brnz_journal_entries (
+CREATE TABLE IF NOT EXISTS IDENTIFIER(:schema_prefix || '_bronze.brnz_journal_entries') (
     row_id STRING NOT NULL COMMENT 'given by ingest, uuid(): see brnz_plants_batches',
     load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from the load dag',
     reading_status STRING,
@@ -48,7 +48,7 @@ TBLPROPERTIES ('delta.appendOnly' = 'true');
 -- - so a random uuid, databricks' uuid() in ingest's insert. the cost: databricks has no index, so a lookup by row_id
 --   alone reads every file of the table. adding load_id to the lookup lets it skip to the load's files
 -- - a string: databricks has no uuid type
-CREATE TABLE IF NOT EXISTS dw_bronze.brnz_plants_batches (
+CREATE TABLE IF NOT EXISTS IDENTIFIER(:schema_prefix || '_bronze.brnz_plants_batches') (
     row_id STRING NOT NULL COMMENT 'given by ingest, uuid(): unique across bronze, new on every arrival, never changed',
     load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from the load dag',
     room STRING,
@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS dw_bronze.brnz_plants_batches (
 COMMENT 'plants batches as the file sent them, all text'
 TBLPROPERTIES ('delta.appendOnly' = 'true');
 
-CREATE TABLE IF NOT EXISTS dw_bronze.brnz_grosens_readings (
+CREATE TABLE IF NOT EXISTS IDENTIFIER(:schema_prefix || '_bronze.brnz_grosens_readings') (
     row_id STRING NOT NULL COMMENT 'given by ingest, uuid(): see brnz_plants_batches',
     load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from the load dag',
     reading_status STRING,
@@ -90,12 +90,12 @@ TBLPROPERTIES ('delta.appendOnly' = 'true');
 -- - recorded_at: when the state was written, an instant. no default: the insert writes current_timestamp()
 -- - dataset, uri, content_hash: the same on every row of a load
 -- - dataset: the dataset the load belongs to, as in brnz_<dataset>
--- - uri: where the load came from, such as /Volumes/dev/dw_landing/plants_batches/...
+-- - uri: where the load came from, such as /Volumes/prod/dw_landing/plants_batches/...
 -- - content_hash: the sha256 of what arrived, such as a file's bytes. null for a bad path: no file to hash
 -- - state_description: the state in words, for people, such as 40 rows stored in bronze, or why ingest refused the
 --   file (a bad path, a duplicate, not parsable, a header that does not match bronze). null when nothing was found
 --   to describe it. an audit's failures in detail are in the ctl_failures views
-CREATE TABLE IF NOT EXISTS dw_control.ctl_loads (
+CREATE TABLE IF NOT EXISTS IDENTIFIER(:schema_prefix || '_control.ctl_loads') (
     load_id STRING NOT NULL,
     dataset STRING NOT NULL,
     state STRING NOT NULL,

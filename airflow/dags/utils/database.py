@@ -8,7 +8,7 @@ from airflow.providers.databricks.hooks.databricks_sql import DatabricksSqlHook
 from databricks.sql.client import Connection
 
 # the load metadata columns (docs/GLOSSARY.md): every bronze table declares them, the source never sends them
-# - the same list as bronze's ddl (utils/warehouse_setup/sql/create_tables.sql) and the load_metadata_columns var
+# - the same list as bronze's ddl (databricks/src/warehouse_setup/create_tables.sql) and the load_metadata_columns var
 #   (data_build_tool/dbt_project.yml)
 LOAD_METADATA_COLUMNS = ("row_id", "load_id")
 
