@@ -499,3 +499,6 @@ $RECYCLE.BIN/
 
 # NiceGUI app.storage, written in the working directory: the repo root, in dev
 .nicegui/
+
+# the local record of the Databricks AI tools install (Claude Code's databricks plugin, .claude/settings.json)
+/.databricks/
