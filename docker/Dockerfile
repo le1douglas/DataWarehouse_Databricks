@@ -8,6 +8,7 @@
 #   - made and filled by uv, mounted for the install only: no pip in the venvs
 #   - uv's cache is a cache mount: kept by the builder between builds, never in the image
 #   - the lock file is a bind mount: read by the install, never in a layer
+# - venv-databricks: the databricks jobs' python, its pytest included, on a python 3.12 of its own. dev only
 # - venv-<name>-pytest: pytest on top of a venv whose code it tests. dev only
 # - dbt-packages: the dbt packages, from packages.yml and package-lock.yml only
 # - pipeline-deps: the airflow and dbt venvs and the dbt packages, no code. dev's airflow services, with the repo mounted
@@ -24,7 +25,7 @@ FROM python:3.14-slim@sha256:a2b82f3c48559aa0a8446d9af49826b6e2b2016f4cd2afabfe6
 # - PATH: airflow and dbt from any folder, each with the python of its own venv
 # - UV_COMPILE_BYTECODE: the .pyc files written at install, as pip did, so airflow and dbt start without compiling
 # - UV_LINK_MODE copy: the cache mount is another file system, where uv's default hard links fail
-# - UV_PYTHON_DOWNLOADS never: every venv on the base image's python, never one uv downloads
+# - UV_PYTHON_DOWNLOADS never: every venv on the base image's python, never one uv downloads, but venv-databricks
 ENV PATH=/opt/venvs/airflow/bin:/opt/venvs/dbt/bin:$PATH \
     AIRFLOW_HOME=/opt/airflow \
     DBT_PROJECT_DIR=/usr/app/data_build_tool \
@@ -71,6 +72,20 @@ RUN --mount=from=uv,source=/uv,target=/bin/uv \
     --mount=type=cache,target=/root/.cache/uv \
     uv venv --python /usr/local/bin/python /opt/venvs/tools \
     && uv pip install --python /opt/venvs/tools/bin/python -r /tmp/requirements.txt
+
+# the databricks jobs' python (databricks/src/), to run and test it in the dev container as a job does
+# - python 3.12.3, the one of databricks' serverless environments: the base image has 3.14 only. uv downloads it, checked
+#   against the sha256 uv carries. the dev stage copies it to the same path, where the venv looks for it
+# - its pytest is in its own lock: the environment holds it to another version than the other venvs'
+FROM base AS venv-databricks
+ENV UV_PYTHON_DOWNLOADS=manual \
+    UV_PYTHON_INSTALL_DIR=/opt/python
+RUN --mount=from=uv,source=/uv,target=/bin/uv \
+    --mount=type=bind,source=docker/pipeline/requirements-databricks.txt,target=/tmp/requirements.txt \
+    --mount=type=cache,target=/root/.cache/uv \
+    uv python install --no-bin 3.12.3 \
+    && uv venv --managed-python --python 3.12.3 /opt/venvs/databricks \
+    && uv pip install --python /opt/venvs/databricks/bin/python -r /tmp/requirements.txt
 
 # pytest goes into each venv whose code it tests, so it can import that code: the web apps, and the dags' utils
 # - one lock per venv, compiled against that venv's lock
@@ -184,6 +199,9 @@ COPY --from=venv-airflow-pytest /opt/venvs/airflow /opt/venvs/airflow
 COPY --from=venv-dbt /opt/venvs/dbt /opt/venvs/dbt
 COPY --from=venv-webapps-pytest /opt/venvs/webapps /opt/venvs/webapps
 COPY --from=venv-tools /opt/venvs/tools /opt/venvs/tools
+# the databricks venv and its python. not on PATH: /opt/venvs/databricks/bin/python -m pytest
+COPY --from=venv-databricks /opt/python /opt/python
+COPY --from=venv-databricks /opt/venvs/databricks /opt/venvs/databricks
 COPY --from=dbt-packages /opt/dbt-packages /opt/dbt-packages
 # uv: compiles the requirements files into their lock files, and inspects a venv (uv pip list --python ...)
 COPY --from=uv /uv /uvx /usr/local/bin/

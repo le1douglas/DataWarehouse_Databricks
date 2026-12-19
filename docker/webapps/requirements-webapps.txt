@@ -27,11 +27,21 @@ bidict==0.24.1
     # via python-socketio
 certifi==2026.11.20
     # via
+    #   databricks-sdk
     #   httpcore
     #   httpx
     #   nicegui
+    #   requests
+cffi==2.1.1
+    # via cryptography
+charset-normalizer==3.5.3
+    # via requests
 click==8.5.1
     # via uvicorn
+cryptography==51.0.1
+    # via google-auth
+databricks-sdk==0.176.0
+    # via -r docker/webapps/requirements-webapps.in
 docutils==0.23.1
     # via nicegui
 fastapi==0.165.2
@@ -40,6 +50,8 @@ frozenlist==1.8.0
     # via
     #   aiohttp
     #   aiosignal
+google-auth==2.63.7
+    # via databricks-sdk
 h11==0.16.0
     # via
     #   httpcore
@@ -59,6 +71,7 @@ idna==3.21
     #   anyio
     #   httpx
     #   nicegui
+    #   requests
     #   yarl
 ifaddr==0.2.0
     # via nicegui
@@ -85,6 +98,14 @@ propcache==0.5.4
     # via
     #   aiohttp
     #   yarl
+protobuf==7.37.1
+    # via databricks-sdk
+pyasn1==0.6.5
+    # via pyasn1-modules
+pyasn1-modules==0.4.2
+    # via google-auth
+pycparser==3.12
+    # via cffi
 pydantic==2.14.4
     # via fastapi
 pydantic-core==2.50.5
@@ -105,6 +126,8 @@ python-socketio==5.19.0
     # via nicegui
 pyyaml==6.0.4
     # via uvicorn
+requests==2.34.2
+    # via databricks-sdk
 simple-websocket==1.1.0
     # via python-engineio
 starlette==1.10.0
@@ -126,6 +149,10 @@ typing-inspection==0.4.5
     # via
     #   fastapi
     #   pydantic
+urllib3==2.8.1
+    # via
+    #   databricks-sdk
+    #   requests
 uvicorn==0.56.0
     # via nicegui
 uvloop==0.23.0

@@ -37,21 +37,28 @@ function Read-Value([string]$prompt, [switch]$Secret) {
     }
 }
 
-# the databricks lines of an env file: the service principal and the sql warehouse
+# the databricks lines of an env file: the pipeline's service principal, the web apps' and the sql warehouse
 # - the names the databricks cli and sdk read; docker/compose.yaml passes them on (x-databricks-env)
+# - the web apps' have names of their own (WEBAPPS_), which docker/compose.yaml passes to them as the sdk's. it can be
+#   the same service principal: the same two values again
 # - in the workspace: the host is its url, the client id and secret the service principal's (Settings > Identity and
 #   access > Service principals), the http path the sql warehouse's (SQL Warehouses > Connection details)
 function Read-Databricks([string]$environment) {
     $hostUrl = Read-Value "databricks host for $environment, such as https://<workspace>.cloud.databricks.com"
     $clientId = Read-Value "service principal client id for $environment"
     $clientSecret = Read-Value "service principal oauth secret for $environment" -Secret
+    $webappsClientId = Read-Value "the web apps' service principal client id for $environment"
+    $webappsClientSecret = Read-Value "the web apps' service principal oauth secret for $environment" -Secret
     $httpPath = Read-Value "sql warehouse http path for $environment, such as /sql/1.0/warehouses/<id>"
     return @"
-# the databricks sign-in: one service principal and its oauth secret, and the sql warehouse dbt and airflow use
+# the databricks sign-in: the pipeline's service principal and its oauth secret, and the sql warehouse
 DATABRICKS_HOST=$hostUrl
 DATABRICKS_CLIENT_ID=$clientId
 DATABRICKS_CLIENT_SECRET=$clientSecret
 DATABRICKS_SQL_WAREHOUSE_HTTP_PATH=$httpPath
+# the web apps' sign-in: their service principal, the pipeline's or one of their own
+WEBAPPS_DATABRICKS_CLIENT_ID=$webappsClientId
+WEBAPPS_DATABRICKS_CLIENT_SECRET=$webappsClientSecret
 "@
 }
 

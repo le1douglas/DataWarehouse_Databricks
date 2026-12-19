@@ -194,8 +194,9 @@ services:
       start_period: 30s
 
   # the web apps: the NiceGUI pages a grower enters data in, one server for every web app (python/src/_shared/main.py)
-  # - they reach only airflow's rest api: no databricks credentials, no sdk. airflow moves a submitted draft to the
-  #   landing volume, and copies it back (load_dataset, restore_draft)
+  # - they reach only airflow's rest api: airflow moves a submitted draft to the landing volume, and copies it back
+  #   (load_dataset, restore_draft)
+  # - the databricks sign-in below is for the move to databricks' own rest apis: no code reads it yet
   webapps:
     build:
       context: .. # the repo root. Dockerfile.dockerignore keeps only what the images need
@@ -211,6 +212,12 @@ services:
       # only shown, the landing volume's path: the web apps never open it
       DBT_CATALOG: ${DBT_CATALOG:?set DBT_CATALOG in the env file}
       AIRFLOW_API_URL: http://airflow-api-server:8080/api/v2 # every load, lookup and reference read goes through it
+      # the web apps' own sign-in to databricks, under the names the sdk reads: lines of their own in the env file, so
+      # their service principal can be another than the pipeline's
+      DATABRICKS_HOST: ${DATABRICKS_HOST:?set DATABRICKS_HOST in the env file}
+      DATABRICKS_CLIENT_ID: ${WEBAPPS_DATABRICKS_CLIENT_ID:?set WEBAPPS_DATABRICKS_CLIENT_ID in the env file}
+      DATABRICKS_CLIENT_SECRET: ${WEBAPPS_DATABRICKS_CLIENT_SECRET:?set WEBAPPS_DATABRICKS_CLIENT_SECRET in the env file}
+      DATABRICKS_SQL_WAREHOUSE_HTTP_PATH: ${DATABRICKS_SQL_WAREHOUSE_HTTP_PATH:?set DATABRICKS_SQL_WAREHOUSE_HTTP_PATH in the env file}
     volumes:
       # the drafts, shared with the scheduler, which reads, writes and deletes them. long form: an anchor cannot go
       # inside the short one's string
