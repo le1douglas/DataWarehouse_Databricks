@@ -25,10 +25,16 @@ variables:
     description: true in prod
     default: false
 
-# no mode: development mode prefixes every resource name with [dev <user>], and the names here are fixed
+# dev is in development mode: its schemas are dev_dw_bronze and so on, its jobs [dev] <name>, next to prod's plain names
+# - the prefix must hold the deployer's name: the service principal dev. anyone else's deploy is refused
+# - the mode would let a job run 4 at a time: one, as every job here
 targets:
   dev:
     default: true
+    mode: development
+    presets:
+      name_prefix: "[dev] "
+      jobs_max_concurrent_runs: 1
     workspace:
       host: https://dbc-8b830ee2-a067.cloud.databricks.com
     variables:

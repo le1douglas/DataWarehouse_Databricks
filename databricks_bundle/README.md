@@ -44,7 +44,11 @@ A grant that already exists changes nothing, so running them again is harmless. 
 
 ## 3. Deploy the bundle (the dev container)
 
-It creates the schemas (`dw_bronze`, `dw_silver`, `dw_gold`, `dw_seeds`, `dw_control`, `dw_elementary`, `dw_landing`) and one landing volume per dataset, owned by the service principal. From this folder:
+It creates the schemas (`dw_bronze`, `dw_silver`, `dw_gold`, `dw_seeds`, `dw_control`, `dw_elementary`, `dw_landing`) and one landing volume per dataset, owned by the service principal.
+
+Those are prod's names. Dev is in development mode (`mode: development` in `databricks.yml`), which puts `dev_` in front of each schema, `dev_dw_bronze` and so on, and `[dev]` in front of each job; the volumes keep their names, in `dev_dw_landing`. Only the service principal `dev` can deploy dev: the prefix must hold the deployer's name.
+
+From this folder:
 
 Dev's from the working copy, whatever the branch:
 
