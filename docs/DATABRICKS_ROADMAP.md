@@ -9,7 +9,7 @@ This is a portfolio project on Databricks Free Edition: its limits are accepted,
 ## Handoff (for a new session)
 Read this section, then **Progress** below, then the decisions a step names. The owner lets the migration run without a stop after each step (2026-12-14), except: stop when a decided assumption breaks, when only an undocumented workaround is left, and after each phase, for a handoff. Before each handoff, add the phase's risks and what needs the owner's attention to **To review (owner)**, and name them in the closing message (owner, 2026-12-14).
 
-**Next: Phase 8.1's build**, its plan first, for the owner's review: `load_dataset` as a Lakeflow Job (2026-12-19). The five probes are done and the move from Airflow is decided (D40). Dev's schemas are new, empty and named `dev_dw_*` (Phase 8.1, "Dev's new start"), while the code still names `dw_*`: no DAG and no webapp's Submit is to be run on dev until the build changes that. Phase 8's six steps are built (2026-12-16, Progress); its check in the browser is skipped, done once at 8.1's end (owner, 2026-12-19). Databricks Apps and Lakebase are dropped. Phase 7 is done: the ERD, Power BI Desktop and the Excel daily sheet read gold in `dev`. Prod is still not deployed: its first deploy and setup wait for the first Databricks release, after Phase 8, in Phase 9. Every step on prod is the owner's.
+**Next: Phase 8.1's build**, step 1, once the owner has reviewed its plan (Phase 8.1, "The build", 2026-12-19): `load_dataset` as a Lakeflow Job first. The five probes are done and the move from Airflow is decided (D40). Dev's schemas are new, empty and named `dev_dw_*` (Phase 8.1, "Dev's new start"), while the code still names `dw_*`: no DAG and no webapp's Submit is to be run on dev until the build changes that. Phase 8's six steps are built (2026-12-16, Progress); its check in the browser is skipped, done once at 8.1's end (owner, 2026-12-19). Databricks Apps and Lakebase are dropped. Phase 7 is done: the ERD, Power BI Desktop and the Excel daily sheet read gold in `dev`. Prod is still not deployed: its first deploy and setup wait for the first Databricks release, after Phase 8, in Phase 9. Every step on prod is the owner's.
 
 **How to work** (all from the dev container, on `dev`):
 - Docs first, the vendor's page and its date in the docs; a probe in `dev` only to fill a gap. No decision codes or phase numbers in code or comments.
@@ -469,9 +469,64 @@ Goal: each DAG becomes a Lakeflow Job in the bundle, and the local webapps talk 
 - **The Databricks extension** (VS Code) signs in through the profile `dev` in the dev container's `~/.databrickscfg`, which holds the secret and is written at each rebuild from `docker/.env`'s values (`postCreateCommand`, `.devcontainer/dev/devcontainer.json`). Its "Run File as Workflow" does not deploy the bundle and runs without the job's packages: to run one task of the real job, `databricks bundle run -t dev <job> --only <task>` after a deploy.
 
 ### The build
-To plan now that the probes are done, `load_dataset` first, one step at a time, each waiting for the owner's go.
+*Planned 2026-12-19, for the owner's review.* `load_dataset` first, as it decides the path: steps 1 to 5 end at a gate, a load end to end as a job, before anything else is moved. One step at a time, each committed and waiting for the owner's go. The DAGs stop working at step 1 and their files stay, unused, until step 8, to be read while their jobs are written.
 
-Done when (proposed): Phase 8's done-when, with the webapps talking to Databricks and no Airflow.
+#### What the docs say, and what it changes (read 2026-12-19)
+- **Serverless runs Python 3.12.3,** in every environment version from 3 to 6; the DAGs run 3.14, and the version cannot be chosen apart from the environment's ([environment versions](https://docs.databricks.com/aws/en/release-notes/serverless/environment-version/)). `uuid.uuid7`, which makes the `load_id`, is 3.14's: a small function of ours makes it instead, with a test. The jobs' Python gets a 3.12 venv of its own in the dev container, `databricks`, so pytest and runs by hand use the job's version.
+- **`run_if` fits the DAG's shape.** "At least one failed" counts an upstream that never ran for a failure before it (`Upstream failed`) as failed, as Airflow's `one_failed` does; a task whose condition is not met is `Excluded`, which counts as a success downstream ([run if](https://docs.databricks.com/aws/en/jobs/run-if), updated 2026-11-13).
+- **Serverless retries a failed task on its own,** unless its auto-optimization is off ([serverless jobs](https://docs.databricks.com/aws/en/jobs/run-serverless-jobs)). A second `ingest` could write a load's rows twice: it is off, with no retries, on `ingest`, `audit` and `publish`. The state writes and the report keep their 3 retries, 30 s apart.
+- **The bundle can upload folders outside its own** (`sync.paths`, the CLI 1.31.0's schema), so `data_build_tool/` stays where it is.
+- **The lineage no longer needs dbt's compiled files,** which stay on the `audit` task's machine: `information_schema.views` gives a view's text to its owner ([views](https://docs.databricks.com/aws/en/sql/language-manual/information-schema/views), updated 2026-09-11), and the job's identity owns `stg_<dataset>`.
+- **A job parameter has no list of allowed values** (probe 4), where Airflow refused an unknown `dataset`. `ingest` refuses one without a bronze table before it builds any path from the name, so no later task sees it.
+- **A dbt task takes a task value in `--vars`** ([dbt task](https://docs.databricks.com/aws/en/jobs/tasks/dbt), updated 2026-11-13): `--vars '{"load_id": "{{tasks.ingest.values.load_id}}"}'`.
+- **A table's name can be a parameter,** `identifier(:schema || '.ctl_loads')`, in a `select`, an `insert` and a `create table` ([identifier clause](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-names-identifier-clause)). This is how the SQL takes `dev_dw_*` or `dw_*`.
+
+#### The job
+| Task | Type | Runs when | Does |
+|---|---|---|---|
+| `ingest` | Python script | first | the file to bronze, `landed` or `refused_at_ingest`; gives the `load_id` |
+| `audit` | dbt | `ingest` succeeded | `dbt deps`, `dbt build --select stg_<dataset>` |
+| `accepted` | SQL | `audit` succeeded | the state |
+| `refused` | SQL | `audit` or `accepted` failed | the state, nothing if no load is `landed` |
+| `publish` | dbt | `accepted` succeeded | `dbt deps`, `dbt build --select slvr_<dataset>+` |
+| `published` | SQL | `publish` succeeded | the state |
+| `failed` | SQL | `publish` failed | the state, nothing if no load is `accepted` |
+| `report_failures` | notebook | `published`, `refused` and `failed` are done | the report, as the notebook's exit value |
+
+`make_load_id` joins `ingest` and `move_draft` goes. What the run's own result says when a load is refused is not relied on: the webapp reads the report's `state`.
+
+#### The steps
+1. **The schemas' names, and dev set up.** dbt's sources and `ctl_failures__rows` take their schema from `target.schema`; `profiles.yml`, the dev container's alone once Airflow is gone (a dbt task makes its own), names `dev_dw`; the `timezone` var gets its default. The DDL moves to the bundle, its schemas parameters. Then, by hand from the dev container, the DDL and `dbt build --selector setup`.
+   - *Done when:* every relation exists in `dev_dw_*`, empty, and no dbt file or DDL names a `dw_*` schema outright.
+2. **The three gaps, in one throwaway run,** deleted after:
+   - Does a task value set before its task fails still reach the later tasks? `report_failures` needs the `load_id` of a file `ingest` refused. *If not:* a first task makes the `load_id`, at the price of one more start.
+   - Does a SQL file task take parameters in a file of several statements, and a `begin … end` with an error handler? Today a description that cannot be read never stops its state from being written. *If not:* the description is read by a statement of its own, or that guard goes and the retries cover it, the owner's choice.
+   - Does a notebook task find the Python modules next to it, with the job's packages? *If not:* `sys.path` is set in the notebook.
+3. **`ingest`,** with the job's file (`databricks/resources/load_dataset.job.yml`). The code moves from `airflow/dags/utils/` to `databricks/src/`, its Airflow connection replaced by `databricks-sql-connector`, signed in through the SDK, the same from the dev container and the job. Unit tests for the file name, the header, the `load_id` and the unknown dataset.
+   - *The owner's, before it:* one rebuild of the images and the dev container, which holds everything steps 3 to 6 need: the `databricks` venv with its lock (below), `databricks-sdk` in the webapps' lock, and the webapps' variables, filled in `docker/.env`.
+   - *The `databricks` venv* (`/opt/venvs/databricks`; owner, 2026-12-19) matches what the Databricks extension's "Set up Python environment" would install for serverless environment 6, the newest, which the job names too. The button itself is not used: it makes a `.venv` in the repo, outside the images and their locks, and it fails on our `pyproject.toml`, which has no `[project]`. It runs `databricks environments setup-local --serverless-version 6`, whose `--dry-run --output json` gives the list without writing anything: Python 3.12, `databricks-connect~=19.1.0` and 210 version constraints. These go into a constraints file that `requirements-databricks.in` names with `-c`, as `requirements-airflow.in` does Airflow's; the `.in` adds `databricks-sdk`, `databricks-sql-connector`, `sqlglot` and pytest. Tried (2026-12-19): they resolve together, with pytest at 8.4.2, not the 9.1.1 of the other venvs. The job installs its packages at this lock's versions. The image needs a Python 3.12 next to its 3.14.
+   - *Done when:* from the dev container, then as a job: a good file lands, and a repeated file, a wrong header, a missing file and an unknown dataset are each refused with their reason.
+4. **`audit`, `publish` and the four state writes.** The states' words move from Python (`load_descriptions.py`) to SQL. dbt's version is pinned in the job as in `requirements-dbt.in`: two places, named in a comment in each.
+   - *Done when:* a good file is `published` with its rows in gold, a bad one `refused`, and a `publish` made to fail ends `failed`.
+5. **`report_failures`,** its lineage from the staging view's text, flagged when cut at 5 MiB. Unit tests for the lineage and the grouping by record.
+   - *Done when:* the report of a published load, a refused one and one refused at ingest come back through `runs/get-output`, with the same keys as today's.
+   - ***The gate.*** The owner sees a load end to end and how long it takes. Four of the tasks start on serverless at about 30 s each (probe 1), so 3 to 4 minutes are expected, against about 2 today. If that or anything else does not hold, we stop here: only Airflow's DAGs are broken, and git has them.
+6. **The webapps.** `airflow_api.py` gives way to a Databricks client on the SDK, which renews its token and waits out a `429`; its calls block, so they run in a thread. Two parts, each with its own go:
+   - *What they read:* the rooms (a SQL statement on `ref_rooms`), whether today's file is there, and a missing draft restored, both through the Files API.
+   - *Submit:* the draft uploaded, the job started (with an `idempotency_token`, so a start can be tried again safely), and the draft deleted only once the start is confirmed. The run polled every 1 s, its tasks mapped to the dialog's steps. Today's run of a file is found among the job's runs of the day by its `landing_file_name` parameter, as the Jobs API has no such filter.
+   - *Done when:* a load submitted from a page is published, and a refused one shows its failures on its rows.
+7. **`setup_warehouse` and `reset_database` as jobs.** Setup: the guard, the DDL (SQL), `dbt build --selector setup`. Reset: in dev's target only, so prod does not have it; the guard, the drops, then setup's own tasks.
+   - *Done when:* a reset then a load work from nothing, and both jobs refuse while a load runs.
+8. **Airflow out.** The DAGs, Airflow's services, its Postgres, image, locks and volumes, `AIRFLOW_*`, and the `dbt-state` roles only the DAGs used. Then the docs: `CLAUDE.md`, the coding standards, `ADDING_A_DATASET.md`, the bundle's README, the comments that name Airflow. *The owner's:* a second rebuild, and the old containers and volumes removed.
+9. **The browser check,** against Phase 8's done-when, skipped until now.
+
+**Settled (owner, 2026-12-19):**
+- **The setup run is started with `databricks bundle run setup_warehouse`,** from the dev container after a deploy (step 7), not by the setup scripts through the Jobs API as "The flow" had it: without Airflow those scripts only start the webapps.
+- **The jobs' Python lives in `databricks/src/`,** next to the jobs that run it. The bundle's folder is renamed from `databricks_bundle/` to `databricks/`: the deployment is found by the bundle's name, so a plan after it changes nothing, and `import databricks.sdk` still finds the installed package, not the folder.
+
+**Left for Phase 9:** prod's deploy exports only `databricks/` from the tag (its README), and will need `data_build_tool/` too.
+
+Done when: Phase 8's done-when, with the webapps talking to Databricks and no Airflow.
 
 ## Phase 9 (after Phase 8): Prod
 
