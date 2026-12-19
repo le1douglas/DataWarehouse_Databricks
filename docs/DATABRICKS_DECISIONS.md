@@ -38,6 +38,7 @@ The UI's grant dialog does not offer the service principal by its display name (
 **The catalogs' grants** (owner, 2026-12-14): `ALL PRIVILEGES` to `account users` on `dev` and `prod`, and the service principal's own `ALL PRIVILEGES` on top, so the pipeline does not depend on the broad grant, which can be narrowed later without breaking it. Accepted: anyone added to the account later gets full rights on both catalogs, and the owner can write silver and gold by hand (`MODIFY`). Bronze and `ctl_loads` are still guarded by `appendOnly` (D5), and dropping a table needs its owner, the service principal.
 
 Grants: the bundle sets none. The service principal owns what it deploys (the schemas and volumes) and what dbt and setup's DDL create. The owner's access, uploading to `dw_landing` included (D8), comes from the catalogs' grant to `account users`, below; that keeps the owner's email out of the repo. No deployment `mode`: development mode prefixes every resource's name with `[dev <user>]`, and the names are fixed (D3, D19). Prod's schemas and volumes have `prevent_destroy`.
+- *Changed (owner, 2026-12-19):* dev's target is in development mode, as the bundle will deploy jobs too (D40). Its prefix is set to `[dev] `: the schemas are `dev_dw_bronze` and so on, the jobs `[dev] <name>`, and the volumes keep their names. The prefix must hold the deployer's name, so only the service principal `dev` deploys dev (D36). The mode would let a job run 4 at a time: `jobs_max_concurrent_runs: 1` keeps it at one. Prod has no mode, and plain names.
 
 It does not declare tables: dbt owns the models, and a small SQL DDL run by `setup_warehouse` creates bronze and `ctl_loads`.
 
@@ -140,6 +141,7 @@ It remains the one place that holds the images' tool versions, so `dbt`, `pytest
 
 ## D19. Schema names: dbt's default (decided, 2026-12-13)
 No `generate_schema_name` macro. dbt's default names a schema `<target schema>_<custom schema>`, so with the target schema `dw` the schemas are `dev.dw_bronze`, `dev.dw_silver`, `dev.dw_gold`, `dev.dw_control`, `dev.dw_elementary`, `dev.dw_seeds`, the same names as today, in each environment's catalog. The bundle (D4) declares the schemas under these names. One more schema, `dw_landing` (D8), is the bundle's alone: it holds the landing volumes, one per dataset, no dbt model, and follows the same naming.
+- *Changed (owner, 2026-12-19):* these are prod's names. Dev's have `dev_` in front, `dev.dev_dw_bronze` and so on, from the bundle's development mode (D4). Still no macro: dbt's default gives them with the target schema `dev_dw` in place of `dw`. The code does not do so yet: it names `dw_*`, changed in Phase 8.1's build.
 
 ## D20. What `setup_warehouse` does (decided, 2026-12-13)
 It stays, and takes over what `postgres-init` did for the warehouse.
@@ -256,6 +258,7 @@ Databricks has no table inheritance, so `brnz_load_metadata_columns` goes, with 
 
 ## D36. Sign-in: OAuth M2M with a service principal (decided, 2026-12-14)
 Airflow, dbt and the Databricks CLI sign in as one service principal, with an OAuth secret, for dev and prod alike (D3). The owner chose it over a personal access token, which Databricks calls legacy.
+- *Changed (owner, 2026-12-19):* one service principal per environment. Dev's is named `dev`; the one dev and prod shared is deleted, and prod gets its own in Phase 9. `dev` also has `MANAGE` on the `dev` catalog, granted when it took over objects it did not own.
 - **Free Edition allows it:** a workspace admin adds the service principal and generates its secret in the workspace (Settings > Identity and access > Service principals), with no account console. Done by the owner, 2026-12-14. The docs say so ([manage service principals](https://docs.databricks.com/aws/en/admin/users-groups/manage-service-principals), updated 2026-11-05; [OAuth M2M](https://docs.databricks.com/aws/en/dev-tools/auth/oauth-m2m), updated 2026-12-02), but say nothing of Free Edition.
 - **The secret has all APIs, for now.** Scopes cannot be changed after a secret is generated, and which ones the bundle needs is not documented. What the service principal may do is limited by its grants, set by the bundle (D4). Once the tools' needs are known, a scoped secret replaces it (five per service principal are allowed). The `authentication` scope is never given: a secret holding it can mint tokens of any scope ([scope modifiers](https://docs.databricks.com/aws/en/dev-tools/auth/scope-modifiers), updated 2026-11-19).
 - **It is a workspace admin:** it holds `CREATE CATALOG` on the metastore through the workspace admins group (seen 2026-12-14). Narrowing that belongs with the scoped secret and the roles question, later.
