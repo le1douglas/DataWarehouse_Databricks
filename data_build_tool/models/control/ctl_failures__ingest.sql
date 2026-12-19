@@ -1,5 +1,5 @@
--- one row per file ingest refused (airflow/dags/utils/ingestion/): a bad name, no file, a duplicate, a row with the
--- wrong number of fields, a header that does not match bronze
+-- one row per file ingest refused (databricks/src/load_dataset/ingest/): a bad name, no file, a duplicate, a row with
+-- the wrong number of fields, a header that does not match bronze
 -- - no dbt build saw it, so not on ctl_failures: the reason is in ctl_loads, written by ingest
 -- - the load columns have the names they have in ctl_failures__rows and ctl_failures__load
 with

@@ -3,11 +3,9 @@
     // new files on LF, as .gitattributes checks every text file out. VS Code on windows would make them CRLF
     "files.eol": "\n",
     // the python path of the code, for pylance:
-    // - airflow puts the dags folder on it, so the dags import utils/ from it
     // - PYTHONPATH of the images has python/src, so the web apps import their packages from it
     // - a databricks job's script imports the modules of its own folder
     "python.analysis.extraPaths": [
-        "airflow/dags",
         "python/src",
         "databricks/src/load_dataset/ingest"
     ],

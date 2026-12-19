@@ -1,6 +1,6 @@
 -- one row per load, its latest row in ctl_loads: its current state
 -- - ctl_loads is append only, one row per state
--- - read by the load dag (airflow/dags/utils/control/sql) and by ctl_failures
+-- - read by the job load_dataset (databricks/src/load_dataset/) and by ctl_failures
 with
 loads as (select * from {{ source("control", "ctl_loads") }})
 

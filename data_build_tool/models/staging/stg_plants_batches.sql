@@ -4,7 +4,7 @@
 -- - dates from dd/mm/yyyy to yyyy-mm-dd
 -- anything else fails a data test
 with
--- the load airflow names only, so every data test judges it alone
+-- the load the job names only, so every data test judges it alone
 select_load as (
     select *
     from {{ source("bronze", "brnz_plants_batches") }}

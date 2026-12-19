@@ -5,7 +5,7 @@
 -- date_time is taken with the offset the csv sends, such as +01:00: one without fails not_null
 -- anything else is an upstream fault and fails a data test
 with
--- the load airflow names only, so every data test judges it alone
+-- the load the job names only, so every data test judges it alone
 select_load as (
     select *
     from {{ source("bronze", "brnz_journal_entries") }}

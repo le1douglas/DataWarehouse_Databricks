@@ -1,4 +1,4 @@
-# setup: every relation of the project, built by the dag setup_warehouse on a new catalog and after a seed or model
+# setup: every relation of the project, built by the job setup_warehouse on a new catalog and after a seed or model
 # changes
 # - no load is open, so silver and gold are created empty and the datasets can load in any order
 selectors:

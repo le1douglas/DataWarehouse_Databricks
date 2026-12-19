@@ -12,8 +12,9 @@
 -- the data as the source sent it:
 -- - all strings and nullable: every rule is a dbt data test, which reports the row instead of failing the insert
 -- - first the load metadata columns (docs/GLOSSARY.md), which every bronze table declares and the source never sends:
---   the same list as LOAD_METADATA_COLUMNS (airflow/dags/utils/database.py) and the load_metadata_columns var
---   (data_build_tool/dbt_project.yml). ctl_failures__rows reads them from every brnz_ table, found by its name
+--   the same list as LOAD_METADATA_COLUMNS (databricks/src/load_dataset/ingest/ingest_file.py) and the
+--   load_metadata_columns var (data_build_tool/dbt_project.yml). ctl_failures__rows reads them from every brnz_
+--   table, found by its name
 -- - then the dataset's columns, the ones its source sends. a dataset a web app writes: reading_status the first of
 --   them, so the first of the file's (CLAUDE.md, Data rules)
 -- - no row number of the pipeline's: a row's place is the source's to give, as a column of its own, when it has one.
@@ -22,7 +23,7 @@
 --   row after the header. bronze only: staging leaves it out, ctl_failures__rows reads it to place a failure
 CREATE TABLE IF NOT EXISTS IDENTIFIER(:schema_prefix || '_bronze.brnz_journal_entries') (
     row_id STRING NOT NULL COMMENT 'given by ingest, uuid(): see brnz_plants_batches',
-    load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from the load dag',
+    load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from ingest',
     reading_status STRING,
     date_time STRING,
     device STRING,
@@ -50,7 +51,7 @@ TBLPROPERTIES ('delta.appendOnly' = 'true');
 -- - a string: databricks has no uuid type
 CREATE TABLE IF NOT EXISTS IDENTIFIER(:schema_prefix || '_bronze.brnz_plants_batches') (
     row_id STRING NOT NULL COMMENT 'given by ingest, uuid(): unique across bronze, new on every arrival, never changed',
-    load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from the load dag',
+    load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from ingest',
     room STRING,
     strain STRING,
     pp_number STRING,
@@ -64,7 +65,7 @@ TBLPROPERTIES ('delta.appendOnly' = 'true');
 
 CREATE TABLE IF NOT EXISTS IDENTIFIER(:schema_prefix || '_bronze.brnz_grosens_readings') (
     row_id STRING NOT NULL COMMENT 'given by ingest, uuid(): see brnz_plants_batches',
-    load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from the load dag',
+    load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from ingest',
     reading_status STRING,
     date_time STRING,
     room STRING,
@@ -82,11 +83,11 @@ TBLPROPERTIES ('delta.appendOnly' = 'true');
 -- one row per state a load reaches (landed, accepted or refused, published or failed), append only:
 -- - refused_at_ingest instead of landed: a file ingest refused, its only row, no rows in bronze
 -- - its current state is its latest row
--- - written only by airflow (airflow/dags/utils/control/ctl_loads.py): a load's dbt build gets the load_id from
---   airflow, never reads it
+-- - written only by the job load_dataset (databricks/src/load_dataset/): a load's dbt build gets the load_id from
+--   the job, never reads it
 -- - read by the ctl_failures views (data_build_tool/models/control), to name the load of each failure
--- - a load reaches each state once, (load_id, state). databricks enforces no key, so airflow writes a state only after
---   the one before it
+-- - a load reaches each state once, (load_id, state). databricks enforces no key, so the job writes a state only
+--   after the one before it
 -- - recorded_at: when the state was written, an instant. no default: the insert writes current_timestamp()
 -- - dataset, uri, content_hash: the same on every row of a load
 -- - dataset: the dataset the load belongs to, as in brnz_<dataset>
@@ -104,5 +105,5 @@ CREATE TABLE IF NOT EXISTS IDENTIFIER(:schema_prefix || '_control.ctl_loads') (
     content_hash STRING,
     state_description STRING
 )
-COMMENT 'one row per state a load reaches, written only by airflow'
+COMMENT 'one row per state a load reaches, written only by the job load_dataset'
 TBLPROPERTIES ('delta.appendOnly' = 'true');

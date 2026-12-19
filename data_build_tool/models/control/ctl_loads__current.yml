@@ -2,7 +2,7 @@
 models:
   - name: ctl_loads__current
     description: One row per load, its latest row in ctl_loads, which is append only, one row per state. The load's
-                current state, read by the load DAG and by the ctl_failures views.
+                current state, read by the job load_dataset and by the ctl_failures views.
     columns:
       - name: load_id
         description: The load, as in ctl_loads.

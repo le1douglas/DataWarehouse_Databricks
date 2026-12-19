@@ -1,5 +1,6 @@
 {#
-    the where condition of staging: the rows of the load airflow names, --vars '{load_id: <uuid>}' (load_dataset.py)
+    the where condition of staging: the rows of the load the job load_dataset names,
+    --vars '{load_id: <uuid>}' (databricks/resources/load_dataset.job.yml)
     - without the var, no row: parse, docs and the setup build need no load, and leave staging empty
     - the var must be a uuid: it is written into the sql
     - use: where {{ is_selected_load() }}

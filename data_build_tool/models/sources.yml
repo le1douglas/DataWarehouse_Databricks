@@ -17,7 +17,7 @@ sources:
                      submission. Written by the grosens_readings web app.
   - name: control
     schema: "{{ target.schema }}_control"
-    description: The state of the pipeline, written only by Airflow (airflow/dags/utils/control/ctl_loads.py).
+    description: The state of the pipeline, written only by the job load_dataset (databricks/src/load_dataset/).
     tables:
       # read only by ctl_loads__current and ctl_failures__ingest: nothing in a load's build reads it
       - name: ctl_loads

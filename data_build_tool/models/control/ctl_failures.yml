@@ -3,7 +3,7 @@ models:
   - name: ctl_failures
     description: One row per test run of a load that did not pass, with the columns ctl_failures__rows and
                 ctl_failures__load share. Built on Elementary's tables and ctl_loads__current. A run belongs to a load
-                through the load_id var Airflow passes to dbt, so a setup build or a hand run is not
+                through the load_id var the job load_dataset passes to dbt, so a setup build or a hand run is not
                 here.
     columns:
       - name: elementary_test_results_id
