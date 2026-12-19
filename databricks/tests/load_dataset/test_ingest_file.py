@@ -37,14 +37,22 @@ def test_check_header_refuses_and_says_why(header, reason):
         ingest_file.check_header(["room", "strain"], "plants_batches", header)
 
 
+class SparkWithoutTables:
+    # every query finds nothing
+    def sql(self, text, args):
+        return self
+
+    def collect(self):
+        return []
+
+
 def test_ingest_refuses_an_unknown_dataset_before_it_makes_a_path(monkeypatch):
     recorded = []
-    monkeypatch.setattr(ingest_file, "get_bronze_column_names", lambda *_: [])
     monkeypatch.setattr(ingest_file.landing, "get_path", lambda *_: pytest.fail("a path was made"))
     monkeypatch.setattr(ingest_file.ctl_loads, "insert_load", lambda _, *values: recorded.append(values))
 
     with pytest.raises(RefusedAtIngest, match="unknown dataset '../x'"):
-        ingest_file.ingest(None, "dev.dev", "../x", "a-load", "a.csv")
+        ingest_file.ingest(SparkWithoutTables(), "dev.dev", "../x", "a-load", "a.csv")
 
     reason = "unknown dataset '../x': no bronze table brnz_../x"
     assert recorded == [("dev.dev", "a-load", "../x", "refused_at_ingest", "a.csv", None, reason)]

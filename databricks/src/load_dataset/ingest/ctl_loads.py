@@ -1,16 +1,16 @@
 # a load's first row in ctl_loads, landed or refused_at_ingest, and the loads a file had before
 # - append only: one row per state, the load's current state is its latest row (ctl_loads__current)
 # - the states after landed are written by the job's sql tasks
-from databricks.sql.client import Connection
+from pyspark.sql import Row, SparkSession
 
-from warehouse import query, read_query
+from queries import read_query
 
 _INSERT_LOAD = read_query("insert_load")
 _LOADS_NOT_FAILED = read_query("loads_not_failed")
 
 
 def insert_load(
-    connection: Connection,
+    spark: SparkSession,
     schema_prefix: str,
     load_id: str,
     dataset: str,
@@ -21,10 +21,9 @@ def insert_load(
 ) -> None:
     # - content_hash: none when there was no file to hash
     # - state_description: the rows landed, or why ingest refused the file
-    query(
-        connection,
+    spark.sql(
         _INSERT_LOAD,
-        {
+        args={
             "schema_prefix": schema_prefix,
             "load_id": load_id,
             "dataset": dataset,
@@ -36,6 +35,6 @@ def insert_load(
     )
 
 
-def read_loads_not_failed(connection: Connection, schema_prefix: str, content_hash: str) -> list[dict[str, str]]:
+def read_loads_not_failed(spark: SparkSession, schema_prefix: str, content_hash: str) -> list[Row]:
     # the loads of a file, by its content_hash, that reached bronze and did not fail: each its load_id and current state
-    return query(connection, _LOADS_NOT_FAILED, {"schema_prefix": schema_prefix, "content_hash": content_hash})
+    return spark.sql(_LOADS_NOT_FAILED, args={"schema_prefix": schema_prefix, "content_hash": content_hash}).collect()

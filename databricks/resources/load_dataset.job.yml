@@ -23,10 +23,10 @@ resources:
         - environment_key: python
           spec:
             environment_version: "6"
-            # the versions of docker/pipeline/requirements-databricks.txt, the dev container's: they move together
+            # the version in docker/pipeline/requirements-databricks.txt, the dev container's: they move together.
+            # spark is the environment's own
             dependencies:
               - databricks-sdk==0.178.0
-              - databricks-sql-connector==4.11.0
 
       tasks:
         # the file to bronze, landed or refused_at_ingest. its load_id is a task value, set before anything can fail
@@ -40,8 +40,6 @@ resources:
             parameters:
               - --schema-prefix
               - ${var.schema_prefix}
-              - --warehouse-id
-              - ${var.warehouse_id}
               - --dataset
               - "{{job.parameters.dataset}}"
               - --landing-file-name

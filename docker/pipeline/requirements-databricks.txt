@@ -24,10 +24,6 @@ databricks-sdk==0.178.0
     #   -c docker/pipeline/constraints-databricks.txt
     #   -r docker/pipeline/requirements-databricks.in
     #   databricks-connect
-databricks-sql-connector==4.11.0
-    # via -r docker/pipeline/requirements-databricks.in
-et-xmlfile==2.0.0
-    # via openpyxl
 google-auth==2.53.0
     # via
     #   -c docker/pipeline/constraints-databricks.txt
@@ -54,19 +50,11 @@ iniconfig==2.1.0
     # via
     #   -c docker/pipeline/constraints-databricks.txt
     #   pytest
-lz4==4.4.5
-    # via databricks-sql-connector
 numpy==2.3.5
     # via
     #   -c docker/pipeline/constraints-databricks.txt
     #   databricks-connect
     #   pandas
-oauthlib==3.2.2
-    # via
-    #   -c docker/pipeline/constraints-databricks.txt
-    #   databricks-sql-connector
-openpyxl==3.1.5
-    # via databricks-sql-connector
 packaging==25.0
     # via
     #   -c docker/pipeline/constraints-databricks.txt
@@ -76,7 +64,6 @@ pandas==2.3.3
     # via
     #   -c docker/pipeline/constraints-databricks.txt
     #   databricks-connect
-    #   databricks-sql-connector
 pluggy==1.5.0
     # via
     #   -c docker/pipeline/constraints-databricks.txt
@@ -103,8 +90,6 @@ pyasn1-modules==0.4.2
     # via
     #   -c docker/pipeline/constraints-databricks.txt
     #   google-auth
-pybreaker==1.4.1
-    # via databricks-sql-connector
 pycparser==2.23
     # via
     #   -c docker/pipeline/constraints-databricks.txt
@@ -113,10 +98,6 @@ pygments==2.19.2
     # via
     #   -c docker/pipeline/constraints-databricks.txt
     #   pytest
-pyjwt==2.10.1
-    # via
-    #   -c docker/pipeline/constraints-databricks.txt
-    #   databricks-sql-connector
 pytest==8.4.2
     # via
     #   -c docker/pipeline/constraints-databricks.txt
@@ -124,7 +105,6 @@ pytest==8.4.2
 python-dateutil==2.9.0.post0
     # via
     #   -c docker/pipeline/constraints-databricks.txt
-    #   databricks-sql-connector
     #   pandas
 pytz==2025.2
     # via
@@ -134,7 +114,6 @@ requests==2.32.5
     # via
     #   -c docker/pipeline/constraints-databricks.txt
     #   databricks-sdk
-    #   databricks-sql-connector
 setuptools==80.9.0
     # via
     #   -c docker/pipeline/constraints-databricks.txt
@@ -146,8 +125,6 @@ six==1.17.0
     #   python-dateutil
 sqlglot==30.41.0
     # via -r docker/pipeline/requirements-databricks.in
-thrift==0.25.0
-    # via databricks-sql-connector
 typing-extensions==4.15.0
     # via
     #   -c docker/pipeline/constraints-databricks.txt
@@ -160,7 +137,6 @@ urllib3==2.5.0
     # via
     #   -c docker/pipeline/constraints-databricks.txt
     #   databricks-sdk
-    #   databricks-sql-connector
     #   requests
 zstandard==0.25.0
     # via

@@ -4,13 +4,11 @@
 # - a job installs its own packages, at this lock's versions: one that moves here moves in the job's file too
 # the versions of serverless environment 6
 -c constraints-databricks.txt
-# what the databricks cli installs to match that environment (environments setup-local)
+# what the databricks cli installs to match that environment (environments setup-local): spark, which runs the queries
 databricks-connect~=19.1.0
 # the files of the landing volumes (Files API) and the sign-in, WorkspaceClient()
 # - 0.163.0 or later: from it the sdk finds the Files API's host in the workspace's endpoint list
 databricks-sdk>=0.163.0
-# the queries on the sql warehouse
-databricks-sql-connector
 # the failures report: which columns of the file a staging column comes from (column level lineage)
 sqlglot
 # the tests of databricks/src/. here, not in requirements-pytest.in: environment 6 holds pytest to another version
