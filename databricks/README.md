@@ -8,6 +8,7 @@ How a catalog, `dev` or `prod`, is made ready for the pipeline: once per environ
 | 2. Grant the catalog | the owner | the workspace's SQL editor |
 | 3. Deploy the bundle | anyone in the dev container | `databricks bundle deploy` |
 | 4. Check the connections | the dev container, then Windows | `dbt debug` |
+| 5. Make the tables | anyone in the dev container | the job `setup_warehouse` |
 
 ## 1. Create the catalog (the UI)
 
@@ -95,3 +96,21 @@ docker compose -f docker/compose.yaml -f docker/compose.prod.yaml --env-file doc
 ```
 
 Both end with `All checks passed!`.
+
+## 5. Make the tables (the job `setup_warehouse`)
+
+It creates every relation of the warehouse, empty: the tables Python writes (bronze's and `ctl_loads`), then the seeds, every dbt model and Elementary's tables. In a catalog that has them already it keeps the loaded data. From this folder, after the deploy:
+
+```bash
+databricks bundle run -t dev setup_warehouse
+```
+
+Run it again after a seed or a model changes: deploy first, as the job runs the deployed copy of the dbt project.
+
+Dev only, the job `reset_database` drops every table and view of the `dev_` schemas, then does what `setup_warehouse` does. All loaded data is lost, bronze and `ctl_loads` too; the schemas and the landing volumes stay, with their files:
+
+```bash
+databricks bundle run -t dev reset_database
+```
+
+Both fail at once while a run of `load_dataset` is queued or running. They do not see a load started after that check, nor each other: run one at a time, and start no load meanwhile.
