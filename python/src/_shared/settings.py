@@ -22,8 +22,8 @@ AIRFLOW_API_URL = os.environ["AIRFLOW_API_URL"]
 
 def get_landing_folder(dataset: str) -> str:
     """The dataset's landing volume, where Airflow puts a submitted file and its load reads it, such as
-    /Volumes/dev/dw_landing/grosens_readings: shown, never opened here."""
-    return f"/Volumes/{CATALOG}/dw_landing/{dataset}"
+    /Volumes/dev/dev_landing/grosens_readings: shown, never opened here."""
+    return f"/Volumes/{CATALOG}/{CATALOG}_landing/{dataset}"
 
 
 def get_submitted_file_name(draft_name: str, day: str) -> str:

@@ -25,8 +25,10 @@ variables:
     description: true in prod
     default: false
 
-# dev is in development mode: its schemas are dev_dw_bronze and so on, its jobs [dev] <name>, next to prod's plain names
-# - the prefix must hold the deployer's name: the service principal dev. anyone else's deploy is refused
+# each target's name_prefix puts the environment in front of every schema and job: dev_bronze and [dev] <name>,
+# prod_bronze and [prod] <name>. the volumes keep their names
+# - dev is in development mode, which wants the deployer's name in the prefix: the service principal dev. anyone
+#   else's deploy is refused
 # - the mode would let a job run 4 at a time: one, as every job here
 targets:
   dev:
@@ -40,53 +42,55 @@ targets:
     variables:
       catalog: dev
   prod:
+    presets:
+      name_prefix: "[prod] "
     variables:
       catalog: prod
       prevent_destroy: true
 
 resources:
-  # dbt's schemas, under dbt's default names: the target schema dw, then the model's. dbt creates one that is
-  # missing, but they are declared here so that a deploy alone gives a complete, empty environment
+  # dbt's schemas, under dbt's default names: the target's schema, dev or prod, then the model's. dbt creates one
+  # that is missing, but they are declared here so that a deploy alone gives a complete, empty environment
   schemas:
-    dw_bronze:
-      name: dw_bronze
+    bronze:
+      name: bronze
       catalog_name: ${var.catalog}
       comment: the raw data as it arrived, append only, and staging's views
       lifecycle:
         prevent_destroy: ${var.prevent_destroy}
-    dw_silver:
-      name: dw_silver
+    silver:
+      name: silver
       catalog_name: ${var.catalog}
       comment: each dataset's rows that passed their data tests, and the ref views
       lifecycle:
         prevent_destroy: ${var.prevent_destroy}
-    dw_gold:
-      name: dw_gold
+    gold:
+      name: gold
       catalog_name: ${var.catalog}
       comment: the data model, for the readers
       lifecycle:
         prevent_destroy: ${var.prevent_destroy}
-    dw_seeds:
-      name: dw_seeds
+    seeds:
+      name: seeds
       catalog_name: ${var.catalog}
       comment: reference data kept by hand, as dbt seeds
       lifecycle:
         prevent_destroy: ${var.prevent_destroy}
-    dw_control:
-      name: dw_control
+    control:
+      name: control
       catalog_name: ${var.catalog}
       comment: the loads and their states (ctl_loads, append only), and what failed in each
       lifecycle:
         prevent_destroy: ${var.prevent_destroy}
-    dw_elementary:
-      name: dw_elementary
+    elementary:
+      name: elementary
       catalog_name: ${var.catalog}
       comment: elementary's tables, every test result of every run
       lifecycle:
         prevent_destroy: ${var.prevent_destroy}
     # the bundle's alone: no dbt model. one volume per dataset, named after it
-    dw_landing:
-      name: dw_landing
+    landing:
+      name: landing
       catalog_name: ${var.catalog}
       comment: the files to load, one volume per dataset. a file stays where it was put, loaded or refused
       lifecycle:
@@ -97,24 +101,24 @@ resources:
     plants_batches:
       name: plants_batches
       catalog_name: ${var.catalog}
-      schema_name: ${resources.schemas.dw_landing.name}
+      schema_name: ${resources.schemas.landing.name}
       volume_type: MANAGED
-      comment: plants_batches' files, /Volumes/<catalog>/dw_landing/plants_batches/<file_name>
+      comment: plants_batches' files, /Volumes/<catalog>/<catalog>_landing/plants_batches/<file_name>
       lifecycle:
         prevent_destroy: ${var.prevent_destroy}
     journal_entries:
       name: journal_entries
       catalog_name: ${var.catalog}
-      schema_name: ${resources.schemas.dw_landing.name}
+      schema_name: ${resources.schemas.landing.name}
       volume_type: MANAGED
-      comment: journal_entries' files, /Volumes/<catalog>/dw_landing/journal_entries/<file_name>
+      comment: journal_entries' files, /Volumes/<catalog>/<catalog>_landing/journal_entries/<file_name>
       lifecycle:
         prevent_destroy: ${var.prevent_destroy}
     grosens_readings:
       name: grosens_readings
       catalog_name: ${var.catalog}
-      schema_name: ${resources.schemas.dw_landing.name}
+      schema_name: ${resources.schemas.landing.name}
       volume_type: MANAGED
-      comment: grosens_readings' files, /Volumes/<catalog>/dw_landing/grosens_readings/<file_name>
+      comment: grosens_readings' files, /Volumes/<catalog>/<catalog>_landing/grosens_readings/<file_name>
       lifecycle:
         prevent_destroy: ${var.prevent_destroy}

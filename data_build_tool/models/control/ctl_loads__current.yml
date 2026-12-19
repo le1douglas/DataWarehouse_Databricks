@@ -14,7 +14,7 @@ models:
         description: The current state in words, such as 40 rows stored in bronze, or why ingest refused the file.
                     Null when nothing was found to describe it.
       - name: uri
-        description: Where the load came from, such as /Volumes/prod/dw_landing/plants_batches/2026-12-13_batches.csv.
+        description: Where the load came from, such as /Volumes/prod/prod_landing/plants_batches/2026-12-13_batches.csv.
       - name: content_hash
         description: The sha256 of what arrived. Null for a bad path, where there was no file to hash.
       - name: recorded_at

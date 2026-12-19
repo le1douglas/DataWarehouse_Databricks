@@ -22,7 +22,7 @@ Open:
 
 ## The file
 
-- **Samples**: none from a source: the web app writes the file. The test files of 2026-12-09 were in the old user files folder (`test_*.csv`, never in git), described in the log; a new test file goes into `dev`'s landing volume, `/Volumes/dev/dw_landing/grosens_readings/`.
+- **Samples**: none from a source: the web app writes the file. The test files of 2026-12-09 were in the old user files folder (`test_*.csv`, never in git), described in the log; a new test file goes into `dev`'s landing volume, `/Volumes/dev/dev_landing/grosens_readings/`.
 - **Who writes it**: a program of ours, the grosens_readings web app. A person reads the values off GroSens and types them in, the same kind of user as the drip and drain web app's. Anything off is an upstream fault, refused.
 - **Format**: a csv with a header row, `,`, UTF-8, `"` as quote.
 - **How it arrives**: Submit starts the load through Airflow's API, whose first task moves the draft to the landing volume as `grosens_readings/<yyyy-mm-dd>-grosens.csv`, overwriting the day's file.
@@ -149,7 +149,7 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 - Takes the moment once, which names the file and is every row's `date_time`.
 - Asks the landing volume, through Airflow (`find_landing_file`), whether the day's file is there: then the question first (Replace or Cancel).
 - Makes the draft ready (`prepare_for_submit(moment)`): every row `measured` or `skipped` from its values, `date_time` the moment on every row, every value left empty `n.a`.
-- Starts the load with `{dataset, draft, landing_file_name}`: its first task copies the draft as it is to `/Volumes/<catalog>/dw_landing/grosens_readings/<yyyy-mm-dd>-grosens.csv`, overwriting the day's file, checks its size, then deletes the draft. The shared rule, `<yyyy-mm-dd>-<draft name>.csv` (`get_submitted_file_name`).
+- Starts the load with `{dataset, draft, landing_file_name}`: its first task copies the draft as it is to `/Volumes/<catalog>/<catalog>_landing/grosens_readings/<yyyy-mm-dd>-grosens.csv`, overwriting the day's file, checks its size, then deletes the draft. The shared rule, `<yyyy-mm-dd>-<draft name>.csv` (`get_submitted_file_name`).
 - What Submit does is the shared `SubmitFlow` (`_shared/ui/submit_flow.py`), the same for every web app. The load in the load dialog, "Sending the file" its first step, read from Airflow by the page every 2 seconds until it ends. A page that opens reads the latest load of today's file: running, it follows it; refused, its failures shown again. A Submit while a load of the file runs follows it, nothing started.
 - Published: the dialog says so, with the rows replaced, and Done closes it.
 - Refused: the load's failures of the file above the grid, its failures of rows on the grid's cells, each row found by its `record_index`. Fixed in place, then submitted again.

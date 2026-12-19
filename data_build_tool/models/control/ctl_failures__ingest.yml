@@ -11,9 +11,9 @@ models:
       - name: load_state_description
         description: Why ingest refused the file, such as a name that is not a bare file name, no such file, the same
                     file loaded before, a row with the wrong number of fields, or a header that does not match
-                    dw_bronze.brnz_plants_batches, with the missing and extra columns.
+                    bronze.brnz_plants_batches, with the missing and extra columns.
       - name: load_uri
-        description: Where the file came from, such as /Volumes/prod/dw_landing/plants_batches/2026-12-13_batches.csv.
+        description: Where the file came from, such as /Volumes/prod/prod_landing/plants_batches/2026-12-13_batches.csv.
                     For a bad path, the path asked for, where no file was.
       - name: load_recorded_at
         description: When ingest refused the file.

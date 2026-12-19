@@ -127,10 +127,10 @@ Nothing else knows the dataset yet: `load_dataset` lists the datasets from the s
 
 ### 2.2 Landing volume
 
-Where the files are dropped: a volume named after the dataset, `/Volumes/<catalog>/dw_landing/<dataset>/`, in each environment's catalog. A file stays there, loaded or refused. A web app's Submit puts its file there too, through Airflow (3.2).
+Where the files are dropped: a volume named after the dataset, `/Volumes/<catalog>/<catalog>_landing/<dataset>/`, in each environment's catalog. A file stays there, loaded or refused. A web app's Submit puts its file there too, through Airflow (3.2).
 
 - `databricks/databricks.yml`: the volume, under `volumes`, as `plants_batches`' is. Then a deploy from the dev container (`databricks/README.md`, step 3): `dev` now, `prod` with the release.
-- A file gets there through the workspace's UI (Catalog, the volume, Upload to this volume) or from the dev container: `databricks fs cp <file> dbfs:/Volumes/dev/dw_landing/<dataset>/<file>`.
+- A file gets there through the workspace's UI (Catalog, the volume, Upload to this volume) or from the dev container: `databricks fs cp <file> dbfs:/Volumes/dev/dev_landing/<dataset>/<file>`.
 - The `landing_file_name` of a load is the file's name alone. `ingest` refuses a name with a `/`, a `\`, a glob character (`* ? [ ] { }`), or one that starts with `_` or `.`, which Databricks reads as an empty file.
 
 ### 2.3 Reference data
@@ -192,11 +192,11 @@ From here on the dataset is in the dropdown of `load_dataset`, from the next par
       -H 'Content-Type: application/json' -d '{"logical_date": null}'
   ```
 
-- Done when the run succeeds and `dw_bronze.stg_<dataset>` and `dw_silver.slvr_<dataset>` exist, empty.
+- Done when the run succeeds and `bronze.stg_<dataset>` and `silver.slvr_<dataset>` exist, empty.
 
 ### 2.7 Test loads on dev
 
-One load at a time, each a file in `/Volumes/dev/dw_landing/<dataset>/`. The files are written by a script from the good sample, one bad value per row of the form's rules table, and a loop runs each load and waits for it. Both live in the scratchpad until tests are allowed (`docs/REMINDERS.md`, the test helpers).
+One load at a time, each a file in `/Volumes/dev/dev_landing/<dataset>/`. The files are written by a script from the good sample, one bad value per row of the form's rules table, and a loop runs each load and waits for it. Both live in the scratchpad until tests are allowed (`docs/REMINDERS.md`, the test helpers).
 
 ```bash
 curl -s -X POST "$AIRFLOW_API_URL/dags/load_dataset/dagRuns" -H 'Content-Type: application/json' \
@@ -214,10 +214,10 @@ curl -s -X POST "$AIRFLOW_API_URL/dags/load_dataset/dagRuns" -H 'Content-Type: a
 | the real bad files from intake | `refused`, for the reasons expected | all three |
 
 ```sql
-select load_id, dataset, state, state_description from dw_control.ctl_loads__current order by recorded_at desc limit 5;
+select load_id, dataset, state, state_description from dev.dev_control.ctl_loads__current order by recorded_at desc limit 5;
 
 select row_id, field, source_value, test_status, test_description
-from dw_control.ctl_failures__rows
+from dev.dev_control.ctl_failures__rows
 where load_id = '<uuid>'
 order by row_id;
 ```
@@ -318,7 +318,7 @@ What reads the new gold models from outside the dataset. Gate: your sheets and r
 
 ### 6.3 First load on prod
 
-The first real file in `/Volumes/prod/dw_landing/<dataset>/` (or the first Submit from prod's web app), then `load_dataset` in prod's Airflow, and its state in `ctl_loads__current`.
+The first real file in `/Volumes/prod/prod_landing/<dataset>/` (or the first Submit from prod's web app), then `load_dataset` in prod's Airflow, and its state in `ctl_loads__current`.
 
 ## Not covered yet
 

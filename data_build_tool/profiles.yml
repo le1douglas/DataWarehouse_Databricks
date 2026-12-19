@@ -14,6 +14,6 @@ data_build_tool:
       client_id: "{{ env_var('DATABRICKS_CLIENT_ID') }}"
       client_secret: "{{ env_var('DATABRICKS_CLIENT_SECRET') }}"
       database: "{{ env_var('DBT_CATALOG') }}" # the catalog
-      # the prefix of every schema dbt creates, such as dev_dw_silver: the bundle puts dev_ in front of dev's schemas
-      schema: dev_dw
+      # the prefix of every schema dbt creates, such as dev_silver: the same as the bundle's name_prefix for dev
+      schema: dev
       threads: 8

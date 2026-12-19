@@ -1,7 +1,7 @@
 
 sources:
   # each source is named after its layer. its schema has the environment's prefix, from the target's schema:
-  # dev_dw_bronze in dev, dw_bronze in prod
+  # dev_bronze or prod_bronze
   - name: bronze
     schema: "{{ target.schema }}_bronze"
     description: The main source of data. The store of all raw data, exactly as received from the sources, one table per source.

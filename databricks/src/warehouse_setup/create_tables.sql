@@ -1,6 +1,6 @@
 -- the tables python writes and dbt does not create: bronze's, which ingest fills, and ctl_loads, the loads' states
 -- - run before the setup build. the schemas are the bundle's (databricks/databricks.yml)
--- - the parameter schema_prefix: the catalog and the start of its schemas' names, dev.dev_dw or prod.dw
+-- - the parameter schema_prefix: the catalog and the start of its schemas' names, dev.dev or prod.prod
 -- - safe to run again: if not exists throughout. never create or replace: append only refuses it once the table exists
 -- - append only (delta.appendOnly): databricks refuses an update, a delete, a truncate or an overwrite, so no row is
 --   changed or removed by mistake. a drop, or turning the property off, still works: a guard against accidents, not
@@ -90,7 +90,7 @@ TBLPROPERTIES ('delta.appendOnly' = 'true');
 -- - recorded_at: when the state was written, an instant. no default: the insert writes current_timestamp()
 -- - dataset, uri, content_hash: the same on every row of a load
 -- - dataset: the dataset the load belongs to, as in brnz_<dataset>
--- - uri: where the load came from, such as /Volumes/prod/dw_landing/plants_batches/...
+-- - uri: where the load came from, such as /Volumes/prod/prod_landing/plants_batches/...
 -- - content_hash: the sha256 of what arrived, such as a file's bytes. null for a bad path: no file to hash
 -- - state_description: the state in words, for people, such as 40 rows stored in bronze, or why ingest refused the
 --   file (a bad path, a duplicate, not parsable, a header that does not match bronze). null when nothing was found

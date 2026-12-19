@@ -1,7 +1,7 @@
 """The steps of a load of a file, from the states of its run of load_dataset and of the run's tasks: what a page shows
 while the load runs.
 
-- read from Airflow's task states, not from dw_control.ctl_loads: the webapps never read the database, and ctl_loads
+- read from Airflow's task states, not from control.ctl_loads: the webapps never read the database, and ctl_loads
   has no state for a step still running or a load still queued
 - a step done is its ctl_loads state written: ingest lands the load in the same transaction as its rows, accepted and
   published raise when their row is not there

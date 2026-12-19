@@ -16,7 +16,7 @@ from _shared.core.warehouse.load_step import LoadStep, read_load_steps
 DAG = AirflowDag("load_dataset")
 # the task whose XCom return_value is the load's report
 REPORT_TASK_ID = "report_failures"
-# the state of a load that reached silver and gold (dw_control.ctl_loads)
+# the state of a load that reached silver and gold (control.ctl_loads)
 PUBLISHED_STATE = "published"
 
 
