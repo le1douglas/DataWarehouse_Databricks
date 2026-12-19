@@ -34,6 +34,9 @@
         "ReprEng.csv",
         // the .ps1 scripts of docker/: syntax, completion and analysis. needs pwsh, from the feature above
         "ms-vscode.PowerShell",
+        // databricks' own: the pipeline's python run on serverless as a one-off job (Run File as Workflow), with the
+        // bundle in databricks_bundle/ chosen as its project folder
+        "databricks.databricks",
         "anthropic.claude-code"
       ],
       "settings": {
