@@ -3,7 +3,7 @@
 -- - no dbt build saw it, so not on ctl_failures: the reason is in ctl_loads, written by ingest
 -- - the load columns have the names they have in ctl_failures__rows and ctl_failures__load
 with
-loads as (select * from {{ source("dw_control", "ctl_loads") }})
+loads as (select * from {{ source("control", "ctl_loads") }})
 
 select
     loads.load_id as load_id,

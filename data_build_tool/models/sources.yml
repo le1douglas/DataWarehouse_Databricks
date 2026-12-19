@@ -1,8 +1,8 @@
 
 sources:
-  # each source's schema is its own name behind the environment's prefix, the target's schema: dev_dw_bronze in dev,
-  # dw_bronze in prod
-  - name: dw_bronze
+  # each source is named after its layer. its schema has the environment's prefix, from the target's schema:
+  # dev_dw_bronze in dev, dw_bronze in prod
+  - name: bronze
     schema: "{{ target.schema }}_bronze"
     description: The main source of data. The store of all raw data, exactly as received from the sources, one table per source.
                 It has meaning on its own. Everything is stored as text and almost nothing is asserted about it.
@@ -15,7 +15,7 @@ sources:
       - name: brnz_grosens_readings
         description: csv of GroSens readings, the day's min and max EC and WC, one row per flowering room side per
                      submission. Written by the grosens_readings web app.
-  - name: dw_control
+  - name: control
     schema: "{{ target.schema }}_control"
     description: The state of the pipeline, written only by Airflow (airflow/dags/utils/control/ctl_loads.py).
     tables:

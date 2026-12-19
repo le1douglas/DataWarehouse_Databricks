@@ -148,7 +148,7 @@ The only code written for one source. `docs/CODING_STANDARDS.md` (Naming) holds 
 
 `models/staging/stg_<dataset>.sql`, CTEs in this order:
 - a comment at the top: who writes the file, what is mapped, and that anything else fails a data test.
-- `select_load`: `select * from {{ source("dw_bronze", "brnz_<dataset>") }} where {{ is_selected_load() }}`.
+- `select_load`: `select * from {{ source("bronze", "brnz_<dataset>") }} where {{ is_selected_load() }}`.
 - `nullify_empty`: every column, `nullif(<column>, '')`; free text `nullif(trim(<column>), '')`.
 - one CTE per mapping, named with a verb, with a comment saying why: `normalize_pp_number`, `reorder_dates` (`plants_batches`); `map_relative_position`, `assign_absolute_position` (`journal_entries`).
 - a datetime: `assign_local_date`, the first 10 characters of the text, before the cast (`journal_entries`). The cast itself needs a zone that cannot be misread (`macros/cast_select.sql`).

@@ -7,7 +7,7 @@ with
 -- the load airflow names only, so every data test judges it alone
 select_load as (
     select *
-    from {{ source("dw_bronze", "brnz_plants_batches") }}
+    from {{ source("bronze", "brnz_plants_batches") }}
     where {{ is_selected_load() }}
 ),
 

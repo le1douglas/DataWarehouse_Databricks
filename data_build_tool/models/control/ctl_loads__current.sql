@@ -2,7 +2,7 @@
 -- - ctl_loads is append only, one row per state
 -- - read by the load dag (airflow/dags/utils/control/sql) and by ctl_failures
 with
-loads as (select * from {{ source("dw_control", "ctl_loads") }})
+loads as (select * from {{ source("control", "ctl_loads") }})
 
 select
     loads.load_id as load_id,
