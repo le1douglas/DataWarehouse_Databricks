@@ -1,5 +1,6 @@
 # edited by hand. its lock, requirements-webapps.txt, pins every package: compiled by uv, the command in its header
 nicegui==3.18.0
-httpx==0.29.0
+# the calls to databricks' rest apis (python/src/_shared/core/warehouse/databricks_api.py)
+requests==2.34.2
 # databricks' rest apis: the files of the landing volumes, the load job and its runs, the rooms. it renews its token
 databricks-sdk==0.176.0

@@ -6,7 +6,7 @@ rem - pause: the window stays open at the end, so its output can be read
 setlocal
 set "release=(no RELEASE in .env.prod)"
 for /f "tokens=1,* delims==" %%a in ('findstr /b "RELEASE=" "%~dp0.env.prod" 2^>nul') do set "release=%%b"
-choice /c yn /m "PROD: build the images of %release% and start the prod stack. never during a load"
+choice /c yn /m "PROD: build the image of %release% and start the web apps"
 if errorlevel 2 exit /b
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0setup\03_setup_prod.ps1"
 pause

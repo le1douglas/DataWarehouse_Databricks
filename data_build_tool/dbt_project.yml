@@ -27,11 +27,11 @@ test-paths: ["tests"]
 seed-paths: ["seeds"]
 macro-paths: ["macros"]
 
-# every image has the packages at DBT_PACKAGES_INSTALL_PATH (docker/Dockerfile), dev's too: a change to
-# packages.yml needs an image build
+# the dev image has the packages at DBT_PACKAGES_INSTALL_PATH (docker/Dockerfile): a change to packages.yml needs an
+# image build
 packages-install-path: "{{ env_var('DBT_PACKAGES_INSTALL_PATH', 'dbt_packages') }}"
 
-# the interactive target only, never another role's folder, nor the image's packages
+# dbt's target only, never the image's packages
 # - outside the project, so dbt clean needs --no-clean-project-files-only
 clean-targets:
   - "{{ env_var('DBT_ENGINE_TARGET_PATH', 'target') }}"

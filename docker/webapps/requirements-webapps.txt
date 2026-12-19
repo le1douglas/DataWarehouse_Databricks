@@ -63,9 +63,7 @@ httpcore==1.0.9
 httptools==0.9.0
     # via uvicorn
 httpx==0.29.0
-    # via
-    #   -r docker/webapps/requirements-webapps.in
-    #   nicegui
+    # via nicegui
 idna==3.21
     # via
     #   anyio
@@ -127,7 +125,9 @@ python-socketio==5.19.0
 pyyaml==6.0.4
     # via uvicorn
 requests==2.34.2
-    # via databricks-sdk
+    # via
+    #   -r docker/webapps/requirements-webapps.in
+    #   databricks-sdk
 simple-websocket==1.1.0
     # via python-engineio
 starlette==1.10.0

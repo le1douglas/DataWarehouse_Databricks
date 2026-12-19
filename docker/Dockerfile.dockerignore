@@ -1,11 +1,9 @@
 # paths are relative to the repo root, the build context
 *
-!airflow
-!data_build_tool
+!data_build_tool/packages.yml
+!data_build_tool/package-lock.yml
 !python/src
 !docker/pipeline/requirements*.txt
 !docker/webapps/requirements-webapps.txt
 
 **/__pycache__
-# dbt's per-user id file, ignored by git
-data_build_tool/.user.yml

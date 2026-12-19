@@ -1,5 +1,5 @@
 # the dev container's profile, for dbt run by hand against dev: a job's dbt task makes its own
-# - every value but the schema is an environment variable, from x-databricks-env and x-dbt-env in docker/compose.yaml
+# - every value but the schema is an environment variable, from the service dev in docker/compose.yaml
 data_build_tool:
   target: dw
   outputs:
