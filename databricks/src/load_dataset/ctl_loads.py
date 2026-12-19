@@ -37,5 +37,5 @@ def insert_load(
 
 
 def read_loads_not_failed(connection: Connection, schema_prefix: str, content_hash: str) -> list[dict[str, str]]:
-    # the loads of a file, by its content_hash, that did not fail: each its load_id and current state
+    # the loads of a file, by its content_hash, that reached bronze and did not fail: each its load_id and current state
     return query(connection, _LOADS_NOT_FAILED, {"schema_prefix": schema_prefix, "content_hash": content_hash})

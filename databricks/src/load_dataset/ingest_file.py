@@ -59,7 +59,7 @@ def _read_file(connection: Connection, path: str) -> tuple[str, str | None]:
 
 def _refuse_seen(connection: Connection, schema_prefix: str, content_hash: str) -> None:
     # the same file twice is one load twice
-    # - a failed load is a publish that broke, with a good file: it can be sent again
+    # - a failed load is a publish that broke, with a good file: it can be sent again. so can a file ingest refused
     if loads := ctl_loads.read_loads_not_failed(connection, schema_prefix, content_hash):
         listed = ", ".join(f"{load['load_id']} ({load['state']})" for load in loads)
         raise RefusedAtIngest(f"the same file was loaded before: {listed}")
