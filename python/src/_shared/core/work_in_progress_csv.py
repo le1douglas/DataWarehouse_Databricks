@@ -28,8 +28,8 @@ class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
     grosens_readings/grosens.csv, each row a ROW.
 
     - in the work-in-progress volume: it outlives a refresh and the container, and dev and prod each have their own
-    - moved by Submit's load to the landing volume, as its submitted file of the day (get_landing_file_name,
-      submission.py): Airflow copies it there, then deletes it here
+    - written by Submit to the landing volume, as its submitted file of the day (get_landing_file_name,
+      submission.py), then deleted here
     - made when missing (_create), by a read or a write: copied back from today's file in the landing volume when
       there is one, else with one row per key of the unit (get_keys), in their order: its key,
       in_progress, every other value empty (ROW.initial)

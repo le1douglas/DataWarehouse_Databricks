@@ -1,4 +1,4 @@
-"""A draft's submitted file in its dataset's landing volume, looked up and read through Databricks' Files API
+"""A draft's submitted file in its dataset's landing volume, looked up, read and written through Databricks' Files API
 (databricks_api.py).
 
 - the file: <dataset>/<day>-<draft>.csv (get_submitted_file_name)
@@ -27,6 +27,14 @@ def read(dataset: str, landing_file_name: str) -> bytes | None:
     - DatabricksApiError: not known
     """
     return databricks_api.read_file(_get_path(dataset, landing_file_name))
+
+
+async def write(dataset: str, landing_file_name: str, content: bytes) -> None:
+    """The bytes written as the file, in place of one of that name: a draft submitted.
+
+    - DatabricksApiError: not written, or not known to be
+    """
+    await asyncio.to_thread(databricks_api.write_file, _get_path(dataset, landing_file_name), content)
 
 
 def _get_path(dataset: str, landing_file_name: str) -> str:

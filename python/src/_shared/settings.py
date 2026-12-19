@@ -10,15 +10,13 @@ from zoneinfo import ZoneInfo
 TIMEZONE = ZoneInfo(os.environ["TZ"])
 # the version the home page shows: RELEASE in the env file, the git tag in prod, dev in dev
 VERSION = os.environ["RELEASE"]
-# the drafts, each web app's work-in-progress csvs: a volume of their own, dev and prod each theirs, which Airflow
-# mounts too: it moves a submitted draft to the landing volume (load_dataset)
+# the drafts, each web app's work-in-progress csvs: a volume of their own, dev and prod each theirs. a
+# submitted draft goes to its landing volume (core/warehouse/submission.py)
 WORK_IN_PROGRESS_MOUNT = Path(os.environ["WORK_IN_PROGRESS_MOUNT"])
 # the environment's catalog, dev or prod (DBT_CATALOG in the env file), which its schemas' names start with too
 CATALOG = os.environ["DBT_CATALOG"]
 # the SQL warehouse the web apps' queries run on: the end of its http path, /sql/1.0/warehouses/<id>
 SQL_WAREHOUSE_ID = os.environ["DATABRICKS_SQL_WAREHOUSE_HTTP_PATH"].rsplit("/", 1)[-1]
-# Airflow's REST API, which a web app starts a load through (core/warehouse/airflow_api.py)
-AIRFLOW_API_URL = os.environ["AIRFLOW_API_URL"]
 
 
 def get_landing_folder(dataset: str) -> str:

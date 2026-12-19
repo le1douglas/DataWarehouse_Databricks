@@ -1,5 +1,5 @@
-"""What Submit starts, the same for every web app: the question, the draft made ready, its load started, which moves
-it to the landing volume, then the load shown in the page, which reads it from Airflow itself. A page that opens
+"""What Submit starts, the same for every web app: the question, the draft made ready, written to the landing
+volume and its load started, then the load shown in the page, which reads it from Databricks itself. A page that opens
 reads the latest load of its draft's file of today the same way: a refresh, a second tab and a restart of the web app
 are one case.
 
@@ -10,20 +10,20 @@ it is shown.
 import logging
 from collections.abc import Callable
 
-import httpx
 from nicegui import ui
 
 from _shared.core import clock
 from _shared.core.warehouse import load_dataset
-from _shared.core.warehouse.airflow_api import POLL_INTERVAL, DagRun
-from _shared.core.warehouse.databricks_api import DatabricksApiError
+from _shared.core.warehouse.databricks_api import DatabricksApiError, JobRun
 from _shared.core.warehouse.load_outcome import LoadOutcome, read_run_outcome
-from _shared.core.warehouse.load_step import FIRST_LOAD_STEPS
+from _shared.core.warehouse.load_step import FIRST_LOAD_STEPS, read_load_steps
 from _shared.core.warehouse.submission import Submission, find_todays_run
 from _shared.core.work_in_progress_csv import WorkInProgressCsv
 from _shared.ui.load_dialog import LoadDialog
 from _shared.ui.load_report_box import LoadReportBox
 
+# seconds between two looks at a run
+POLL_INTERVAL = 1.0
 # one set of texts for every dataset: they name no part of one, such as a walk
 _REPLACE_QUESTION = "Today's submission is there already. Replace its readings with these?"
 
@@ -39,13 +39,13 @@ class SubmitFlow:
     drawn where the flow is made, above the page's grid.
 
     - Submit: the page's own button, wherever it likes, calls submit. whether it is allowed is the page's
-    - one dialog from the click: the load dialog, its spinner while Airflow is asked, its question when today's file
+    - one dialog from the click: the load dialog, its spinner while Databricks is asked, its question when today's file
       is there, then the load's steps. Submit stopped, by Cancel or an error: the dialog closed
     - as the page opens: the latest run of the draft's file of today read once. Not ended, followed; ended, its
       outcome shown, but for a published one, which shows nothing
-    - a run followed: Airflow asked every POLL_INTERVAL, its steps in the load dialog, until it ends, however long.
-      A run stuck, or Airflow down: the user reloads the page. Nothing asked while no run is followed: a load started
-      in another tab is seen on a reload, or at Submit, which follows it
+    - a run followed: Databricks asked every POLL_INTERVAL, its steps in the load dialog, until it ends, however long.
+      A run stuck, or Databricks not reached: the user reloads the page. Nothing asked while no run is followed: a
+      load started in another tab is seen on a reload, or at Submit, which follows it
     - published: the load dialog stays open with the rows replaced, the report box hidden. Done closes it, then calls
       the page's on_user_done, such as back to the home page
     - not published: the dialog closed, the load's state and its failures of the file in the report box; no report,
@@ -66,7 +66,7 @@ class SubmitFlow:
         self._on_user_done = on_user_done
         self._on_load_ended = on_load_ended
         # the run followed: None while none is
-        self._run_id: str | None = None
+        self._run_id: int | None = None
         # a Submit not finished, so a second click starts nothing
         self._is_submitting = False
         # one dialog for the page, from the click on Submit to the load's end: its question included
@@ -83,10 +83,10 @@ class SubmitFlow:
         """Submits the draft, in one order for every dataset:
 
         1. the moment taken, the submission made from it: its file named
-        2. Airflow asked for the file's latest run: one not ended, followed, nothing done. Not reached, not submitted
+        2. Databricks asked for the file's latest run: one not ended, followed, nothing done. Not reached, not submitted
         3. the file of the day looked up in the landing volume: the question first. Cancel, nothing written.
         4. the draft made ready with the moment
-        5. the load started, which moves the draft to the landing volume, then followed. Not started: why, in the
+        5. the draft written to the landing volume and its load started, then followed. Not started: why, in the
            report box, the draft as it was made ready
 
         - an OSError or ValueError at 4: not submitted, its message
@@ -109,8 +109,8 @@ class SubmitFlow:
         self._load_dialog.show_checking(submission.file_name)
         try:
             run = await find_todays_run(self._draft, moment.date())
-        except httpx.HTTPError as error:
-            ui.notify(f"Not submitted, Airflow not reached: {error}", type="negative")
+        except DatabricksApiError as error:
+            ui.notify(f"Not submitted, Databricks not reached: {error}", type="negative")
             return
         if run is not None and not run.has_ended():
             self._follow(run.run_id, submission.file_name)
@@ -129,7 +129,7 @@ class SubmitFlow:
             return
         try:
             run_id = await submission.start_load()
-        except httpx.HTTPError as error:
+        except DatabricksApiError as error:
             logger.warning("%s: not loaded: %r", submission.file_name, error)
             self._show_outcome(LoadOutcome.unreported(f"Not loaded: {error}"))
             return
@@ -137,11 +137,11 @@ class SubmitFlow:
 
     async def _read_latest_run(self) -> None:
         """As the page opens: the latest run of the draft's file of today. Not ended, followed; ended, its outcome,
-        but for a published one, which shows nothing. Airflow not reached: the page as it is, a warning logged."""
+        but for a published one, which shows nothing. Databricks not reached: the page as it is, a warning logged."""
         today = clock.today()
         try:
             run = await find_todays_run(self._draft, today)
-        except httpx.HTTPError as error:
+        except DatabricksApiError as error:
             logger.warning("%s: its latest load not read: %r", self._draft.name, error)
             return
         if run is None:
@@ -149,12 +149,12 @@ class SubmitFlow:
         if not run.has_ended():
             self._follow(run.run_id, self._draft.get_landing_file_name(today))
             return
-        outcome = await read_run_outcome(run.run_id)
+        outcome = await read_run_outcome(run)
         self._on_load_ended(outcome)
         if not outcome.is_published:
             self._show_outcome(outcome)
 
-    def _follow(self, run_id: str, file_name: str) -> None:
+    def _follow(self, run_id: int, file_name: str) -> None:
         """The run followed: the load dialog open, waiting for its turn until the run is first looked at, then looked
         at every POLL_INTERVAL."""
         self._run_id = run_id
@@ -168,16 +168,15 @@ class SubmitFlow:
         if run_id is None:
             return
         try:
-            run: DagRun = await load_dataset.get_run(run_id)
-            steps = await load_dataset.read_steps(run)
-        except httpx.HTTPError as error:
+            run: JobRun = await load_dataset.get_run(run_id)
+        except DatabricksApiError as error:
             logger.warning("run %s: its state not read, read again: %r", run_id, error)
             return
-        self._load_dialog.show_steps(steps)
+        self._load_dialog.show_steps(read_load_steps(run.state, run.task_states))
         if run.has_ended():
             self._poll_timer.deactivate()
             self._run_id = None
-            outcome = await read_run_outcome(run_id)
+            outcome = await read_run_outcome(run)
             self._on_load_ended(outcome)
             self._show_outcome(outcome)
 

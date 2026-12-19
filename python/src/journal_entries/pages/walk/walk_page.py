@@ -49,7 +49,7 @@ SKIP_KEY = "s"
 @ui.page(page_urls.WALK)
 async def draw_walk_page(name: str) -> None:
     """The walk of the name, such as morning. Another name goes back to the app's start, a walk whose submission
-    loads to its review page, as the page opens: Airflow asked once. A load started while the page is open, such as
+    loads to its review page, as the page opens: Databricks asked once. A load started while the page is open, such as
     from another tab, is seen on a reload."""
     if name not in WALKS:
         ui.navigate.to(page_urls.HOME)

@@ -4,8 +4,8 @@ x-timezone: &timezone Europe/Amsterdam
 
 # each mount path is written only here: the anchor is both the mount target and the env var the code reads
 # - work in progress: a volume, so a program's unfinished work survives run --rm, and dev and prod each have their own.
-#   the webapps' drafts, which the webapps and the scheduler's tasks share: a submitted draft is moved to the landing
-#   volume by airflow
+#   the webapps' drafts, which a Submit sends to the landing volume. the scheduler mounts it too, for dags no longer
+#   used
 x-work-in-progress-mount: &work_in_progress_mount /work_in_progress
 
 # airflow's own database, the one postgres of the stack: nothing of the warehouse lives in it
@@ -194,9 +194,8 @@ services:
       start_period: 30s
 
   # the web apps: the NiceGUI pages a grower enters data in, one server for every web app (python/src/_shared/main.py)
-  # - they read the rooms and the landing volumes through databricks' rest apis, with the sign-in below
-  #   (python/src/_shared/core/warehouse/databricks_api.py)
-  # - a load goes through airflow's rest api: load_dataset moves the submitted draft to the landing volume
+  # - they reach only databricks' rest apis, with the sign-in below: the rooms, the landing volumes and the job
+  #   load_dataset (python/src/_shared/core/warehouse/databricks_api.py). nothing of airflow
   webapps:
     build:
       context: .. # the repo root. Dockerfile.dockerignore keeps only what the images need
@@ -207,11 +206,10 @@ services:
     environment:
       TZ: *timezone
       RELEASE: ${RELEASE} # the version the home page shows: the git tag in prod, dev in dev
-      # each web app's drafts, such as a walk's csv, until a Submit's load moves them to the landing volume
+      # each web app's drafts, such as a walk's csv, until a Submit sends them to the landing volume
       WORK_IN_PROGRESS_MOUNT: *work_in_progress_mount
-      # the catalog of the rooms and of the landing volumes
+      # the catalog of the rooms and of the landing volumes, and the job's environment
       DBT_CATALOG: ${DBT_CATALOG:?set DBT_CATALOG in the env file}
-      AIRFLOW_API_URL: http://airflow-api-server:8080/api/v2 # every load goes through it
       # the web apps' own sign-in to databricks, under the names the sdk reads: lines of their own in the env file, so
       # their service principal can be another than the pipeline's
       DATABRICKS_HOST: ${DATABRICKS_HOST:?set DATABRICKS_HOST in the env file}
@@ -219,7 +217,7 @@ services:
       DATABRICKS_CLIENT_SECRET: ${WEBAPPS_DATABRICKS_CLIENT_SECRET:?set WEBAPPS_DATABRICKS_CLIENT_SECRET in the env file}
       DATABRICKS_SQL_WAREHOUSE_HTTP_PATH: ${DATABRICKS_SQL_WAREHOUSE_HTTP_PATH:?set DATABRICKS_SQL_WAREHOUSE_HTTP_PATH in the env file}
     volumes:
-      # the drafts, shared with the scheduler, which reads, writes and deletes them. long form: an anchor cannot go
+      # the drafts. long form: an anchor cannot go
       # inside the short one's string
       - type: volume
         source: work-in-progress
@@ -227,15 +225,6 @@ services:
     # one port per environment, so dev and prod can run side by side
     ports:
       - "${NICEGUI_PORT:?set NICEGUI_PORT in the env file}:8080"
-    # airflow first: every load goes through it (python/src/_shared/core/warehouse/load_dataset.py)
-    # - the api server takes the runs, the dag-processor reads the dags, the scheduler runs them
-    depends_on:
-      airflow-api-server:
-        condition: service_healthy
-      airflow-dag-processor:
-        condition: service_healthy
-      airflow-scheduler:
-        condition: service_healthy
     restart: unless-stopped
 
   # the dev container: every tool of the images at the same versions, plus the dev tools and Claude Code
@@ -262,6 +251,7 @@ services:
       WORK_IN_PROGRESS_MOUNT: *work_in_progress_mount
       # the webapps', for their tests
       RELEASE: ${RELEASE}
+      # airflow's rest api, to run a dag by hand
       AIRFLOW_API_URL: http://airflow-api-server:8080/api/v2
       WATCHFILES_FORCE_POLLING: "true"
       # everything of Claude Code's, its .claude.json too

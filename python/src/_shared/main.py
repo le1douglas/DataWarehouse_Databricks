@@ -23,10 +23,8 @@ load_web_apps()
 # __mp_main__: the reload process of ui.run imports this module under that name
 if __name__ in {"__main__", "__mp_main__"}:
     # the apps' own info and warning lines in the container's log too, such as a load whose report was not read
-    # - httpx warnings only: its info is a line per request, one every POLL_INTERVAL per page following a load
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    logging.getLogger("httpx").setLevel(logging.WARNING)
-    # - databricks' sdk too: its info calls a file that is not there a failure, as at every draft made new
+    # - databricks' sdk warnings only: its info calls a file that is not there a failure, as at every draft made new
     logging.getLogger("databricks.sdk").setLevel(logging.WARNING)
     # - show=False: there is no browser in the container to open
     # - the reload polls python/src only, not the whole repo (the working directory), so a save comes through at once

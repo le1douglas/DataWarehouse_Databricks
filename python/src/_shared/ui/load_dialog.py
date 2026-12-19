@@ -1,4 +1,4 @@
-"""The load dialog of a page that submits a file: over the page from the click on Submit, while Airflow is asked
+"""The load dialog of a page that submits a file: over the page from the click on Submit, while Databricks is asked
 whether today's file is there, the question when it is, then each step of the load as it goes, and, when the load is
 published, its end."""
 
@@ -26,7 +26,7 @@ class LoadDialog(ui.dialog):
 
     - persistent: Escape and a click outside do not close it, so nothing is edited or submitted while it is open
     - one for the page, opened again with another file each time
-    - first a spinner while Airflow is asked (show_checking), then, when today's file is there, the question with
+    - first a spinner while Databricks is asked (show_checking), then, when today's file is there, the question with
       Cancel and the answer (ask). Submit stopped, by Cancel or an error: closed by the page
     - the steps given by the page's SubmitFlow at each look at the run, drawn again only when they changed
     - a load not published: closed by the page, which shows why
@@ -52,7 +52,7 @@ class LoadDialog(ui.dialog):
                 with ui.row().classes("w-full justify-end"):
                     ui.button("Cancel", on_click=lambda: self._give_answer(False)).props("flat")
                     self._answer_button = ui.button(color="negative", on_click=lambda: self._give_answer(True))
-            self._wait_note = ui.label("this may take up to a minute").classes("text-grey")
+            self._wait_note = ui.label("this may take a few minutes").classes("text-grey")
             self._draw_steps()
             with ui.column().classes("w-full") as self._published_box:
                 ui.label("Upload successful")
@@ -61,7 +61,7 @@ class LoadDialog(ui.dialog):
                     ui.button("Done", icon="done", on_click=on_done).props("autofocus")
 
     def show_checking(self, file_name: str) -> None:
-        """Opens with the file's name and a spinner, while Submit asks Airflow, before any step of a load."""
+        """Opens with the file's name and a spinner, while Submit asks Databricks, before any step of a load."""
         self._show_file(file_name)
         self._checking_box.set_visibility(True)
         self._wait_note.set_visibility(False)

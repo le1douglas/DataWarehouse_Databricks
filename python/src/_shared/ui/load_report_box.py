@@ -38,7 +38,7 @@ class LoadReportBox(ui.card):
         self._show("cancel", headline, failures)
 
     def show_problem(self, text: str) -> None:
-        """A load with no report: Airflow could not be reached, or the run ended without one."""
+        """A load with no report: Databricks could not be reached, or the run ended without one."""
         self._show("cloud_off", text, [])
 
     def _show(self, icon: str, headline: str, failures: list[FailuresFeedbackLoad]) -> None:
