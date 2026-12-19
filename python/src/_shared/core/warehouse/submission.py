@@ -34,10 +34,9 @@ class Submission:
         self._draft = draft
 
     async def is_overwriting(self) -> bool:
-        """Whether the file is already in the landing volume, which the load overwrites: asked of the volume itself,
-        through Airflow (find_landing_file), a run waited for.
+        """Whether the file is already in the landing volume, which the load overwrites: asked of the volume itself.
 
-        - RuntimeError, TimeoutError, httpx.HTTPError: not known
+        - DatabricksApiError: not known
         """
         return await landing_files.is_there(self.dataset, self.file_name)
 

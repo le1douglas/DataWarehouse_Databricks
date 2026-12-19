@@ -91,14 +91,14 @@ python/src/
     _shared/              what more than one web app uses
         main.py           the server: every web app's web_app.py imported, ui.run
         settings.py       what every web app shares: TIMEZONE, VERSION, WORK_IN_PROGRESS_MOUNT, CATALOG,
-                          AIRFLOW_API_URL, and a submitted file's name and landing folder
+                          SQL_WAREHOUSE_ID, AIRFLOW_API_URL, and a submitted file's name and landing folder
         persistent_setting.py  a setting a person changes while the app runs (PersistentSetting), declared in
                           settings.py with its default, kept in NiceGUI's app.storage.general
         core/             the shared behaviour: the clock (clock.py), the web apps found by their folders and what
                           each declares (web_apps.py, WebApp), the draft (work_in_progress_csv.py and _row.py), the
-                          warehouse through Airflow's API (warehouse/: airflow_api.py, the one client; a load, its
-                          steps, its outcome and failures; a draft's submission; the landing volume asked through
-                          Airflow, landing_files.py; the rooms)
+                          warehouse (warehouse/: databricks_api.py, the one client of Databricks, which reads the
+                          landing volume, landing_files.py, and the rooms; airflow_api.py, the one of Airflow: a
+                          load, its steps, its outcome and failures; a draft's submission; the queries in sql/)
         pages/home/       the page at /: every web app, a link to its start under its title
         ui/               the shared elements: status bar (title, Back), page layout, confirm dialog, the grid of a
                           draft, the submit flow with the load dialog and load report box, the failure tooltip, and
@@ -113,9 +113,9 @@ python/src/
 
 - A new web app: a folder with `web_app.py` (`WEB_APP`), `page_urls.py`, `settings.py` (`TITLE`), a row class and a csv class in `core/`, and a page that calls `draw_submit_page` (`_shared/ui/submit_page.py`) with what differs: its title, where Back goes, what a cell takes. The grid, Submit, the load, its failures and the status bar come with it.
 - What differs per dataset is an argument of the shared code (a page's, the grid's `read_cell_input`), not a subclass that overrides a method; a dataset subclasses only the draft's row and csv.
-- The clock is read only through `_shared/core/clock.py` (`now`, `today`), urls only through the app's `page_urls.py`, Airflow only through `airflow_api.py`.
+- The clock is read only through `_shared/core/clock.py` (`now`, `today`), urls only through the app's `page_urls.py`, Databricks only through `databricks_api.py`, Airflow only through `airflow_api.py`.
 - A draft's columns are its row class's fields, one per column of the bronze table, in its order, then `record_index`, which `WorkInProgressCsv` writes (each row's place in the draft, 0 for the first): declared once in Python, checked by the load's ingest. `record_index` is no row's field, so the grid does not show it; the load sends it back with each failing row, and the grid finds the row by it, its grid row id.
-- Reference data is read from the warehouse through Airflow (the DAG `get_reference_data`) the first time a page needs it, once per process, such as the rooms (`_shared/core/warehouse/rooms.py`): never a copy of a seed kept by hand. Nothing is read as the server starts.
+- Reference data is read from the warehouse, with a query on the SQL warehouse (`databricks_api.query`), the first time a page needs it, once per process, such as the rooms (`_shared/core/warehouse/rooms.py`): never a copy of a seed kept by hand. Nothing is read as the server starts.
 - Everything of one web app lives in its folder, and `_shared/` names no web app. A new web app is a new folder with its `web_app.py`, which `_shared/core/web_apps.py` finds: nothing in `_shared/` changes, and `/` lists it.
 - Every route of a web app is under `/<web app>`, its folder's name: its start at `/<web app>`, the rest below it (`/journal_entries/<walk>`). `/` is `_shared`'s.
 - A web app imports from `_shared/` and from its own folder, never from another web app.
@@ -137,10 +137,10 @@ landing volume (/Volumes/<catalog>/<catalog>_landing)
     <dataset>/<any name>.csv           a file put there by hand
 ```
 
-- The web apps never reach Databricks: no credentials, no SDK in their container. They talk only to Airflow's REST API, and Airflow, which holds the only identity, moves every file between the two volumes, both ways (`airflow/dags/utils/drafts/drafts.py`). A run's conf holds names only, and an XCom a yes or no, a report or reference rows, never a file.
+- The web apps read the landing volume themselves, through the Files API, with a sign-in of their own (`WEBAPPS_DATABRICKS_*` in the env file). A submitted draft is still moved there by Airflow (`airflow/dags/utils/drafts/drafts.py`): a run's conf holds names only, and an XCom a report, never a file.
 - The work-in-progress volume is mounted into the `webapps` service and into the scheduler, the one Airflow service that runs tasks, readable and writable (`docker/compose.yaml`). Every image runs as root.
 - Each draft has one file, and each submission one file in the landing volume: no file is held twice. Submit starts `load_dataset` with `{dataset, draft, landing_file_name}`; its first task, `move_draft`, copies the draft's bytes unchanged to the landing volume, overwriting a file of that name, checks its size there, then deletes the draft. A copy that fails deletes nothing.
-- A missing draft is asked of the landing volume: the page runs `restore_draft` and waits, which copies today's file back as the draft when there is one. Otherwise the draft is made new, as on a new day. While Airflow is down a draft cannot be made again: the page says why.
-- "Already submitted today?" is asked of the landing volume itself (`find_landing_file`), never of Airflow's run history: a run can fail before writing its file, a file can be removed by hand, and the history can be cleaned.
+- A missing draft is asked of the landing volume: the web app copies today's file back as the draft when there is one. Otherwise the draft is made new, as on a new day. While Databricks is not reached a draft cannot be made again: the page says why.
+- "Already submitted today?" is asked of the landing volume itself (`landing_files.is_there`), never of Airflow's run history: a run can fail before writing its file, a file can be removed by hand, and the history can be cleaned.
 - The pipeline never moves or deletes a file of the landing volume, loaded or refused. A draft submitted again the same day overwrites its file: the source's doing. Bronze and `ctl_loads.content_hash` keep every load.
 - **One tab per draft.** A draft assumes one visitor at a time, and nothing guards it (`WorkInProgressCsv`). The tab that submits cannot edit until its load ends: its load dialog stays open, and a reload follows the run again. A second tab already open on the same draft follows no run and stays editable: an edit before `move_draft` copies the draft goes into the submission unseen; one during the copy fails the run at the size check; one between the copy and the delete is lost, as the draft comes back from the landing volume without it. Keep a draft open in one tab.

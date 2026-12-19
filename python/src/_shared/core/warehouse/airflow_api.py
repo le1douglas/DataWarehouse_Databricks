@@ -1,8 +1,6 @@
-"""Airflow's REST API, the web apps' only way to the warehouse: a DAG's runs started, looked at and read, one class
-for every DAG a web app uses (load_dataset.py, rooms.py).
+"""Airflow's REST API, the web apps' way to a load: a DAG's runs started, looked at and read (load_dataset.py).
 
-- async: a page calls it in the event loop. a sync caller that must wait for a run, such as the rooms or a draft made
-  again, calls run_to_end_blocking, which runs it with asyncio.run in a thread of its own
+- async: a page calls it in the event loop
 - what a run's end means is the caller's: a failed run is a state like any other, never raised here
 - a read (GET) tried again after a failure that may pass (is_transient), a start (POST) never: a second try could
   start a second run
@@ -11,8 +9,6 @@ for every DAG a web app uses (load_dataset.py, rooms.py).
 
 import asyncio
 import logging
-import time
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
@@ -22,7 +18,6 @@ from _shared.settings import AIRFLOW_API_URL
 
 # the states a run ends in
 FINISHED_STATES = ("success", "failed")
-SUCCESS_STATE = "success"
 # seconds each call waits for Airflow's answer
 CALL_TIMEOUT = 30.0
 # seconds between two looks at a run, and between two tries of a read
@@ -93,38 +88,6 @@ class AirflowDag:
         path = f"/dags/{self.dag_id}/dagRuns/{run_id}/taskInstances/{task_id}/xcomEntries/return_value"
         body = await self._get(path, missing_ok=True)
         return None if body is None else body["value"]
-
-    async def run_to_end(self, conf: dict[str, Any], task_id: str, timeout: float) -> Any:
-        """Starts a run with the conf, waits for its end, and returns the XCom of the task: a DAG that only reads, such
-        as get_reference_data.
-
-        - RuntimeError: the run failed, its log in Airflow says why
-        - TimeoutError: the run had not ended after timeout seconds
-        """
-        run_id = await self.start_run(conf)
-        run = await self.wait_for_end(run_id, timeout)
-        if run.state != SUCCESS_STATE:
-            raise RuntimeError(f"the run {run_id} of {self.dag_id} failed: its log in Airflow says why")
-        return await self.read_xcom(run_id, task_id)
-
-    def run_to_end_blocking(self, conf: dict[str, Any], task_id: str, timeout: float) -> Any:
-        """run_to_end, for a sync caller in the event loop: the run waited for in a thread, with its own loop, the
-        event loop held meanwhile, a few seconds. One visitor at a time, so accepted where the page cannot go on
-        without the answer, such as its rows.
-
-        - RuntimeError, TimeoutError, httpx.HTTPError: as run_to_end
-        """
-        with ThreadPoolExecutor(max_workers=1) as thread:
-            return thread.submit(asyncio.run, self.run_to_end(conf, task_id, timeout)).result()
-
-    async def wait_for_end(self, run_id: str, timeout: float) -> DagRun:
-        """The run once it has ended, looked at every POLL_INTERVAL. TimeoutError: not ended after timeout seconds."""
-        deadline = time.monotonic() + timeout
-        while not (run := await self.get_run(run_id)).has_ended():
-            if time.monotonic() + POLL_INTERVAL > deadline:
-                raise TimeoutError(f"the run {run_id} of {self.dag_id} had not ended after {timeout:.0f} seconds")
-            await asyncio.sleep(POLL_INTERVAL)
-        return run
 
     async def _get(self, path: str, params: dict | None = None, *, missing_ok: bool = False) -> Any | None:
         """The JSON body of a GET, tried READ_TRIES times while its failure may pass. missing_ok: None for a 404."""

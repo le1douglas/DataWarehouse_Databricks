@@ -16,6 +16,7 @@ from nicegui import ui
 from _shared.core import clock
 from _shared.core.warehouse import load_dataset
 from _shared.core.warehouse.airflow_api import POLL_INTERVAL, DagRun
+from _shared.core.warehouse.databricks_api import DatabricksApiError
 from _shared.core.warehouse.load_outcome import LoadOutcome, read_run_outcome
 from _shared.core.warehouse.load_step import FIRST_LOAD_STEPS
 from _shared.core.warehouse.submission import Submission, find_todays_run
@@ -83,8 +84,7 @@ class SubmitFlow:
 
         1. the moment taken, the submission made from it: its file named
         2. Airflow asked for the file's latest run: one not ended, followed, nothing done. Not reached, not submitted
-        3. the file of the day in the landing volume, asked through Airflow: the question first. Cancel, nothing
-           written. Not known: not submitted
+        3. the file of the day looked up in the landing volume: the question first. Cancel, nothing written.
         4. the draft made ready with the moment
         5. the load started, which moves the draft to the landing volume, then followed. Not started: why, in the
            report box, the draft as it was made ready
@@ -117,7 +117,7 @@ class SubmitFlow:
             return
         try:
             is_overwriting = await submission.is_overwriting()
-        except (httpx.HTTPError, RuntimeError, TimeoutError) as error:
+        except DatabricksApiError as error:
             ui.notify(f"Not submitted, today's submission not looked up: {error}", type="negative")
             return
         if is_overwriting and not await self._load_dialog.ask(_REPLACE_QUESTION, "Replace", "save"):

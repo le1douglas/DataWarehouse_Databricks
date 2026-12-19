@@ -30,8 +30,8 @@ class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
     - in the work-in-progress volume: it outlives a refresh and the container, and dev and prod each have their own
     - moved by Submit's load to the landing volume, as its submitted file of the day (get_landing_file_name,
       submission.py): Airflow copies it there, then deletes it here
-    - made when missing (_create), by a read or a write: copied back by Airflow from today's file in the landing
-      volume when there is one, else with one row per key of the unit (get_keys), in their order: its key,
+    - made when missing (_create), by a read or a write: copied back from today's file in the landing volume when
+      there is one, else with one row per key of the unit (get_keys), in their order: its key,
       in_progress, every other value empty (ROW.initial)
     - today: given by the page as it makes the draft, which reads no clock
     - only the web app works on it, one visitor at a time, so nothing guards against another program or writer. a few
@@ -164,17 +164,18 @@ class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
 
     def _create(self) -> None:
         """Makes the working file when missing:
-        - today's file in the landing volume there, such as after a Submit: copied back by Airflow as it is, the rows
-          as Submit made them ready (restore_draft, a run waited for: a few seconds)
+        - today's file in the landing volume there, such as after a Submit: copied back as it is, the rows as Submit
+          made them ready
         - otherwise, such as the next day: one row per key of the unit, new
 
-        - RuntimeError, TimeoutError, httpx.HTTPError: Airflow could not say, nothing made. the page fails with why, and
-          the next read tries again
+        - DatabricksApiError: the landing volume or the rooms not read, nothing made. the page fails with why, and the
+          next read tries again
         """
         if self.path.exists():
             return
-        landing_file_name = self.get_landing_file_name(self._today)
-        if landing_files.restore_draft(self.DATASET, self.name, landing_file_name):
-            return
+        submitted = landing_files.read(self.DATASET, self.get_landing_file_name(self._today))
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        if submitted is not None:
+            self.path.write_bytes(submitted)
+            return
         self._write_rows([self.ROW.initial(key) for key in self.get_keys()])

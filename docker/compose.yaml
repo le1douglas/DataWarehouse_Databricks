@@ -5,7 +5,7 @@ x-timezone: &timezone Europe/Amsterdam
 # each mount path is written only here: the anchor is both the mount target and the env var the code reads
 # - work in progress: a volume, so a program's unfinished work survives run --rm, and dev and prod each have their own.
 #   the webapps' drafts, which the webapps and the scheduler's tasks share: a submitted draft is moved to the landing
-#   volume by airflow, never by the webapps
+#   volume by airflow
 x-work-in-progress-mount: &work_in_progress_mount /work_in_progress
 
 # airflow's own database, the one postgres of the stack: nothing of the warehouse lives in it
@@ -194,9 +194,9 @@ services:
       start_period: 30s
 
   # the web apps: the NiceGUI pages a grower enters data in, one server for every web app (python/src/_shared/main.py)
-  # - they reach only airflow's rest api: airflow moves a submitted draft to the landing volume, and copies it back
-  #   (load_dataset, restore_draft)
-  # - the databricks sign-in below is for the move to databricks' own rest apis: no code reads it yet
+  # - they read the rooms and the landing volumes through databricks' rest apis, with the sign-in below
+  #   (python/src/_shared/core/warehouse/databricks_api.py)
+  # - a load goes through airflow's rest api: load_dataset moves the submitted draft to the landing volume
   webapps:
     build:
       context: .. # the repo root. Dockerfile.dockerignore keeps only what the images need
@@ -209,9 +209,9 @@ services:
       RELEASE: ${RELEASE} # the version the home page shows: the git tag in prod, dev in dev
       # each web app's drafts, such as a walk's csv, until a Submit's load moves them to the landing volume
       WORK_IN_PROGRESS_MOUNT: *work_in_progress_mount
-      # only shown, the landing volume's path: the web apps never open it
+      # the catalog of the rooms and of the landing volumes
       DBT_CATALOG: ${DBT_CATALOG:?set DBT_CATALOG in the env file}
-      AIRFLOW_API_URL: http://airflow-api-server:8080/api/v2 # every load, lookup and reference read goes through it
+      AIRFLOW_API_URL: http://airflow-api-server:8080/api/v2 # every load goes through it
       # the web apps' own sign-in to databricks, under the names the sdk reads: lines of their own in the env file, so
       # their service principal can be another than the pipeline's
       DATABRICKS_HOST: ${DATABRICKS_HOST:?set DATABRICKS_HOST in the env file}
@@ -227,8 +227,7 @@ services:
     # one port per environment, so dev and prod can run side by side
     ports:
       - "${NICEGUI_PORT:?set NICEGUI_PORT in the env file}:8080"
-    # airflow first: a page reads the rooms from it the first time it needs them, and every load goes through it
-    # (python/src/_shared/core/warehouse/rooms.py, load_dataset.py)
+    # airflow first: every load goes through it (python/src/_shared/core/warehouse/load_dataset.py)
     # - the api server takes the runs, the dag-processor reads the dags, the scheduler runs them
     depends_on:
       airflow-api-server:

@@ -26,12 +26,14 @@ if __name__ in {"__main__", "__mp_main__"}:
     # - httpx warnings only: its info is a line per request, one every POLL_INTERVAL per page following a load
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
+    # - databricks' sdk too: its info calls a file that is not there a failure, as at every draft made new
+    logging.getLogger("databricks.sdk").setLevel(logging.WARNING)
     # - show=False: there is no browser in the container to open
     # - the reload polls python/src only, not the whole repo (the working directory), so a save comes through at once
-    # - *.js and *.vue too: an app's own elements, read when their module is imported
+    # - *.js, *.vue and *.sql too: an app's own elements and the queries, read when their module is imported
     ui.run(
         title="Web apps",
         show=False,
         uvicorn_reload_dirs=str(SRC_DIR),
-        uvicorn_reload_includes="*.py, *.js, *.vue",
+        uvicorn_reload_includes="*.py, *.js, *.vue, *.sql",
     )
