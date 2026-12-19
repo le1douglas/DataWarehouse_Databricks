@@ -5,8 +5,8 @@
 #   creates it in the ui, once per environment, with its grants
 # - the service principal owns what it deploys. the owner owns the catalog: its grants give the owner access inside
 # - its own folder, so a deploy uploads this file only, never the repo
-# - the host and the sign-in come from the environment, the service principal's: nothing of the workspace is
-#   written here
+# - the sign-in comes from the environment, the service principal's, and prod's host too. dev's host is written in
+#   its target: the databricks vs code extension reads it from there only
 bundle:
   name: data_warehouse
   # the only engine since cli 1.20.0
@@ -29,6 +29,8 @@ variables:
 targets:
   dev:
     default: true
+    workspace:
+      host: https://dbc-8b830ee2-a067.cloud.databricks.com
     variables:
       catalog: dev
   prod:

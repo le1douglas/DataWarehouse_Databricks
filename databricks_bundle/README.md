@@ -23,21 +23,24 @@ The bundle cannot do this: on Free Edition's default storage, only the UI or SQL
 
 Two grants on each catalog:
 - **`account users`, all privileges:** the owner's access, uploading files to the landing volumes included. It also covers anyone added to the account later, which is accepted.
-- **The service principal, all privileges:** the pipeline's own grant, so it keeps working if the first is ever narrowed. The UI's grant dialog does not offer the service principal by name: in SQL it is named by its application ID, `DATABRICKS_CLIENT_ID` in `.env`, in backticks.
+- **The environment's service principal, all privileges:** the pipeline's own grant, so it keeps working if the first is ever narrowed. Each environment has its own: `dev`'s is the service principal named `dev`; `prod`'s is made in Phase 9 (`docs/DATABRICKS_ROADMAP.md`). The UI's grant dialog does not offer a service principal by name: in SQL it is named by its application ID, `DATABRICKS_CLIENT_ID` in the environment's env file, in backticks.
 
 In the left sidebar, click **SQL Editor**, open a new tab, pick the SQL warehouse, paste the statements for the catalog, select all of them and click **Run selected** (Ctrl+Shift+Enter):
 
 ```sql
--- dev
+-- dev: the service principal dev
 GRANT ALL PRIVILEGES ON CATALOG dev TO `account users`;
-GRANT ALL PRIVILEGES ON CATALOG dev TO `896bc3db-2921-426b-8d8c-2a83b5fd300f`;
+GRANT ALL PRIVILEGES ON CATALOG dev TO `fd6e9cac-141a-43f7-bf1f-8fca7bd0e81b`;
+GRANT MANAGE ON CATALOG dev TO `fd6e9cac-141a-43f7-bf1f-8fca7bd0e81b`;
 
--- prod
+-- prod: its own service principal's application ID, once it is made (Phase 9)
 GRANT ALL PRIVILEGES ON CATALOG prod TO `account users`;
-GRANT ALL PRIVILEGES ON CATALOG prod TO `896bc3db-2921-426b-8d8c-2a83b5fd300f`;
+GRANT ALL PRIVILEGES ON CATALOG prod TO `<prod's application ID>`;
 ```
 
-A grant that already exists changes nothing, so running them again is harmless. To check: **Catalog**, the catalog, the **Permissions** tab, which lists both with ALL PRIVILEGES.
+`MANAGE` is only for a service principal that takes over from another, as `dev` did: replacing or dropping a view needs its owner or `MANAGE`, which `ALL PRIVILEGES` does not include. In a new catalog the service principal owns everything it creates, and does not need it.
+
+A grant that already exists changes nothing, so running them again is harmless. To check: **Catalog**, the catalog, the **Permissions** tab, which lists both with ALL PRIVILEGES, and `MANAGE` where it was granted.
 
 ## 3. Deploy the bundle (the dev container)
 
