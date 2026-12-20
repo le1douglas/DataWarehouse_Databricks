@@ -96,7 +96,16 @@ targets:
           parent: ${resources.postgres_projects.webapps.name}
           branch_id: dev
           no_expiry: true
+  # prod is deployed by github, from a release's tag, as prod's own service principal, and its jobs run as it
+  # - run_as names it, so a deploy by anyone else is refused: with another identity a bundle may hold jobs and
+  #   pipelines only
   prod:
+    mode: production
+    run_as:
+      service_principal_name: aa8818db-1d3c-4c63-bf82-75712d79be23
+    workspace:
+      host: https://dbc-8b830ee2-a067.cloud.databricks.com
+      root_path: /Workspace/Users/aa8818db-1d3c-4c63-bf82-75712d79be23/.bundle/${bundle.name}/${bundle.target}
     presets:
       name_prefix: "[prod] "
     variables:
