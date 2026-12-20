@@ -65,7 +65,8 @@ services:
       DATABRICKS_CLIENT_ID: ${DATABRICKS_CLIENT_ID:?set DATABRICKS_CLIENT_ID in the env file}
       DATABRICKS_CLIENT_SECRET: ${DATABRICKS_CLIENT_SECRET:?set DATABRICKS_CLIENT_SECRET in the env file}
       DATABRICKS_SQL_WAREHOUSE_HTTP_PATH: ${DATABRICKS_SQL_WAREHOUSE_HTTP_PATH:?set DATABRICKS_SQL_WAREHOUSE_HTTP_PATH in the env file}
-      # gh's sign-in: a fine-grained github token for this repo only, with actions read. empty: gh is not signed in
+      # gh's sign-in: a fine-grained github token for this repo only, with contents and pull requests read and write, actions
+      # read (docs/GIT_STANDARDS.md, Pull requests). empty: gh is not signed in
       GH_TOKEN: ${GH_TOKEN:-}
       # what dbt writes, for any dbt command run here, yours or the dbt extension's: a volume, not the mounted repo. a
       # job's dbt writes in databricks
