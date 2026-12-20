@@ -737,6 +737,7 @@ In order, each waiting for the owner's go. Steps 1 to 5 are on `dev` and in the 
    1. This branch merged to `dev`, then `main` through a pull request, with a new major tag, `v2.0.0` (the last is `v1.1.0`).
    2. The bundle deployed from the tag, then `setup_warehouse`: the workflow's, or by hand.
    3. The plants batches' file loaded by hand, before any walk: the facts take their `pp_number` from it.
+   - *The deploy's workflow read against the docs (2026-12-20):* they agree (the order, the tag's test, the sign-in, the tag as the version, the CLI's version). Three things only the first run shows, accepted as they are (owner, 2026-12-20): prod's service principal has no home folder yet, and `root_path` is in it (made at its first sign-in, or by the owner in the UI, then **Re-run failed jobs**); its entitlements and the environment's secret cannot be read from the dev container; `bundle validate --strict` fails on any warning, which `dev`'s validate of `prod`, refused at `run_as`, cannot show (a fix in the code is a new release).
    - *Done when:* a second plan changes nothing, every relation exists in `prod`, owned by `prod`'s service principal, and the first load is `published`.
 8. **Prod's web apps:**
    1. The old prod stack down, from the old repo, with `-v`, if it is not yet.
