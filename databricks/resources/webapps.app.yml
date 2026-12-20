@@ -39,9 +39,9 @@ resources:
           sql_warehouse:
             id: ${var.warehouse_id}
             permission: CAN_USE
-        # the drafts and the settings, in the environment's branch
+        # the drafts and the settings, in the environment's project (webapps.database.yml)
         - name: database
           postgres:
-            branch: ${var.database_branch}
-            database: ${var.database_branch}/databases/databricks-postgres
+            branch: ${resources.postgres_projects.webapps_database.name}/branches/main
+            database: ${resources.postgres_projects.webapps_database.name}/branches/main/databases/databricks-postgres
             permission: CAN_CONNECT_AND_CREATE

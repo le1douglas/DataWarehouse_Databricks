@@ -16,9 +16,9 @@ VERSION = os.environ["RELEASE"]
 CATALOG = os.environ["DBT_CATALOG"]
 # the SQL warehouse the web apps' queries run on: the end of its http path, /sql/1.0/warehouses/<id>
 SQL_WAREHOUSE_ID = os.environ["DATABRICKS_SQL_WAREHOUSE_HTTP_PATH"].rsplit("/", 1)[-1]
-# the web apps' own database, of their drafts and persistent settings: one lakebase project (databricks/databricks.yml),
-# a branch per environment, each a database of its own. prod's is the project's first, whose name is production
-DATABASE_ENDPOINT = f"projects/webapps/branches/{'production' if CATALOG == 'prod' else CATALOG}/endpoints/primary"
+# the web apps' own database, of their drafts and persistent settings: a lakebase project per environment
+# (databricks/resources/webapps.database.yml). its only branch is main
+DATABASE_ENDPOINT = f"projects/webapps-{CATALOG}/branches/main/endpoints/primary"
 
 
 def get_landing_folder(dataset: str) -> str:

@@ -28,7 +28,7 @@ def test_without_a_table_nothing_is_truncated():
     assert connection.execute.call_count == 1
 
 
-@pytest.mark.parametrize("database_branch", ["projects/webapps/branches/production", "", "dev"])
+@pytest.mark.parametrize("database_branch", ["projects/webapps-prod/branches/main", "", "dev"])
 def test_any_other_branch_is_refused_before_a_call(database_branch):
     client = MagicMock()
     with pytest.raises(ValueError, match="only dev is reset"):

@@ -52,7 +52,7 @@ resources:
             python_file: ../src/setup_warehouse/create_webapps_tables/create_webapps_tables.py
             parameters:
               - --database-branch
-              - ${var.database_branch}
+              - ${resources.postgres_projects.webapps_database.name}/branches/main
               - --webapps-principal
               - ${resources.apps.webapps.service_principal_client_id}
 
@@ -142,7 +142,7 @@ targets:
                 python_file: ../src/reset_database/empty_webapps_tables/empty_webapps_tables.py
                 parameters:
                   - --database-branch
-                  - ${var.database_branch}
+                  - ${resources.postgres_projects.webapps_database.name}/branches/main
             - task_key: drop_relations
               depends_on:
                 - task_key: empty_webapps_tables

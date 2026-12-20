@@ -18,8 +18,8 @@ KEPT_TABLES = ["settings"]
 
 
 def connect(client: WorkspaceClient, database_branch: str) -> psycopg.Connection:
-    # to dev's branch. refused for any other: production has prod's drafts
-    if database_branch != "projects/webapps/branches/dev":
+    # to dev's project, its only branch. refused for any other: webapps-prod has prod's drafts
+    if database_branch != "projects/webapps-dev/branches/main":
         raise ValueError(f"database_branch {database_branch}: only dev is reset")
     # primary: the compute that comes with the branch
     endpoint = f"{database_branch}/endpoints/primary"

@@ -131,7 +131,7 @@ python/src/
 A file to load lives in its dataset's landing volume, `/Volumes/<catalog>/<catalog>_landing/<dataset>/` (D8): put there by a person, through the Databricks UI or `databricks fs cp`, or by a web app's Submit. There is no local folder of files to load.
 
 ```
-the web apps' database (Lakebase, a branch per environment)
+the web apps' database (Lakebase, a project per environment)
     webapps.drafts                     a web app's drafts, one row each: its dataset, its name, its csv as text
     webapps.settings                   the persistent settings that were set
 landing volume (/Volumes/<catalog>/<catalog>_landing)

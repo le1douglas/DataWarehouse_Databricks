@@ -1,5 +1,5 @@
 # the workspace objects of the warehouse, as code: the schemas of an environment's catalog, its landing volumes, the
-# jobs and the web apps (resources/).
+# jobs, the web apps and their database (resources/).
 # no table: dbt owns the models, and the DDL creates bronze and ctl_loads (src/setup_warehouse/create_tables/)
 # - deployed from the dev container, from this folder: databricks bundle deploy -t dev (or prod)
 # - not the catalog: the api the bundle calls cannot create one on default storage, only sql or the ui can. the owner
@@ -32,7 +32,7 @@ sync:
     - ../data_build_tool/profiles.yml
     - ../python/tests
 
-# the jobs and the web apps, a file each
+# the jobs, the web apps and their database, a file each
 include:
   - resources/*.yml
 
@@ -45,8 +45,6 @@ variables:
     description: the sql warehouse the jobs use, the workspace's only one, found by its name
     lookup:
       warehouse: Serverless Starter Warehouse
-  database_branch:
-    description: the environment's branch of the web apps' database, projects/webapps/branches/<branch>
   release:
     description: the version the web apps' home page shows, dev in dev. prod's is the git tag, given to each command
   # prod's objects are kept by a deploy that would drop them (destroy, or a resource removed from this file)
@@ -71,31 +69,7 @@ targets:
     variables:
       catalog: dev
       schema_prefix: dev.dev
-      database_branch: projects/webapps/branches/dev
       release: dev
-    resources:
-      # the web apps' database, lakebase's postgres: their drafts and the settings a person changes
-      # (python/src/_shared/core/database/)
-      # - one project for both environments, as free edition allows one: declared here only, a branch per environment.
-      #   its first branch, production, comes with it and is prod's. dev's is below
-      # - never dropped by a deploy: prod's drafts are in it too
-      postgres_projects:
-        webapps:
-          project_id: webapps
-          display_name: webapps
-          # each branch's compute, which comes with the branch: asleep after 5 minutes without a connection
-          # - free edition takes the timeout as the project is made, and refuses any change of it after
-          default_endpoint_settings:
-            autoscaling_limit_min_cu: 1
-            autoscaling_limit_max_cu: 1
-            suspend_timeout_duration: 300s
-          lifecycle:
-            prevent_destroy: true
-      postgres_branches:
-        webapps_dev:
-          parent: ${resources.postgres_projects.webapps.name}
-          branch_id: dev
-          no_expiry: true
   # prod is deployed by github, from a release's tag, as prod's own service principal, and its jobs run as it
   # - run_as names it, so a deploy by anyone else is refused: with another identity a bundle may hold jobs and
   #   pipelines only
@@ -111,7 +85,6 @@ targets:
     variables:
       catalog: prod
       schema_prefix: prod.prod
-      database_branch: projects/webapps/branches/production
       prevent_destroy: true
 
 resources:

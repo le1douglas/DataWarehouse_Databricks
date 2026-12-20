@@ -1,0 +1,22 @@
+# the web apps' database, lakebase's postgres: their drafts and the settings a person changes
+# (python/src/_shared/core/database/)
+# - a project per environment, webapps-dev or webapps-prod: who deploys it made it, and no other environment's service
+#   principal manages it
+# - free edition's limits say one project per account, but a second one is not refused (2026-12-20)
+# - its only branch, main, and the branch's compute and database come with it. a branch cannot be renamed: its name is
+#   given as the project is made, production when none is
+# - its tables are made by the job setup_warehouse
+resources:
+  postgres_projects:
+    webapps_database:
+      project_id: webapps-${var.catalog}
+      display_name: webapps-${var.catalog}
+      default_branch: projects/webapps-${var.catalog}/branches/main
+      # the branch's compute: asleep after 5 minutes without a connection
+      # - free edition takes the timeout as the project is made, and refuses any change of it after
+      default_endpoint_settings:
+        autoscaling_limit_min_cu: 1
+        autoscaling_limit_max_cu: 1
+        suspend_timeout_duration: 300s
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
