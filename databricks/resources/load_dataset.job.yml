@@ -1,7 +1,7 @@
 # the load of one file of one dataset, put in the dataset's landing volume first, by a person or by a webapp's Submit
 # - ingest writes the file to bronze, dbt audits the load, and only an accepted load is published to silver and gold
 # - each step's outcome is a state in ctl_loads, written by a task of its own: every run ends its load
-# - no bundle deploy while a load runs: its next tasks would run the new code
+# - a bundle deploy while a load runs is safe: the run keeps the code it started with (sync_mode in databricks.yml)
 # - started with the dataset and the file's name: databricks bundle run -t dev load_dataset --params \
 #     dataset=plants_batches,landing_file_name=<file>
 resources:
