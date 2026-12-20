@@ -13,6 +13,7 @@ from collections.abc import Callable
 from nicegui import ui
 
 from _shared.core import clock
+from _shared.core.database.lakebase import DatabaseError
 from _shared.core.warehouse import load_dataset
 from _shared.core.warehouse.databricks_api import DatabricksApiError, JobRun
 from _shared.core.warehouse.load_outcome import LoadOutcome, read_run_outcome
@@ -89,7 +90,7 @@ class SubmitFlow:
         5. the draft written to the landing volume and its load started, then followed. Not started: why, in the
            report box, the draft as it was made ready
 
-        - an OSError or ValueError at 4: not submitted, its message
+        - the draft not read or written at 4, or at 5 before its load is started: not submitted, why
         - the load dialog open from the click, its spinner until the question or the load's steps. Closed when
           Submit stops before a load is followed
         """
@@ -124,12 +125,12 @@ class SubmitFlow:
             return
         try:
             self._draft.prepare_for_submit(moment)
-        except (OSError, ValueError) as error:
+        except (DatabaseError, DatabricksApiError, ValueError) as error:
             ui.notify(f"Not submitted: {error}", type="negative")
             return
         try:
             run_id = await submission.start_load()
-        except DatabricksApiError as error:
+        except (DatabaseError, DatabricksApiError) as error:
             logger.warning("%s: not loaded: %r", submission.file_name, error)
             self._show_outcome(LoadOutcome.unreported(f"Not loaded: {error}"))
             return

@@ -7,7 +7,7 @@ What the owner set out at the start:
 - **A complete migration, built up in phases.** First one dataset, without the webapps.
 - **Airflow stays the orchestrator**, run locally. *Changed (owner, 2026-12-19):* Lakeflow Jobs take its place, and the webapps talk to Databricks' REST API (D40).
 - **dbt v2 runs locally.** The free `dbt` distribution (`pip install dbt`), not the dbt platform. `dbt-oss` is the Apache 2.0 alternative, if the licence ever matters ([upgrading to v2](https://docs.getdbt.com/docs/dbt-versions/core-upgrade/upgrading-to-v2), read 2026-12-13).
-- **The webapps come last**, as Databricks Apps on Lakebase. *Changed (owner, 2026-12-15):* they stay local, in the compose next to Airflow, and talk only to Airflow's REST API; Databricks Apps and Lakebase are dropped (Phase 8, D28).
+- **The webapps come last**, as Databricks Apps on Lakebase. *Changed (owner, 2026-12-15):* they stay local, in the compose next to Airflow, and talk only to Airflow's REST API; Databricks Apps and Lakebase are dropped (Phase 8, D28). *Changed again (owner, 2026-12-20):* with Airflow gone, they move to Databricks Apps, their drafts in Lakebase (D41).
 - **Databricks' own docs are the primary source**, because the product changes often.
 
 ## D1. The repo (decided, 2026-12-13)
@@ -26,7 +26,7 @@ There is one Free Edition workspace, so dev and prod are two catalogs in it, nam
 ## D4. Workspace objects as code: bundles (decided, 2026-12-13)
 A Declarative Automation Bundle (formerly Asset Bundle), `databricks/databricks.yml`, deployed from the dev container with `databricks bundle deploy -t <dev|prod>` from its folder, declares:
 - now: the schemas and the landing volumes of an environment's catalog;
-- later: the Databricks Apps and the Lakebase project. *Dropped (owner, 2026-12-15):* the webapps stay local (D0), so the bundle declares nothing more for them.
+- later: the Databricks Apps and the Lakebase project. *Dropped (owner, 2026-12-15):* the webapps stay local (D0), so the bundle declares nothing more for them. *Back (owner, 2026-12-20):* the bundle declares the app and Lakebase (D41).
 
 **Not the catalog** (owner, 2026-12-14): the owner creates `dev` and `prod` in the UI (Catalog Explorer, Create catalog, Use default storage), once each, and grants them as below. The bundle cannot create a catalog here: Free Edition's metastore has no root storage, only default storage, and the API the bundle calls refuses a catalog without a storage location ("Metastore storage root URL does not exist. Default Storage is enabled in your account", `400 INVALID_STATE`, first deploy, 2026-12-14). Its `storage_root` must lie in an external location the caller may use. Only the UI and SQL `CREATE CATALOG` without a location create one on default storage ([default storage](https://docs.databricks.com/aws/en/storage/default-storage), updated 2026-11-10); the API, Terraform and bundles are not mentioned. Weighed and dropped:
 - **SQL from a script before the deploy**, the catalog owned by the service principal: it works (`CREATE CATALOG IF NOT EXISTS IDENTIFIER(:catalog)`, the name a bound parameter), but the owner's read access then needs a grant to a group. Unity Catalog refuses one to the system-generated workspace admins group (`UC_SYSTEM_WORKSPACE_GROUP_PERMISSION_UNSUPPORTED`), the workspace's `admins` and `users` are workspace-local, and `account users` grants every user of the account. Owning the catalog gives the owner that access without a grant.
@@ -217,7 +217,7 @@ Whatever the source (an app submission, a CSV uploaded by the engineer, an API l
 - **No fallback is built in advance** (2026-12-13): if `read_files` does not work, the owner decides then what replaces it. There is no transaction around it (D30).
 
 ## D28. How the app starts a load (deferred to Phase 8, 2026-12-13; decided, 2026-12-15)
-*Changed (owner, 2026-12-19):* the webapps start a load through Databricks' Jobs API, not Airflow's, and follow it by polling the run; they upload the draft and look files up through the Files API themselves (D40).
+*Changed (owner, 2026-12-19):* the webapps start a load through Databricks' Jobs API, not Airflow's, and follow it by polling the run; they upload the draft and look files up through the Files API themselves (D40). It stays so once they run as a Databricks App (D41).
 
 *Decided (owner, 2026-12-15):* the question goes away with D0's change. The app is local, next to Airflow, and starts `load_dataset` through Airflow's REST API, as the webapps did before the migration: no request file, no polling. It asks the landing volume through two more DAGs, `find_landing_file` and `restore_draft`, and waits for their XCom, a yes or no. The idea below is not built.
 
@@ -257,6 +257,8 @@ Databricks has no table inheritance, so `brnz_load_metadata_columns` goes, with 
 `.github/dependabot.yml` is deleted, and the new repo has no Dependabot branches. Its security alerts and automatic security fixes are off in the repo settings. The base and uv images in `docker/Dockerfile` keep their pinned digests, which now change only by hand.
 
 ## D36. Sign-in: OAuth M2M with a service principal (decided, 2026-12-14)
+*Changed (owner, 2026-12-20):* this is the pipeline's sign-in, and the local web apps' in dev. Deployed, the web apps sign in as their app's own service principal, whose secret Databricks keeps (D41).
+
 Airflow, dbt and the Databricks CLI sign in as one service principal, with an OAuth secret, for dev and prod alike (D3). The owner chose it over a personal access token, which Databricks calls legacy.
 - *Changed (owner, 2026-12-19):* one service principal per environment. Dev's is named `dev`; the one dev and prod shared is deleted, and prod gets its own in Phase 9. `dev` also has `MANAGE` on the `dev` catalog, granted when it took over objects it did not own.
 - **Free Edition allows it:** a workspace admin adds the service principal and generates its secret in the workspace (Settings > Identity and access > Service principals), with no account console. Done by the owner, 2026-12-14. The docs say so ([manage service principals](https://docs.databricks.com/aws/en/admin/users-groups/manage-service-principals), updated 2026-11-05; [OAuth M2M](https://docs.databricks.com/aws/en/dev-tools/auth/oauth-m2m), updated 2026-12-02), but say nothing of Free Edition.
@@ -299,7 +301,19 @@ Every DAG becomes a Lakeflow Job in the bundle, and the local webapps talk to Da
 - **One run at a time per job, guards, and the rule** (probe 4): Lakeflow Jobs have nothing to keep different jobs apart. Each job runs one at a time, Databricks' default; setup and reset start with a guard that refuses while a load is queued or running; the rule stays for the rest: no setup, reset or `bundle deploy` while a load runs. No shared pool, no merged job.
 - **Each step its task type:** dbt tasks for `audit` and `publish`, SQL tasks for the state writes, a notebook task for the report, a Python script task for `ingest`.
 - **The bundle deploys the code:** `bundle deploy -t dev` from the working copy, prod from the release tag. dbt is developed as now, against `dev` from the dev container; the Python is tested with pytest and run from the dev container against `dev`, its work in plain functions behind thin task entry points; a deploy only for a load end to end.
-- **The webapps' identity** (probe 5): one service principal per environment, from Phase 9; until then the existing one, through the webapps' own variables. A job runs as its run-as identity, not as the one that started it.
+- **The webapps' identity** (probe 5): one service principal per environment, from Phase 9; until then the existing one, through the webapps' own variables. *Changed (owner, 2026-12-20):* each environment's is its app's own (D41). A job runs as its run-as identity, not as the one that started it.
+
+## D41. The web apps are a Databricks App, their drafts in Lakebase (decided, 2026-12-20)
+The NiceGUI server of the web apps runs as a Databricks App, one per environment, deployed by the bundle. Amends D0, D4, D36 and D40. What was measured, the docs read and the steps are in the roadmap's Phase 8.2.
+- **Why now:** they were local to reach the local Airflow (D28), which is gone (D40). Since then they only call Databricks' REST APIs, which an app does as well.
+- **What it gives:** the growers open them on any device, over https, which the pen's Web Bluetooth needs (today it works on `localhost` only); no prod PC, image or env file; and no service principal and yearly secret to keep for the web apps, as each app has an identity of its own.
+- **The drafts go to Lakebase,** as an app's local disk is lost at each restart and deploy. Measured in `dev`, from an app: about 3 to 5 ms a save, against 173 to 195 ms to a volume, too slow at every edit.
+- **A draft is its whole csv,** the text in one row, keyed by its dataset and name: the smallest change to the code, and as fast as one row per position. A save reads it, replaces its one position and writes it back only if the draft is still what was read, otherwise again, so people in different positions do not undo each other. One row per position is Phase 10's.
+- **One Lakebase project, a branch per environment:** Free Edition allows one project. `production` is prod's, `dev` is dev's, so nothing done in dev reaches a grower's draft.
+- **Dev keeps the local container** (`webapps` in the compose), to write code with a reload at each save, on the same drafts as dev's app: a draft in dev is anyone's to change or delete. Prod has the app only.
+- **Submit, the job and the pipeline do not change:** the csv still goes to the landing volume.
+- **Accepted:** every grower signs in to Databricks, as an app cannot be public. On Free Edition an app stops 24 hours after its start: the owner starts and stops it by hand. With Databricks down or the quota spent, the pages are gone too, and no fallback is planned.
+- **Weighed and dropped:** staying local (the reason for it is gone); the drafts in a volume (the latency); a job that starts and stops the app (not needed while this is for testing).
 
 ## Possible simplifications
 Not decided. Each one is checked against the docs and settled in the phase named.

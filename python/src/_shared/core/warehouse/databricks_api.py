@@ -1,6 +1,7 @@
 """Databricks' REST APIs, through its SDK: a file of a landing volume looked up, read or written (the Files API), a
-query on the SQL warehouse (the Statement Execution API), and a job's runs started, looked at and read (the Jobs API).
-The one client of the web apps (landing_files.py, rooms.py, load_dataset.py).
+query on the SQL warehouse (the Statement Execution API), a job's runs started, looked at and read (the Jobs API), and
+the login of the web apps' own database (the Postgres API). The one client of the web apps (landing_files.py, rooms.py,
+load_dataset.py, core/database/lakebase.py).
 
 - sync: every call blocks until its answer. an async caller runs it in a thread (asyncio.to_thread); a sync one in the
   event loop holds it meanwhile
@@ -55,6 +56,15 @@ class JobRun:
     def has_ended(self) -> bool:
         """Whether it has ended, whatever its result."""
         return self.state == jobs.RunLifecycleStateV2State.TERMINATED.value
+
+
+@dataclass(frozen=True)
+class DatabaseLogin:
+    """What a connection to a Lakebase database is opened with. The password is a token: an hour, for opening only."""
+
+    host: str
+    user: str
+    password: str
 
 
 def is_file_there(path: str) -> bool:
@@ -164,6 +174,18 @@ def query(statement: str, layer: str) -> list[dict[str, str | None]]:
     columns = [column.name for column in response.manifest.schema.columns]
     # data_array: None for a result without rows
     return [dict(zip(columns, row, strict=True)) for row in response.result.data_array or []]
+
+
+def make_database_login(endpoint: str) -> DatabaseLogin:
+    """A login to the Lakebase database of the endpoint, projects/<project>/branches/<branch>/endpoints/<endpoint>, as
+    the service principal."""
+    with _raising_one_error():
+        client = _get_client()
+        return DatabaseLogin(
+            host=client.postgres.get_endpoint(endpoint).status.hosts.host,
+            user=client.config.client_id,
+            password=client.postgres.generate_database_credential(endpoint=endpoint).token,
+        )
 
 
 @cache

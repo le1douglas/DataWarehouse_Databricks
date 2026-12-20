@@ -3,20 +3,22 @@ submitted file goes and its name: changed here, without touching any logic. Each
 folder (python/src/<web app>/settings.py)."""
 
 import os
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
 # read here, not from the container's clock, which falls back to UTC silently: an empty or unknown TZ stops the app
 TIMEZONE = ZoneInfo(os.environ["TZ"])
-# the version the home page shows: RELEASE in the env file, the git tag in prod, dev in dev
+# the port databricks gives the server when it runs as an app there (databricks/resources/webapps.app.yml). None in the
+# local container, which serves on NiceGUI's own and reloads the code at each save
+DATABRICKS_APP_PORT = os.environ.get("DATABRICKS_APP_PORT")
+# the version the home page shows: RELEASE, the git tag in prod, dev in dev
 VERSION = os.environ["RELEASE"]
-# the drafts, each web app's work-in-progress csvs: a volume of their own, dev and prod each theirs. a
-# submitted draft goes to its landing volume (core/warehouse/submission.py)
-WORK_IN_PROGRESS_MOUNT = Path(os.environ["WORK_IN_PROGRESS_MOUNT"])
-# the environment's catalog, dev or prod (DBT_CATALOG in the env file), which its schemas' names start with too
+# the environment's catalog, dev or prod (DBT_CATALOG), which its schemas' names start with too
 CATALOG = os.environ["DBT_CATALOG"]
 # the SQL warehouse the web apps' queries run on: the end of its http path, /sql/1.0/warehouses/<id>
 SQL_WAREHOUSE_ID = os.environ["DATABRICKS_SQL_WAREHOUSE_HTTP_PATH"].rsplit("/", 1)[-1]
+# the web apps' own database, of their drafts and persistent settings: one lakebase project (databricks/databricks.yml),
+# a branch per environment, each a database of its own. prod's is the project's first, whose name is production
+DATABASE_ENDPOINT = f"projects/webapps/branches/{'production' if CATALOG == 'prod' else CATALOG}/endpoints/primary"
 
 
 def get_landing_folder(dataset: str) -> str:

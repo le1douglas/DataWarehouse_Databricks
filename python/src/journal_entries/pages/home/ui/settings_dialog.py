@@ -3,7 +3,6 @@ only, and the mock pen and always allow review."""
 
 from nicegui import events, ui
 
-from _shared.core import clock
 from _shared.core.warehouse.rooms import get_room_names
 from _shared.settings import TIMEZONE, get_landing_folder, get_submitted_file_name
 from journal_entries import settings
@@ -50,7 +49,7 @@ def _set_always_allow_review(event: events.ValueChangeEventArguments) -> None:
 
 
 def _show_walk_settings(name: str, walk_settings: settings.WalkSettings) -> None:
-    """The walk under its name: its rooms as the server read them, benches and spots, its csv, and the name of its
+    """The walk under its name: its rooms as the server read them, benches and spots, and the name of its
     submission."""
     ui.label(get_walk_title(name)).classes("font-bold")
     rooms = get_room_names(walk_settings.assigned_stage, walk_settings.room_time)
@@ -58,6 +57,4 @@ def _show_walk_settings(name: str, walk_settings: settings.WalkSettings) -> None
     ui.textarea(rooms_label, value=", ".join(rooms)).props("readonly autogrow").classes("w-full")
     ui.input("Benches", value=", ".join(walk_settings.benches)).props("readonly").classes("w-full")
     ui.textarea("Spots", value=", ".join(walk_settings.spots)).props("readonly autogrow").classes("w-full")
-    draft = JournalEntryCsv(name, clock.today())
-    ui.input("Csv", value=str(draft.path)).props("readonly").classes("w-full")
     ui.input("Submission name", value=get_submitted_file_name(name, "<yyyy-mm-dd>")).props("readonly").classes("w-full")

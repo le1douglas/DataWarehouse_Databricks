@@ -6,6 +6,8 @@ from collections.abc import Callable
 
 from nicegui import events, ui
 
+from _shared.core.database.lakebase import DatabaseError
+from _shared.core.warehouse.databricks_api import DatabricksApiError
 from _shared.core.warehouse.failures_feedback_cell import read_failures_feedback_cells, read_whole_row_statuses
 from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow
 from _shared.core.warehouse.load_outcome import LoadOutcome
@@ -127,7 +129,7 @@ class WorkInProgressGrid(ui.aggrid):
             row = self._draft.read_row(self._draft.ROW(**data).get_key())
             setattr(row, column, value)
             self._draft.write_row(row)
-        except (OSError, ValueError) as error:
+        except (DatabaseError, DatabricksApiError, ValueError) as error:
             ui.notify(f"Not written: {error}", type="negative")
             return
         self.run_row_method(grid_row_id, "setData", row)

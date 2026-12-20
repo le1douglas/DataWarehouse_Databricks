@@ -1,6 +1,0 @@
-# edited by hand. its lock, requirements-pytest-webapps.txt, is compiled by uv against the webapps venv's, the command
-# in its header
-# installed into the webapps venv, not the tools one: pytest imports the code it tests
-# - dev stage only: the webapps image has no pytest
-pytest==9.1.1
-pytest-cov==7.1.0

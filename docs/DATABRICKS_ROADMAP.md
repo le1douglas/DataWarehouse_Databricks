@@ -9,7 +9,7 @@ This is a portfolio project on Databricks Free Edition: its limits are accepted,
 ## Handoff (for a new session)
 Read this section, then **Progress** below, then the decisions a step names. The owner lets the migration run without a stop after each step (2026-12-14), except: stop when a decided assumption breaks, when only an undocumented workaround is left, and after each phase, for a handoff. Before each handoff, add the phase's risks and what needs the owner's attention to **To review (owner)**, and name them in the closing message (owner, 2026-12-14).
 
-**Next: Phase 9**, prod, whose plan was rewritten after Phase 8.1 (2026-12-20) and waits for the owner: its open questions first, then its step 1. Phase 8.1 is done (2026-12-20, "The build", steps 1 to 9): Airflow is gone, and both web apps load through the job. The five probes are done and the move from Airflow is decided (D40). Dev's schemas are named `dev_bronze`, `dev_silver` and so on (prod's will be `prod_*`, D19) and hold every relation, empty since the owner's reset (2026-12-20); dbt, the DDL and the jobs name them; the webapps' Submit runs the job. Phase 8's six steps are built (2026-12-16, Progress); its check in the browser was done at 8.1's end (step 9). Databricks Apps and Lakebase are dropped. Phase 7 is done: the ERD, Power BI Desktop and the Excel daily sheet read gold in `dev`. Prod is still not deployed: its first deploy and setup wait for the first Databricks release, after Phase 8, in Phase 9. Every step on prod is the owner's.
+**Next: Phase 8.2**, the web apps as a Databricks App, decided (2026-12-20, D41): steps 1 and 2 are done, and step 3, the app in `dev`, is built and checked in the browser (2026-12-20), but for the owner's rebuild of the images and the database's sleep. Step 4, the real walk, is next. **Then Phase 9**, prod, whose plan is rewritten for both 8.1 and 8.2 and has open questions for the owner. Phase 8.1 is done (2026-12-20, "The build", steps 1 to 9): Airflow is gone, and both web apps load through the job. The five probes are done and the move from Airflow is decided (D40). Dev's schemas are named `dev_bronze`, `dev_silver` and so on (prod's will be `prod_*`, D19) and hold every relation, empty since the owner's reset (2026-12-20); dbt, the DDL and the jobs name them; the webapps' Submit runs the job. Phase 8's six steps are built (2026-12-16, Progress); its check in the browser was done at 8.1's end (step 9). Databricks Apps and Lakebase, dropped in Phase 8, come back with Phase 8.2. Phase 7 is done: the ERD, Power BI Desktop and the Excel daily sheet read gold in `dev`. Prod is still not deployed: its first deploy and setup wait for the first Databricks release, after Phase 8, in Phase 9. Every step on prod is the owner's.
 
 **How to work** (all from the dev container, on `dev`):
 - Docs first, the vendor's page and its date in the docs; a probe in `dev` only to fill a gap. No decision codes or phase numbers in code or comments.
@@ -109,6 +109,7 @@ Updated as each step is done. A phase is done when its "Done when" is met.
 - **Phase 8.1, the build:** done (2026-12-20), but for a walk with a real pen (step 9).
   - Step 1, done (2026-12-19): the sources' schemas and `ctl_failures__rows`' lookup of the bronze tables come from `target.schema`, `profiles.yml` names `dev_dw`, the `timezone` var defaults to `Europe/Amsterdam` (checked with `TZ` unset). The DDL is `databricks/src/setup_warehouse/create_tables/create_tables.sql`, with one parameter for all its schemas, `schema_prefix`, the catalog included (`dev.dev_dw`, `prod.dw`), so it does not depend on the session's catalog. Run on `dev` through the SQL statements API, then `dbt build --selector setup` (1 min 14 s; 32 tests passed, the 2 known warnings of seeds without `room`): every relation exists in `dev_dw_*`, gold with its 8 primary and 6 foreign keys, bronze, `ctl_loads`, silver and the facts empty. The bundle was not deployed: nothing in the workspace reads the DDL yet.
   - Step 1, the `dw` prefix dropped (owner, 2026-12-19, D19): the schemas are `<environment>_<layer>`, from each bundle target's `name_prefix` (`[prod] ` in prod, which needs no mode and no principal's name) and the profile's `schema: dev`; the DDL's `schema_prefix` is `dev.dev`. The dbt sources are named after their layer, `bronze` and `control`. The bundle deployed to `dev`: the `dev_dw_*` schemas and volumes deleted, the `dev_*` ones created, a second plan changes nothing. The DDL and the setup build run again: the same relations, keys and 32 passed tests. Power BI, the Excel query and its DSN still name `dev.dw_gold`: the owner points them at `dev.dev_gold`.
+- **Phase 8.2:** step 1, the docs, done (2026-12-20).
 - **Phase 9:** planned (2026-12-20), not started.
 - **Phase 10:** not started.
 
@@ -564,24 +565,92 @@ The four state writes run one file, `record_state.sql`, with the state as a para
 
 Done when: Phase 8's done-when, with the webapps talking to Databricks and no Airflow.
 
-## Phase 9 (after Phase 8.1): Prod
+## Phase 8.2 (after Phase 8.1, before Phase 9): The web apps as a Databricks App
 
-*Rewritten 2026-12-20, after Phase 8.1, for the owner's review: nothing is built.* The old Postgres prod does not need to keep running meanwhile (owner, 2026-12-20). Every step on prod is the owner's.
+*Planned and decided 2026-12-20 (D41).* It brings back D0's first plan, Databricks Apps on Lakebase, dropped on 2026-12-15 because the web apps had to reach the local Airflow (D28), which is gone.
+
+Goal: in `dev`, the web apps run as a Databricks App, deployed by the bundle, their drafts in Lakebase. Prod's follows in Phase 9. No page changes but for what a draft's file path showed.
+
+### Decided (owner, 2026-12-20)
+- **The web apps move to a Databricks App,** as the NiceGUI server they are.
+- **A draft is its whole csv,** the text in one row of a Lakebase table. One row per position is Phase 10's.
+- **Every grower can sign in** to Databricks on the device they walk with: taken as given. They go in a group with `CAN_USE` on the app, so no email is written in the repo.
+- **The app is started and stopped by hand,** by the owner: this is for testing, so nothing keeps it up past the 24 hours.
+- **The quota and the app's availability** are taken as no problem: no fallback is planned.
+- **Dev keeps the local `webapps` container,** for writing code with a reload at each save, on the same drafts as dev's app; prod's goes, with `03_setup_prod.cmd`.
+
+### Measured in `dev` (2026-12-20, a throwaway app and Lakebase project, deleted after)
+- **Saving a draft** of 40 rows, 4.4 KB (medians): 2.6 to 4.7 ms from the app to Lakebase, about 27 ms from the dev container. To a volume through the Files API: 173 to 195 ms from the app, 235 ms from the dev container. Lakebase it is.
+- **NiceGUI 3.18.0 runs** as an app, on Python 3.14 with `uv`. `requires-python` has to be `==3.14.*`: `>=3.14` took 3.15, for which `orjson` has no wheel, and the install failed.
+- **A WebSocket** (an echo, not NiceGUI's own) took about 24 ms there and back from the owner's PC, and was still open after 521 s with a message every 20 s.
+- **Web Bluetooth** is there on the app's https page, in the owner's Chrome (`secure`, `bluetooth` and `available` all true). No pen was connected.
+- **The first creation** of the app took 2 min 37 s, a deploy of its code 41 s.
+
+### Read in the docs (2026-12-20)
+- **The 24 hours:** on Free Edition an app stops 24 hours after a start, an update or a redeploy, and can be started again; at most 3 apps and one Lakebase project per account ([limitations](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations), updated 2026-11-16).
+- **Cost:** a running app is billed by the hour, used or not, the default size 0.5 DBU ([compute size](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/compute-size), updated 2026-11-12); a stopped one costs nothing ([key concepts](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/key-concepts), updated 2026-12-15).
+- **Local files** are lost at a restart or a redeploy (key concepts).
+- **Sign-in:** an app cannot be public: every visitor signs in to Databricks ([permissions](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/permissions), updated 2026-11-26). On Free Edition by an emailed code, Google or Microsoft (limitations).
+- **Identity:** each app gets a service principal of its own, which cannot be replaced ([auth](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth), updated 2026-11-12). Its resources grant it a job (`CAN_MANAGE_RUN`), a warehouse (`CAN_USE`), a volume (`WRITE_VOLUME`), a table (`SELECT`) and a Lakebase database; a view is not in the list ([resources](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/resources), updated 2026-11-12).
+- **Deploys overlap:** the old process serves until the new one is up, then has 30 s to end its requests ([zero-downtime deployments](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/zero-downtime-deployments), updated 2026-12-15). What happens to a WebSocket is not said.
+- **Lakebase sleeps** after 24 hours without use by default, 60 s at the least, and wakes "within a few hundred milliseconds" ([scale to zero](https://docs.databricks.com/aws/en/oltp/projects/scale-to-zero), updated 2026-05-15). Its sign-in token lasts an hour and is checked only as a connection opens ([authentication](https://docs.databricks.com/aws/en/oltp/projects/authentication), updated 2026-12-11).
+- **The bundle** can declare the app, its resources and permissions, and Lakebase's project, branches and endpoints with their suspend timeout (`databricks bundle schema`, CLI 1.31.0). `bundle deploy` does not put the app's code on its compute; `bundle run <app>` starts it ([apps tutorial](https://docs.databricks.com/aws/en/dev-tools/bundles/apps-tutorial), updated 2026-09-11). Whether `bundle run` also brings new code is not clear there: step 3 checks.
+
+### The shape
+- **The drafts:** a table with the draft's dataset and name as its key, its csv as text and the moment it was saved. A save reads the draft, replaces the one position and writes it back only if the draft is still what was read; otherwise it starts again. So two people in different positions, or the two processes of a deploy, do not undo each other; in the same position the last one wins, as today.
+- **The settings dialog's values** (the mock pen, always allow review) go into a second table: today they are in a file of NiceGUI's, which the app would lose.
+- **Submit does not change:** the csv goes to the landing volume, the job starts, the draft is deleted. The pipeline sees no difference.
+- **Lakebase:** one project, as the account allows, with a branch per environment: `production` for prod, `dev` for dev. Each has its own compute, asleep after 5 minutes without use, so connections are closed when idle. Free Edition takes that timeout as the project is made and refuses to change it after ("Auto-suspend timeout cannot be modified for this workspace tier", 2026-12-20).
+- **Python's packages:** an app reads `pyproject.toml` with `uv.lock`, or a `requirements.txt` on Python 3.11 only. So those two replace `requirements-webapps.in` and its lock, for the images too: one lock, not two. pytest's lock, compiled against today's, moves with it.
+
+### The steps
+Each waits for the owner's go. All on `dev`, Claude's unless named.
+
+1. **The decision written:** done (2026-12-20). D41, with D0, D4, D28, D36 and D40 pointing to it, and Phase 9 rewritten to match.
+2. **The drafts and the settings in Lakebase,** still on the local server. The project and the `dev` branch in the bundle, then `WorkInProgressCsv`, `Submission` and `PersistentSetting` on the database in place of files, with tests: `python/tests` is empty, and this is the code that can lose a grower's work.
+   - *To check:* the time a connection takes to wake the database, and that it does go to sleep with a page left open. The walk page reads the draft again while the pen sends values: one server serves everyone, so those reads are counted, and kept in memory if they add up.
+   - *Done when:* in the browser, a draft survives a restart of the server; two browsers in different positions of one draft keep both values; a load is refused, fixed on its rows and `published`.
+   - *Written (2026-12-20), its check in the browser left:* the project `webapps` and its branch `dev` are deployed by the bundle, dev's target only, which never drops them. The code is in `python/src/_shared/core/database/`; the tables `webapps.drafts` and `webapps.settings` were made by a server's first call, since step 3 by `setup_warehouse`. The drafts of the `work-in-progress` volume are not carried over.
+   - *Measured, from the dev container:* a read of a draft 25 ms, a save 51 ms. Four writers at once on one draft of 40 rows lost nothing.
+   - *Found:* the walk page's Confirm and room buttons read the draft ten times a second for as long as it was open. What they ask is now kept in memory (`core/walk/walk.py`), and a test fails if they read the database again.
+   - *The owner's:* the images rebuilt for `psycopg`, and the local web apps work on Lakebase (owner, 2026-12-20).
+   - *Done (2026-12-20):* the done-when passed in the owner's browser, on the local server. With no page open the database went to sleep, about 7 minutes after its last activity; the first call after it, the wake included, took 2 s.
+3. **The app in the bundle.** `pyproject.toml` and `uv.lock`, the port, the app with its resources, `SELECT` on `ref_rooms` (a view, so granted apart) with `USE SCHEMA` on silver. *The owner's:* one rebuild of the images, for the lock.
+   - *To check:* that the app and the local server, two Postgres roles, can both write the same tables: the one that makes a table owns it, the other needs a grant.
+   - *To check:* which command brings new code to a running app, and what a page open during a deploy does.
+   - *Done when:* step 2's checks pass on the app's address, and a second deploy changes nothing.
+   - *Built (2026-12-20):* the app `webapps-dev` (`databricks/resources/webapps.app.yml`), declared for both environments, prod's not validated. A second plan changes nothing. `python/pyproject.toml` and `python/uv.lock` replace the web apps' and pytest's requirements files, every version unchanged.
+   - *The two roles (owner, 2026-12-20):* the pipeline's service principal owns the drafts' tables and the app only reads and writes rows, so the drafts do not depend on the app's identity. `setup_warehouse` makes them and gives the grants (`create_webapps_tables`); a server makes no table. `dev` could not alter, drop or take over tables the app had made. They were handed over by taking the database out of the app's resources, which gives what its role owns to whoever removes it ([lakebase resource](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/lakebase), updated 2026-12-11); that also drops the role.
+   - *New code:* `bundle deploy` uploads it, `bundle run webapps` puts it on the app, in 33 s. A WebSocket opened before it stayed up for about 30 s after the switch, then closed (1012, service restart), and a new one opened a second later. An open GroSens page reloaded by itself and went on saving.
+   - *Checked in the browser, on the app (2026-12-20), with the GroSens sheet:* two pages open on one draft kept both their rows; the draft was still there after the app was run again; a load was refused, its two cells marked, corrected, and `published`. The walk page was only opened. *Left:* that the database goes to sleep once no page is open (step 2), and the images rebuilt.
+   - *`ref_rooms`:* its grants are a last task of `setup_warehouse` and `reset_database`, `grant_webapps`, as the view does not exist before them.
+   - *For Phase 9:* that prod's service principal can make tables in the branch `production` is to check: the project was made by `dev`.
+   - *For Phase 9:* after the deploy, no grant of the app on the landing volumes or on the catalog shows in Unity Catalog; today `account users` covers it. When step 4 there narrows that, check that the app still writes to the volumes, and give it `USE CATALOG`, and `USE SCHEMA` on `landing`, if it lacks them.
+4. **A real walk,** *the owner's:* on the device the growers will use, with the real pen, from the first room to Submit, at least as long as a normal walk. The pen and the Wi-Fi between rooms are what no test here has covered.
+   - *If it fails:* the local server still works, on the same drafts, and prod can go back to it.
+5. **The docs and what is left over:** `CLAUDE.md`, `docs/CODING_STANDARDS.md` ("Drafts and the landing volume"), `databricks/README.md`, the dataset guide, the glossary; the `work-in-progress` volume and `WEBAPPS_DATABRICKS_*` out of the compose and `docker/.env.example`.
+
+Done when: a walk and a GroSens sheet entered in dev's app are `published`, and nothing of a draft is kept on a local disk.
+
+## Phase 9 (after Phase 8.2): Prod
+
+*Rewritten 2026-12-20, after Phase 8.1, and again the same day for the web apps as a Databricks App (Phase 8.2, D41), for the owner's review: nothing is built.* The old Postgres prod does not need to keep running meanwhile (owner, 2026-12-20). Every step on prod is the owner's.
 
 Goal: prod runs on Databricks from zero: its bundle deployed from a release tag by an identity of its own, the permissions narrowed, the growers on the new web apps and the readers on `prod`. The migration ends with this phase.
 
-### What Phase 8.1 changed for it
-- **Prod is a bundle and one container.** No Airflow, no Postgres, no `pipeline` image: the jobs run in Databricks, and the prod stack on the owner's PC is the `webapps` service alone. So a GitHub runner can reach everything a deploy touches but that container, which the Airflow stack did not allow.
-- **`03_setup_prod.cmd` makes no tables.** The job `setup_warehouse` does, started after the deploy.
+### What Phases 8.1 and 8.2 changed for it
+- **Prod is a bundle, and nothing else.** The jobs, the web apps and their drafts' database all run in Databricks: no container, image or env file on the owner's PC. So a GitHub runner can reach everything a deploy touches.
+- **`03_setup_prod.cmd` goes,** with `docker/compose.prod.yaml`, the `webapps` image of prod and `docker/.env.prod`. The job `setup_warehouse` makes the tables, started after the deploy.
 - **Who deploys is who runs.** The bundle sets no `run_as`, so a job runs as its deployer. The dev container signs in as `dev`, so `databricks/README.md`'s prod commands (step 3), run there as written, would deploy prod as `dev`, and prod's jobs would run as `dev`. Nothing stops it today: `account users` has every privilege on `prod`.
 - **No check of a release is left.** The `pipeline` image's build ran `dbt parse`; that image is gone.
 - **Already done:** `CLAUDE.md` and the dataset guide describe the jobs; prod's deploy exports `data_build_tool/` from the tag next to `databricks/`.
 
 ### Decided
-- **Prod starts from zero** (To review 16): nothing of the old prod is carried over, no data reloaded, no dump. The old stack goes with its volumes (`down -v`), at any moment before step 8: its data is not wanted, unsubmitted drafts included (owner, 2026-12-20).
+- **Prod starts from zero** (To review 16): nothing of the old prod is carried over, no data reloaded, no dump. The old stack goes with its volumes (`down -v`), at any moment before the growers start on the new one (step 8): its data is not wanted, unsubmitted drafts included (owner, 2026-12-20).
 - **The old repo stays** (owner, 2026-12-20): for its files only: its containers are not run again, so the names both repos share (To review 26) are taken not to conflict.
 - **A service principal per environment** for the pipeline (owner, 2026-12-19, D36): dev's is `dev`, prod's is made in this phase.
-- **A service principal per environment for the webapps,** `webapps-dev` and `webapps-prod` (owner, 2026-12-19, Phase 8.1, probe 5): made by the owner in the UI, a 365-day secret rotated by hand yearly, put in the `WEBAPPS_DATABRICKS_*` lines of the env files. Their grants: `CAN_MANAGE_RUN` on the load job, `USE_SCHEMA`, `READ_VOLUME` and `WRITE_VOLUME` for the landing volumes (the bundle); `SELECT` on the `ref_` views (dbt); `USE CATALOG` and `CAN USE` on the warehouse (the owner). No code of the webapps changes.
+- **The web apps sign in as their app's own service principal** (owner, 2026-12-20, D41), in place of `webapps-dev` and `webapps-prod`: no secret to keep or rotate. The bundle gives it its part, the same in both environments from Phase 8.2: the load job, the landing volumes, the warehouse, the drafts' database, and `SELECT` on `ref_rooms`.
+- **The growers** are a group in the workspace with `CAN_USE` on prod's app, and no grant on a catalog: the app reads and writes as itself.
 - **Prod deploys from the release tag,** never the working copy (D40).
 - **The owner wants proper CI/CD** (To review 17). Its shape is open, below.
 - **The readers get a read-only identity,** `SELECT` on gold only (To review 3 and 19). How is open, below.
@@ -597,14 +666,15 @@ Seen in `dev` (2026-12-20): `dbt parse` passes with made-up sign-in values, so C
 ### Open, for the owner
 Each with a proposal; the steps below assume the proposals.
 
-1. **How a release reaches prod.** *Proposed:* GitHub Actions deploys the bundle on a pushed `v*` tag, then runs `setup_warehouse`; the web apps' image is still built on the prod PC by `03_setup_prod.cmd`. Otherwise by hand from the dev container, with prod's credentials given to those commands only. A registry for the image would need a runner or a pull on the PC anyway: not worth it for one container.
+1. **How a release reaches prod.** *Decided (owner, 2026-12-20), as proposed:* GitHub Actions deploys the bundle on a pushed `v*` tag, then runs `setup_warehouse` and puts the app's code on its compute.
 2. **Where prod's secret lives.** It follows from 1. With CI, an OAuth secret of prod's service principal in GitHub, readable only by the deploy workflow. Accepted, or is a try at federation wanted first?
 3. **What CI checks on every push.** *Proposed:* `ruff`, the jobs' pytest (`databricks/tests`), `dbt parse` and `dbt format --check`, none of which needs a sign-in. `python/tests` is empty, so the web apps have no test to run; `dbt lint` has known warnings left (To review 15). CI only reports: merges stay local (`docs/GIT_STANDARDS.md`).
 4. **One workspace or two.** *Proposed:* one, as D3 has it. Two would separate the quota, the admins and the warehouse, at the cost of a second Free Edition account and its administration. With one, a heavy day on `dev` can stop the growers' loads.
 5. **Is `dev` still a workspace admin?** *Proposed:* no, if the bundle and the jobs work without the role, which step 4 checks. If they do not, "dev cannot touch prod" stays a rule that nothing enforces.
 6. **How the readers sign in.** Excel and Power BI use the owner's own account, which owns the catalogs, so no grant can make it read-only. *Proposed:* a service principal `readers` with `SELECT` on prod's gold, its secret in the DSN and in Power BI, if both connectors take one: to read in the docs. Otherwise the owner's account stays, accepted.
 7. **Does prod need a backup before it holds the only copy?** There is none (`docs/REMINDERS.md`). A dropped table can be undropped for 7 days; bronze and the landing files are the only record of what the growers sent, all in one free account that Databricks may delete when inactive. *Proposed:* decide it before the release, even if the answer is none.
-8. **Does Free Edition's "no commercial purposes" fit the growers' use?** D3 calls it a portfolio project, but real growers will enter real data. Only the owner can say.
+8. **Does Free Edition's "no commercial purposes" fit the growers' use?** D3 calls it a portfolio project, but real growers will enter real data, and each has a user in the Free Edition workspace (D41). Only the owner can say.
+9. **May the owner open prod's drafts in the Databricks UI, and with which rights?** Lakebase has users of its own, apart from the workspace's permissions: without a Postgres role the UI answers "You don't have permission to query this database". In dev the owner has one with full rights, made by hand (`databricks postgres create-role`, 2026-12-20). *Proposed, not decided (owner, 2026-12-20):* read only in prod, so no grower's walk is changed by accident.
 
 ### The steps
 In order, each waiting for the owner's go. Steps 1 to 5 are on `dev` and in the repo, Claude's unless named; from step 6 on they are the owner's, with Claude preparing the commands.
@@ -612,23 +682,27 @@ In order, each waiting for the owner's go. Steps 1 to 5 are on `dev` and in the 
 1. **CI's checks** (open 3): one workflow, on every push.
    - *Done when:* it passes on this branch, and a commit that does not parse fails it.
 2. **The prod target made safe, and its deploy written.** `mode: production`, `run_as` and the host in the target, and `sync_mode: immutable`, tried on `dev` first; then the workflow that deploys a `v*` tag (open 1).
+   - With a deployer other than the `run_as` identity, "only jobs and pipelines are supported" ([run as](https://docs.databricks.com/aws/en/dev-tools/bundles/run-as), updated 2026-10-07), and the bundle has schemas, volumes, an app and Lakebase: so prod's service principal is the one that deploys, whatever `run_as` says.
+   - The immutable folder's 10 MB and 1000 files now have to hold the web apps' code too: to check.
    - *The owner's, first:* prod's service principal, as `run_as` names its application ID. Its secret goes to GitHub (open 2).
    - *Done when:* on `dev`, a deploy in the middle of a load leaves that load on its old code, and `published`; `bundle validate -t prod` passes; the plan of a deploy by `dev` is refused, or what guards it instead is written down.
-3. **The webapps' identity on `dev`.** The owner makes `webapps-dev` and its secret, gives it `USE CATALOG` and `CAN USE`, and puts it in `docker/.env`. Claude adds the job's permission and the landing grants to the bundle and the views' `SELECT` to dbt, per environment.
-   - Today the web apps read one view, `ref_rooms`; `USE_SCHEMA` on silver is needed with it.
+3. **Nothing left:** the web apps' identity on `dev` is the app's, made in Phase 8.2's step 3. The number stays, so the steps after it keep theirs.
 4. **The grants on `dev` narrowed.** `account users` loses `ALL PRIVILEGES`; the owner gets a grant by name in its place, as that group is how the owner reaches what the service principal owns; `dev`'s admin role as open 5 decides.
-   - *Done when:* both web apps submit a load, refused and `published`, as `webapps-dev`; the same identity cannot read silver's data or write to gold; the owner can still upload a file and query every layer; `setup_warehouse` and a reset still pass.
+   - *Done when:* both web apps submit a load, refused and `published`, in dev's app; its identity cannot read silver's data or write to gold; the owner can still upload a file and query every layer; `setup_warehouse` and a reset still pass.
 5. **The docs and the last checks before the release.** The prod part of `databricks/README.md` (who deploys, the grants, the order), `docs/GIT_STANDARDS.md` ("There is no CI yet"), the root `README.md`, `docs/REMINDERS.md`, this roadmap's intro. *The owner's:* a walk with the real pen, and an afternoon and a mother walk, which 8.1 did not check.
-6. **Prod's identities and grants,** before the tag, as pushing it deploys: `webapps-prod` and its secret, then the grants on the catalog `prod`, narrow from the start, for it, for prod's service principal and for the owner by name; `account users` loses its own.
+   - Prod's local setup removed: `03_setup_prod.cmd` and its script, `docker/compose.prod.yaml`, the Dockerfile's prod stage, and what names them: `CLAUDE.md`, the dataset guide, and the skills `git-release-to-prod` and `git-merge-hotfix`, which tell the owner to build prod on Windows.
+6. **Prod's grants,** before the tag, as pushing it deploys: on the catalog `prod`, narrow from the start, for prod's service principal and for the owner by name; `account users` loses its own. Prod's service principal also gets `CAN MANAGE` on the Lakebase project, which it needs to give the database to the app.
+   - **No grower is added to the workspace before this step and step 4 are done:** `account users` covers everyone in the account, with every privilege on `dev` and `prod`.
 7. **The release, and prod's warehouse:**
    1. This branch merged to `dev`, then `main` with a new major tag, `v2.0.0` (the last is `v1.1.0`).
    2. The bundle deployed from the tag, then `setup_warehouse`: the workflow's, or by hand.
    3. The plants batches' file loaded by hand, before any walk: the facts take their `pp_number` from it.
    - *Done when:* a second plan changes nothing, every relation exists in `prod`, owned by `prod`'s service principal, and the first load is `published`.
-8. **Prod's web apps,** on the PC:
-   1. The old prod stack down, from the old repo, with `-v`, if it is not yet. Never after the new one has started: both are named `dw-prod` (To review 26), so it would delete the new drafts. Not skipped either: the new web apps would start on the old drafts' volume.
-   2. `docker/.env.prod` made again from `docker/.env.example`, as the one there is out of date, with `RELEASE` the new tag, then `03_setup_prod.cmd`.
-   - *Done when:* one real walk and one GroSens sheet are `published` in `prod`.
+8. **Prod's web apps:**
+   1. The old prod stack down, from the old repo, with `-v`, if it is not yet.
+   2. Prod's app, deployed with the bundle in step 7: its code on its compute, its drafts in the Lakebase branch `production`, the release's tag as the version its home page shows.
+   3. The growers added to the workspace and to their group, which gets `CAN_USE` on the app.
+   - *Done when:* a grower, signed in as themselves on the device they walk with, gets one real walk and one GroSens sheet `published` in `prod`, and cannot open `prod`'s tables.
 9. **The readers on `prod`** (To review 16 and 20): a DSN `databricks_prod` with `databricks_dev`'s settings, the Excel sheet's SQL naming `prod.prod_gold`, the Power BI files the same, with "Update or delete relationships when refreshing data" off.
 10. **The end of the migration:** the roadmap closed. The old repo stays.
 
@@ -640,4 +714,5 @@ Not part of the migration: a code review, and what would make the project better
 
 - **Seeds with declared types** (To review 23): every seed column but `room` takes the type dbt infers, and a `ref_` casts it where gold needs another. Declaring each seed's types (`+column_types` per seed) would make `dw_seeds` hold gold's types and stop a seed value from changing a type, against the coding standards' "seeds are plain data".
 - **Overlapping flowering dates refused in staging** (To review 24): a test on `stg_plants_batches` refusing a batch whose flowering dates overlap another's in its room, in the load or in silver (the row with the same `pp_number` left out), so gold's date joins match at most one batch.
+- **The web apps' drafts, one database row per position** (owner, 2026-12-20), in place of Phase 8.2's whole csv in one row. What it gives: a save that touches only its position, and drafts that can be queried, such as how far a walk is. Not needed for two people in different positions of one draft, which the whole csv's save already keeps apart, nor for speed: from an app a save took 2.5 to 4.4 ms for one row, 2.6 to 4.7 ms for the whole csv (Phase 8.2).
 - **Code review** (To review 15): `dbt lint` clean, its 29 warnings fixed or excluded (`cast()` to `::`, numbers in a `group by`, `RF04`, `ST06`), and a linter again for the Airflow queries, which nothing lints since the root `.sqlfluff` went.

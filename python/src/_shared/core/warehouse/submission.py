@@ -12,6 +12,7 @@ how it is shown.
 import logging
 from datetime import date, datetime, time
 
+from _shared.core.database.lakebase import DatabaseError
 from _shared.core.warehouse import landing_files, load_dataset
 from _shared.core.warehouse.databricks_api import DatabricksApiError, JobRun
 from _shared.core.work_in_progress_csv import WorkInProgressCsv
@@ -42,12 +43,16 @@ class Submission:
         """Writes the draft to the landing volume, starts its load, then deletes the draft. Returns the run's id:
         nothing waits for its end here.
 
-        - DatabricksApiError: not started, the draft kept. its file may be in the landing volume already: the next
-          Submit asks before it replaces it
+        - DatabricksApiError or DatabaseError: not started, the draft kept. its file may be in the landing volume
+          already: the next Submit asks before it replaces it
         """
-        await landing_files.write(self.dataset, self.file_name, self._draft.path.read_bytes())
+        await landing_files.write(self.dataset, self.file_name, self._draft.read_bytes())
         run_id = await load_dataset.start_run(self.dataset, self.file_name)
-        self._draft.delete()
+        try:
+            self._draft.delete()
+        except DatabaseError as error:
+            # the load has started all the same: the draft left is what was submitted
+            logger.warning("%s: submitted, its draft not deleted: %r", self.file_name, error)
         return run_id
 
 

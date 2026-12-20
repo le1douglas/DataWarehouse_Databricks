@@ -74,6 +74,10 @@ protobuf==6.33.6
     #   databricks-sdk
     #   googleapis-common-protos
     #   grpcio-status
+psycopg==3.3.10
+    # via -r docker/pipeline/requirements-databricks.in
+psycopg-binary==3.3.10
+    # via psycopg
 py4j==0.10.9.9
     # via
     #   -c docker/pipeline/constraints-databricks.txt
@@ -129,6 +133,7 @@ typing-extensions==4.15.0
     # via
     #   -c docker/pipeline/constraints-databricks.txt
     #   grpcio
+    #   psycopg
 tzdata==2026.6
     # via
     #   -c docker/pipeline/constraints-databricks.txt

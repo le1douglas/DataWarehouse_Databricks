@@ -1,4 +1,4 @@
-# config of the dev tools only: every version is in docker/<image>/requirements-<venv>.txt
+# config of the dev tools only: every version is in docker/pipeline/requirements-<venv>.txt, the web apps' in python/uv.lock
 
 [tool.pytest.ini_options]
 testpaths = ["python/tests"]
@@ -8,6 +8,7 @@ pythonpath = [
     "databricks/src/load_dataset/ingest",
     "databricks/src/load_dataset/report_failures",
     "databricks/src/reset_database/delete_landing_files",
+    "databricks/src/setup_warehouse/create_webapps_tables",
 ]
 
 # the dbt sql is linted and formatted by dbt lint and dbt format, configured in data_build_tool/.sqlfluff
@@ -21,6 +22,7 @@ src = [
     "databricks/src/load_dataset/ingest",
     "databricks/src/load_dataset/report_failures",
     "databricks/src/reset_database/delete_landing_files",
+    "databricks/src/setup_warehouse/create_webapps_tables",
 ]
 line-length = 120
 

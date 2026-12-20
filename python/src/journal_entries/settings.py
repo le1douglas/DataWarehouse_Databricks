@@ -2,7 +2,7 @@
 touching any logic. The mock pen and always allow review are persistent settings: set in the settings dialog of the home
 page, their defaults here. What every web app shares is in python/src/_shared/settings.py.
 
-- no NiceGUI named here: core/ reads it. The persistent settings bring it in, through _shared/persistent_setting.py
+- no NiceGUI: core/ reads it
 """
 
 from dataclasses import dataclass

@@ -4,7 +4,8 @@
 # - uv: the installer of every venv, and a tool of the dev container
 # - venv-<name>: one venv each, from its own lock file only, so a change to one rebuilds only its stage
 #   - the lock files: requirements-<name>.txt, every package pinned, compiled by uv from requirements-<name>.in
-#     (the command is in each lock file's header)
+#     (the command is in each lock file's header). the web apps' is python/uv.lock, from python/pyproject.toml: the one
+#     databricks installs for their app
 #   - made and filled by uv, mounted for the install only: no pip in the venvs
 #   - uv's cache is a cache mount: kept by the builder between builds, never in the image
 #   - the lock file is a bind mount: read by the install, never in a layer
@@ -50,10 +51,10 @@ RUN --mount=from=uv,source=/uv,target=/bin/uv \
 
 FROM base AS venv-webapps
 RUN --mount=from=uv,source=/uv,target=/bin/uv \
-    --mount=type=bind,source=docker/webapps/requirements-webapps.txt,target=/tmp/requirements.txt \
+    --mount=type=bind,source=python/pyproject.toml,target=/tmp/webapps/pyproject.toml \
+    --mount=type=bind,source=python/uv.lock,target=/tmp/webapps/uv.lock \
     --mount=type=cache,target=/root/.cache/uv \
-    uv venv --python /usr/local/bin/python /opt/venvs/webapps \
-    && uv pip install --python /opt/venvs/webapps/bin/python -r /tmp/requirements.txt
+    UV_PROJECT_ENVIRONMENT=/opt/venvs/webapps uv sync --project /tmp/webapps --locked --python /usr/local/bin/python
 
 FROM base AS venv-tools
 RUN --mount=from=uv,source=/uv,target=/bin/uv \
@@ -76,15 +77,14 @@ RUN --mount=from=uv,source=/uv,target=/bin/uv \
     && uv venv --managed-python --python 3.12.3 /opt/venvs/databricks \
     && uv pip install --python /opt/venvs/databricks/bin/python -r /tmp/requirements.txt
 
-# pytest goes into the venv whose code it tests, so it can import that code
-# - its lock is compiled against that venv's lock
-# - the venv's lock as constraints: a stale pytest lock fails the build instead of moving the venv's versions
+# pytest goes into the venv whose code it tests, so it can import that code: the group test of the same lock
 FROM venv-webapps AS venv-webapps-pytest
 RUN --mount=from=uv,source=/uv,target=/bin/uv \
-    --mount=type=bind,source=docker/pipeline/requirements-pytest-webapps.txt,target=/tmp/requirements.txt \
-    --mount=type=bind,source=docker/webapps/requirements-webapps.txt,target=/tmp/constraints.txt \
+    --mount=type=bind,source=python/pyproject.toml,target=/tmp/webapps/pyproject.toml \
+    --mount=type=bind,source=python/uv.lock,target=/tmp/webapps/uv.lock \
     --mount=type=cache,target=/root/.cache/uv \
-    uv pip install --python /opt/venvs/webapps/bin/python -r /tmp/requirements.txt -c /tmp/constraints.txt
+    UV_PROJECT_ENVIRONMENT=/opt/venvs/webapps uv sync --project /tmp/webapps --locked --group test \
+        --python /usr/local/bin/python
 
 # the dbt packages, at DBT_PACKAGES_INSTALL_PATH: from packages.yml and package-lock.yml only, so a change to the
 # project does not download them again

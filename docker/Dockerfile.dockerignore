@@ -4,6 +4,7 @@
 !data_build_tool/package-lock.yml
 !python/src
 !docker/pipeline/requirements*.txt
-!docker/webapps/requirements-webapps.txt
+!python/pyproject.toml
+!python/uv.lock
 
 **/__pycache__

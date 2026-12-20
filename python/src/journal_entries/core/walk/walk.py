@@ -28,8 +28,8 @@ class Walk:
       the next bench, as the draft was made (JournalEntryCsv.get_keys). the draft is their only record: read again
       each time, never kept. what is typed in one is written at each change (write), each confirm, skip and delete
       writes its own row
-    - rooms: the draft's, in the order of its rows (get_rooms), read again each time as the entries are: never the
-      walk's settings, so the rooms and the entries are never at odds
+    - rooms: the draft's, in the order of its rows (get_rooms), read once as the page opens, as no page adds or
+      moves a row: never the walk's settings, so the rooms and the entries are never at odds
     - what it keeps is the page's, lost with it: the open room, the selection, and the pen's live values of the
       selected entry (live_values), never written until it is confirmed
     - a room is the entries with its name: there is no room object
@@ -47,12 +47,16 @@ class Walk:
         self.live_values = dict.fromkeys(METRICS, "")
         self.open_room = ""
         self.selected: AbsolutePosition | None = None
+        # the selected entry as last read or written here: for is_confirm_allowed only, asked several times a second
+        self._selected_entry: JournalEntry | None = None
+        # in memory: the room buttons ask for them ten times a second, for as long as the page is open
+        self._rooms = list(dict.fromkeys(entry.room for entry in draft.read_rows()))
         # the first room of the list, for now
         self.go_to_room(self.get_rooms()[0])
 
     def get_rooms(self) -> list[str]:
-        """The rooms of the walk, in walk order: those of the draft's rows, in their order, the draft read again."""
-        return list(dict.fromkeys(entry.room for entry in self.draft.read_rows()))
+        """The rooms of the walk, in walk order: those of the draft's rows, in their order."""
+        return self._rooms
 
     def get_entries(self, room: str) -> list[JournalEntry]:
         """The entries of the room, in walk order, the draft read again."""
@@ -68,11 +72,13 @@ class Walk:
         - an entry must be unconfirmed and of the open room: a confirmed one is only deleted
         - another entry selected: the live values empty, so none read at the spot before is confirmed at this one
         """
-        if position is not None and not self._is_selectable(self.draft.read_row(position)):
+        entry = None if position is None else self.draft.read_row(position)
+        if entry is not None and not self._is_selectable(entry):
             raise ValueError(f"{position} is confirmed or not in room {self.open_room}")
         if position != self.selected:
             self.live_values.update(dict.fromkeys(METRICS, ""))
         self.selected = position
+        self._selected_entry = entry
 
     def move(self, direction: str) -> bool:
         """Selects the nearest selectable entry in the direction from the selected one, as a tap would. True when
@@ -124,10 +130,16 @@ class Walk:
     def write(self, entry: JournalEntry) -> None:
         """Writes the entry to its row of the draft, as it is, every field: what is typed in it, at each change."""
         self.draft.write_row(entry)
+        if entry.get_key() == self.selected:
+            self._selected_entry = entry
 
     def is_confirm_allowed(self) -> bool:
-        """The selected entry is ready, with the live values: the draft read again."""
-        entry = self.get_selected_entry()
+        """The selected entry is ready, with the live values.
+
+        - the one thing not read from the draft again: the Confirm button asks it ten times a second, for as long as the
+          page is open. confirm reads the draft and judges again
+        """
+        entry = self._selected_entry
         return entry is not None and entry.with_live_values(self.live_values).is_ready()
 
     def confirm(self, device: str) -> None:

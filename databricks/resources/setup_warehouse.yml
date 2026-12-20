@@ -21,6 +21,7 @@ resources:
             environment_version: "6"
             dependencies:
               - databricks-sdk==0.178.0
+              - psycopg[binary]==3.3.10
         - environment_key: dbt
           spec:
             environment_version: "6"
@@ -38,6 +39,21 @@ resources:
             parameters:
               - --load-job-id
               - ${resources.jobs.load_dataset.id}
+
+        # the web apps' tables, in their own database, not the warehouse. not in the reset: the drafts stay
+        - task_key: create_webapps_tables
+          depends_on:
+            - task_key: refuse_during_load
+          environment_key: python
+          max_retries: 0
+          disable_auto_optimization: true
+          spark_python_task:
+            python_file: ../src/setup_warehouse/create_webapps_tables/create_webapps_tables.py
+            parameters:
+              - --database-branch
+              - ${var.database_branch}
+              - --webapps-principal
+              - ${resources.apps.webapps.service_principal_client_id}
 
         # the tables python writes and dbt does not create, bronze's and ctl_loads, if they do not exist
         - &create_tables
@@ -69,6 +85,20 @@ resources:
             commands:
               - dbt deps
               - dbt build --selector setup
+
+        # the rooms, for the web apps
+        - &grant_webapps
+          task_key: grant_webapps
+          depends_on:
+            - task_key: setup_build
+          max_retries: 0
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/setup_warehouse/grant_webapps/grant_webapps.sql
+            parameters:
+              schema_prefix: ${var.schema_prefix}
+              webapps_principal: ${resources.apps.webapps.service_principal_client_id}
 
 # dev's alone: prod has no such job
 targets:
@@ -112,3 +142,4 @@ targets:
               depends_on:
                 - task_key: drop_relations
             - *setup_build
+            - *grant_webapps
