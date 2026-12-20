@@ -2,7 +2,7 @@
 name: git-create-hotfix
 description: Create a hotfix branch from main, as described in docs/GIT_STANDARDS.md.
 argument-hint: "<hotfix-name>"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 
 Run the `create-hotfix` action of this repository's git standards.

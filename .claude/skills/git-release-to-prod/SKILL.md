@@ -2,7 +2,7 @@
 name: git-release-to-prod
 description: Release dev to main with a version tag, as described in docs/GIT_STANDARDS.md.
 argument-hint: "[vX.Y.0]"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 
 Run the `release-to-prod` action of this repository's git standards.

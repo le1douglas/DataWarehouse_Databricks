@@ -2,7 +2,7 @@
 name: git-commit
 description: Stage all changes on a feature or hotfix branch, commit them and push, as described in docs/GIT_STANDARDS.md.
 argument-hint: "<commit message>"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 
 Run the `commit` action of this repository's git standards.

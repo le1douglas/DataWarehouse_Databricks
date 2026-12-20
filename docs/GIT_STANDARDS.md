@@ -214,7 +214,7 @@ git checkout dev
 git pull --ff-only
 git push origin dev
 
-# 2. The pull request into main, opened with the maintainer's token: opening it starts CI
+# 2. The pull request into main, opened with gh, signed in as the maintainer (Pull requests, below): opening it starts CI
 PR=$(gh pr create --base main --head dev --title "Release $V" --body "Release $V")
 echo "$PR"
 # ⚠ CONFLICT should not happen: every hotfix is already in dev.
@@ -226,8 +226,7 @@ gh pr checks "$PR" --watch --fail-fast
 # CI failed? STOP: GitHub does not merge. Fix it through a feature branch merged into dev;
 #   pushing dev runs CI again, then run the line above again
 # Once CI passed: the merge, a merge commit with the message "Release $V". Never delete dev afterwards.
-# GitHub refuses it if CI has not passed, whoever asks. Refused for the token? Merge on the pull request's page:
-#   "Merge pull request", a merge commit, with the same message
+# GitHub refuses it if CI has not passed, whoever asks
 gh pr merge "$PR" --merge --subject "Release $V"
 
 # 3. Once it is merged: tag the merge, and push the tag
@@ -271,7 +270,7 @@ git fetch
 # 2. Into main through a pull request, then tagged
 git push origin "$H"
 
-# The pull request into main, opened with the maintainer's token: opening it starts CI
+# The pull request into main, opened with gh, signed in as the maintainer (Pull requests, below): opening it starts CI
 PR=$(gh pr create --base main --head "$H" --title "Hotfix $V" --body "Hotfix $V")
 echo "$PR"
 # ⚠ CONFLICT only if another hotfix landed on main in the meantime
@@ -283,8 +282,7 @@ gh pr checks "$PR" --watch --fail-fast
 # CI failed? STOP: GitHub does not merge. Fix it on the hotfix branch with commit;
 #   pushing it runs CI again, then run the line above again
 # Once CI passed: the merge, a merge commit with the message "Hotfix $V". The branch stays: steps 3 and 4 need it.
-# GitHub refuses it if CI has not passed, whoever asks. Refused for the token? Merge on the pull request's page:
-#   "Merge pull request", a merge commit, with the same message
+# GitHub refuses it if CI has not passed, whoever asks
 gh pr merge "$PR" --merge --subject "Hotfix $V"
 
 # Once it is merged:
@@ -532,7 +530,14 @@ The script is safe to run again: each ruleset is matched by its name and replace
 
 #### Pull requests
 
-In the repository: **Settings → General → Pull Requests**: leave **Automatically delete head branches** off, as a release's head branch is `dev`. Auto-merge is not used: the release and the hotfix wait for CI, then merge with `gh` (the maintainer's token was refused auto-merge, at `v2.0.0` and `v2.1.0`).
+In the repository: **Settings → General → Pull Requests**: leave **Automatically delete head branches** off, as a release's head branch is `dev`. Auto-merge is not used: the release and the hotfix wait for CI, then merge with `gh`.
+
+`gh` signs in, in the dev container, with the maintainer's fine-grained token, `GH_TOKEN` in `docker/.env` (`docker/compose.yaml`), for this repository only. Its repository permissions:
+- **Contents: Read and write:** a merge writes to `main`. Without it, GitHub refuses the merge and auto-merge ("Resource not accessible by personal access token"), and names what it wants in the answer's header `X-Accepted-GitHub-Permissions` (`gh api -i`).
+- **Pull requests: Read and write:** opening the pull request.
+- **Actions: Read-only:** CI's check and the deploy's runs, and their logs.
+
+`git push` does not use it: in the dev container, git signs in with VS Code's credential helper, which forwards the maintainer's own sign-in from Windows. So a push working says nothing about the token's rights. A new token gets these three from the start. Its end date is in each answer's header `GitHub-Authentication-Token-Expiration`: a new one replaces it before then.
 
 ### Naming
 
