@@ -26,7 +26,7 @@ The bundle cannot do this: on Free Edition's default storage, only the UI or SQL
 ## 2. Grant the catalog (the SQL editor)
 
 Two identities on each catalog, by name:
-- **The owner, all privileges on `dev`:** uploading files to the landing volumes and querying every layer. On `prod` the owner's grants are narrower, settled with prod's release (`docs/DATABRICKS_ROADMAP.md`, Phase 9, step 6).
+- **The owner, all privileges on `dev`:** uploading files to the landing volumes and querying every layer. On `prod` the owner has no grant of their own and needs none: the owner made the catalog, so owns it, and an owner has every right on what it owns. Day to day the owner only reads `prod`, and uploads a file to a landing volume only for a load by hand: a convention, which nothing enforces (owner, 2026-12-20).
 - **The environment's service principal, all privileges and `MANAGE`:** the pipeline's. `MANAGE`, which `ALL PRIVILEGES` does not include, lets `setup_warehouse` give the web apps' identity its part of the catalog. Each environment has its own: `dev`'s is named `dev`, `prod`'s `prod`. The UI's grant dialog does not offer a service principal by name: in SQL it is named by its application ID, in backticks.
 
 `account users` gets nothing: it covers the web apps' identity and anyone added later. A new catalog may come with it, so the statements take it off.
