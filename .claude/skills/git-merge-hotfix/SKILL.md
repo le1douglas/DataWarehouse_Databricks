@@ -2,7 +2,7 @@
 name: git-merge-hotfix
 description: Merge a hotfix into main with a tag, then into dev, as described in docs/GIT_STANDARDS.md.
 argument-hint: "[hotfix-name] [vX.Y.Z]"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 
 Run the `merge-hotfix` action of this repository's git standards.

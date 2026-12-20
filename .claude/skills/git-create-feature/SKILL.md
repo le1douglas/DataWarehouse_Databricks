@@ -2,7 +2,7 @@
 name: git-create-feature
 description: Create a feature branch from dev, as described in docs/GIT_STANDARDS.md.
 argument-hint: "<feature-name>"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 
 Run the `create-feature` action of this repository's git standards.

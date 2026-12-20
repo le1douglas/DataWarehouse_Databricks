@@ -2,7 +2,7 @@
 name: git-sync-feature-and-dev
 description: Rebase a feature branch onto the latest dev, as described in docs/GIT_STANDARDS.md.
 argument-hint: "[feature-name]"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 
 Run the `sync-feature-and-dev` action of this repository's git standards.
