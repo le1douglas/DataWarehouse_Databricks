@@ -138,6 +138,7 @@ RUN apt-get update \
 # - no pip package: the release archive (https://github.com/databricks/cli/releases), linux amd64 only
 # - pinned by version and sha256, both changed here by hand: the sha256 is the archive's line in the release's
 #   databricks_cli_<version>_SHA256SUMS
+# - the same version is in .github/workflows/deploy.yml: they move together
 ARG DATABRICKS_CLI_VERSION=1.31.0
 ARG DATABRICKS_CLI_SHA256=995659818ef0d55b6f7727927237b7ae0eed403e1fb93e723697e28118dbc18b
 RUN archive="databricks_cli_${DATABRICKS_CLI_VERSION}_linux_amd64.tar.gz" \

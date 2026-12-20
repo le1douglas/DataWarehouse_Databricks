@@ -1,0 +1,95 @@
+# deploys a release to prod: its bundle, its warehouse's tables and its web apps. runs on a pushed v* tag, which is how
+# docs/GIT_STANDARDS.md ends a release or a hotfix
+# - nothing touches prod before the maintainer approves the run on github: the environment prod asks for it, and holds
+#   the sign-in's secret until then
+# - a step that fails stops the ones after it, and nothing is rolled back. once the cause is fixed outside the code,
+#   "re-run failed jobs" starts again from the first step, as each can run twice. a fix in the code is a new release
+
+name: deploy
+
+on:
+  push:
+    tags: ["v*"]
+
+# the workflow's own token reads the code and nothing else
+permissions:
+  contents: read
+
+# one deploy at a time. one that has started is never stopped halfway
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  # before the approval, so a wrong tag is never offered for it
+  check-tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # pinned to a commit, as a tag can be moved to other code
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # main's history too, not only the tag's commit
+          persist-credentials: false
+
+      # main's own commits only (first parent): a commit of dev that a release brought to main is not a release
+      - name: The tag is a release on main
+        run: |
+          if ! git rev-list --first-parent origin/main | grep -qx "$(git rev-parse HEAD)"; then
+            echo "::error::$GITHUB_REF_NAME is not on a release or hotfix merge of main: not deployed"
+            exit 1
+          fi
+
+  deploy:
+    needs: check-tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: prod # waits here for the approval
+    defaults:
+      run:
+        working-directory: databricks
+    env:
+      # prod's own service principal, the one run_as names in databricks/databricks.yml. its id is no secret
+      DATABRICKS_AUTH_TYPE: oauth-m2m
+      DATABRICKS_HOST: https://dbc-8b830ee2-a067.cloud.databricks.com
+      DATABRICKS_CLIENT_ID: aa8818db-1d3c-4c63-bf82-75712d79be23
+      # the version the web apps show: the tag
+      BUNDLE_VAR_release: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # the dev container's version (DATABRICKS_CLI_VERSION in docker/Dockerfile): they move together
+      - uses: databricks/setup-cli@f4149eb6f0fc4dea80433c0bbdc4b543dbcb9848 # v1.31.0
+        with:
+          version: 1.31.0
+
+      # the secret is given to the steps that sign in, not to the actions above
+      - name: Validate the bundle
+        run: databricks bundle validate --strict -t prod
+        env:
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+
+      - name: Show what the deploy will change
+        run: databricks bundle plan -t prod
+        env:
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+
+      # no --auto-approve: a deploy that would drop something and asks first fails here
+      - name: Deploy the bundle
+        run: databricks bundle deploy -t prod
+        env:
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+
+      # fails while a load runs, before it changes anything
+      - name: Make the warehouse's tables
+        run: databricks bundle run -t prod setup_warehouse
+        env:
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+
+      # the deploy only uploads the web apps' code: this runs it
+      - name: Start the web apps
+        run: databricks bundle run -t prod webapps
+        env:
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
