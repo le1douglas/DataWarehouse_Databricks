@@ -40,7 +40,8 @@ resources:
               - --load-job-id
               - ${resources.jobs.load_dataset.id}
 
-        # the web apps' tables, in their own database, not the warehouse. not in the reset: the drafts stay
+        # the web apps' tables, in their own database, not the warehouse. not in the reset, which
+        # only empties them
         - task_key: create_webapps_tables
           depends_on:
             - task_key: refuse_during_load
@@ -106,7 +107,8 @@ targets:
     resources:
       jobs:
         # the warehouse back to new, empty and set up
-        # - everything in dev's tables is lost, bronze and ctl_loads too, and every file of the landing volumes
+        # - everything in dev's tables is lost, bronze and ctl_loads too, every file of the landing volumes, and the
+        #   web apps' drafts. their settings stay
         reset_database:
           name: reset_database
           max_concurrent_runs: 1
@@ -128,9 +130,21 @@ targets:
                 parameters:
                   - --schema-prefix
                   - ${var.schema_prefix}
-            - task_key: drop_relations
+            # after the landing files: an open page makes a missing draft again from today's file
+            - task_key: empty_webapps_tables
               depends_on:
                 - task_key: delete_landing_files
+              environment_key: python
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../src/reset_database/empty_webapps_tables/empty_webapps_tables.py
+                parameters:
+                  - --database-branch
+                  - ${var.database_branch}
+            - task_key: drop_relations
+              depends_on:
+                - task_key: empty_webapps_tables
               max_retries: 0
               sql_task:
                 warehouse_id: ${var.warehouse_id}

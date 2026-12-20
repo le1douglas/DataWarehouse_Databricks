@@ -8,6 +8,7 @@ pythonpath = [
     "databricks/src/load_dataset/ingest",
     "databricks/src/load_dataset/report_failures",
     "databricks/src/reset_database/delete_landing_files",
+    "databricks/src/reset_database/empty_webapps_tables",
     "databricks/src/setup_warehouse/create_webapps_tables",
 ]
 
@@ -22,6 +23,7 @@ src = [
     "databricks/src/load_dataset/ingest",
     "databricks/src/load_dataset/report_failures",
     "databricks/src/reset_database/delete_landing_files",
+    "databricks/src/reset_database/empty_webapps_tables",
     "databricks/src/setup_warehouse/create_webapps_tables",
 ]
 line-length = 120

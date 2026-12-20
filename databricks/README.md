@@ -98,7 +98,7 @@ databricks bundle run -t dev setup_warehouse
 
 Run it again after a seed or a model changes: deploy first, as the job runs the deployed copy of the dbt project.
 
-Dev only, the job `reset_database` deletes every file of the landing volumes and drops every table and view of the `dev_` schemas, then does what `setup_warehouse` does. All loaded data is lost, bronze and `ctl_loads` too; the schemas and the landing volumes stay, empty. A deleted file cannot be brought back: keep a copy of one you need. The web apps' drafts stay, as they are in another database, Lakebase's:
+Dev only, the job `reset_database` deletes every file of the landing volumes, empties the web apps' tables in Lakebase but their settings, and drops every table and view of the `dev_` schemas, then does what `setup_warehouse` does. All loaded data is lost, bronze and `ctl_loads` too; the schemas and the landing volumes stay, empty. A deleted file or draft cannot be brought back: keep a copy of one you need. The settings a person chose in the web apps stay:
 
 ```bash
 databricks bundle run -t dev reset_database
