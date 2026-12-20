@@ -44,12 +44,12 @@ When the action ends with work that is the user's (such as the guide's `# work, 
 
 ## Steps that are the user's, on GitHub or elsewhere
 
-Some steps of the action are not commands: the guide's comments give them to the maintainer, by hand, on GitHub's website or elsewhere (today, the pull request into `main` and the approval of prod's deploy). Claude cannot do them. Find them by reading the section's comments, not from this skill, and hand each over as in the section above:
+Some steps of the action are not commands: the guide's comments give them to the maintainer, by hand, on GitHub's website or elsewhere (today, the approval of prod's deploy). Claude cannot do them. Find them by reading the section's comments, not from this skill, and hand each over as in the section above:
 
 - **The opening line names where,** such as **Your turn, on GitHub: <the step, in the comment's words>.**
 - **The steps are the comment's own lines,** in their order, with every placeholder filled in from the arguments (the version, the branch, a link that names them), and nothing added that the comment does not say. Where the comment points to another doc for the details, read that doc's section and take them from there.
 - **What can go wrong** is what the comment says can go wrong, with what it says to do then.
-- **What to tell Claude, and what happens next:** the next command of the section, named, such as "Tell me when it is merged: I then run the commands after it, starting with the tag."
+- **What to tell Claude, and what happens next:** the next command of the section, named, such as "Tell me how it ended: I then run the commands after it."
 
 When the user says it is done, run the section's next commands. The guide's own checks decide whether it really is done, such as a line that must print a given text, or STOP: on a STOP, say what was seen and hand over again.
 

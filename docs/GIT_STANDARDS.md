@@ -7,7 +7,7 @@
 - **`dev` history stays linear.** Features are rebased and fast-forwarded, so `dev` reads as a straight list of changes. The only merge commits on `dev` come from hotfixes.
 - **Shared history is never rewritten.** `main` and `dev` are never rebased or force-pushed.
 - **A feature branch has exactly one owner.** Nobody else commits to it or branches off it, so its owner can rebase and force-push it freely.
-- **`main` changes only through a pull request.** GitHub ([le1douglas/DataWarehouse_Databricks](https://github.com/le1douglas/DataWarehouse_Databricks)) runs CI on it, and refuses the merge until CI passes, the maintainer's too. The maintainer opens it by hand on GitHub's website, never with a command, and GitHub merges it once CI passes (auto-merge). The tag comes after the merge.
+- **`main` changes only through a pull request.** GitHub ([le1douglas/DataWarehouse_Databricks](https://github.com/le1douglas/DataWarehouse_Databricks)) runs CI on it, and refuses the merge until CI passes, the maintainer's too. The maintainer's release or hotfix opens it with `gh`, and GitHub merges it once CI passes (auto-merge). The tag comes after the merge, and it is what deploys prod, once the maintainer approves.
 - **Merges into `dev` happen locally,** without a pull request or CI.
 
 Problems this solves:
@@ -214,16 +214,19 @@ git checkout dev
 git pull --ff-only
 git push origin dev
 
-# 2. The pull request, by the maintainer, by hand on GitHub's website:
-#    https://github.com/le1douglas/DataWarehouse_Databricks/compare/main...dev?expand=1
-#    - base main, compare dev, title "Release $V": opening it starts CI
-#    - CI failed? STOP: GitHub does not merge. Fix it through a feature branch merged into dev; pushing dev runs CI again.
-#    - then "Enable auto-merge" (a merge commit), with the commit message "Release $V": GitHub merges once CI passes.
-#      CI has already passed? The button is "Merge pull request" instead: same message, same result
-#    - never delete dev afterwards
+# 2. The pull request into main, opened with the maintainer's token: opening it starts CI
+PR=$(gh pr create --base main --head dev --title "Release $V" --body "Release $V")
+echo "$PR"
+# auto-merge, a merge commit with the message "Release $V": GitHub merges once CI passes, never before
+gh pr merge "$PR" --auto --merge --subject "Release $V"
 # ⚠ CONFLICT should not happen: every hotfix is already in dev.
-#   If GitHub reports one, CI does not start and a hotfix was not merged into dev:
+#   If gh reports one, CI does not start and a hotfix was not merged into dev:
 #   merge that hotfix into dev and push, and the pull request updates itself.
+sleep 15                      # CI takes a moment to show its check
+gh pr checks "$PR" --watch --fail-fast
+# CI failed? STOP: GitHub does not merge. Fix it through a feature branch merged into dev; pushing dev runs CI again,
+#   then run the line above again. Never delete dev afterwards
+until [ "$(gh pr view "$PR" --json state -q .state)" = MERGED ]; do sleep 5; done
 
 # 3. Once it is merged: tag the merge, and push the tag
 git checkout main
@@ -264,16 +267,20 @@ git fetch
 # 2. Into main through a pull request, then tagged
 git push origin "$H"
 
-# The pull request, by the maintainer, by hand on GitHub's website:
-#    https://github.com/le1douglas/DataWarehouse_Databricks/compare/main...hotfix-name?expand=1
-#    - base main, compare the hotfix branch, title "Hotfix $V": opening it starts CI
-#    - CI failed? STOP: GitHub does not merge. Fix it on the hotfix branch; pushing it runs CI again.
-#    - then "Enable auto-merge" (a merge commit), with the commit message "Hotfix $V": GitHub merges once CI passes.
-#      CI has already passed? The button is "Merge pull request" instead: same message, same result
-#    - leave the branch: steps 3 and 4 need it
+# The pull request into main, opened with the maintainer's token: opening it starts CI
+PR=$(gh pr create --base main --head "$H" --title "Hotfix $V" --body "Hotfix $V")
+echo "$PR"
+# auto-merge, a merge commit with the message "Hotfix $V": GitHub merges once CI passes, never before.
+# Leave the branch: steps 3 and 4 need it
+gh pr merge "$PR" --auto --merge --subject "Hotfix $V"
 # ⚠ CONFLICT only if another hotfix landed on main in the meantime
 #   and touched the same lines. CI does not start then. A hotfix branch receives no merges:
 #   make a new one with create-hotfix and cherry-pick the fix onto it.
+sleep 15                      # CI takes a moment to show its check
+gh pr checks "$PR" --watch --fail-fast
+# CI failed? STOP: GitHub does not merge. Fix it on the hotfix branch with commit; pushing it runs CI again,
+#   then run the line above again
+until [ "$(gh pr view "$PR" --json state -q .state)" = MERGED ]; do sleep 5; done
 
 # Once it is merged:
 git checkout main
