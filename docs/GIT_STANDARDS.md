@@ -7,7 +7,7 @@
 - **`dev` history stays linear.** Features are rebased and fast-forwarded, so `dev` reads as a straight list of changes. The only merge commits on `dev` come from hotfixes.
 - **Shared history is never rewritten.** `main` and `dev` are never rebased or force-pushed.
 - **A feature branch has exactly one owner.** Nobody else commits to it or branches off it, so its owner can rebase and force-push it freely.
-- **`main` changes only through a pull request.** GitHub ([le1douglas/DataWarehouse_Databricks](https://github.com/le1douglas/DataWarehouse_Databricks)) runs CI on it, and refuses the merge until CI passes, the maintainer's too. The maintainer's release or hotfix opens it with `gh`, and GitHub merges it once CI passes (auto-merge). The tag comes after the merge, and it is what deploys prod, once the maintainer approves.
+- **`main` changes only through a pull request.** GitHub ([le1douglas/DataWarehouse_Databricks](https://github.com/le1douglas/DataWarehouse_Databricks)) runs CI on it, and refuses the merge until CI passes, the maintainer's too. The maintainer's release or hotfix opens it with `gh`, waits for CI, then merges it with `gh`: GitHub refuses the merge until CI passes. The tag comes after the merge, and it is what deploys prod, once the maintainer approves.
 - **Merges into `dev` happen locally,** without a pull request or CI.
 
 Problems this solves:
@@ -217,18 +217,18 @@ git push origin dev
 # 2. The pull request into main, opened with the maintainer's token: opening it starts CI
 PR=$(gh pr create --base main --head dev --title "Release $V" --body "Release $V")
 echo "$PR"
-# auto-merge, a merge commit with the message "Release $V": GitHub merges once CI passes, never before
-gh pr merge "$PR" --auto --merge --subject "Release $V"
-# Refused ("Resource not accessible by personal access token")? Turn it on by hand on the pull request's page:
-#   "Enable auto-merge", a merge commit, with the commit message "Release $V"
 # ⚠ CONFLICT should not happen: every hotfix is already in dev.
-#   If gh reports one, CI does not start and a hotfix was not merged into dev:
+#   If GitHub reports one, CI does not start and a hotfix was not merged into dev:
 #   merge that hotfix into dev and push, and the pull request updates itself.
-sleep 15                      # CI takes a moment to show its check
+# wait for GitHub to show CI's check on it, then for CI itself, which stops at the first failure
+until [ "$(gh pr view "$PR" --json statusCheckRollup -q '.statusCheckRollup | length')" -gt 0 ]; do sleep 5; done
 gh pr checks "$PR" --watch --fail-fast
-# CI failed? STOP: GitHub does not merge. Fix it through a feature branch merged into dev; pushing dev runs CI again,
-#   then run the line above again. Never delete dev afterwards
-until [ "$(gh pr view "$PR" --json state -q .state)" = MERGED ]; do sleep 5; done
+# CI failed? STOP: GitHub does not merge. Fix it through a feature branch merged into dev;
+#   pushing dev runs CI again, then run the line above again
+# Once CI passed: the merge, a merge commit with the message "Release $V". Never delete dev afterwards.
+# GitHub refuses it if CI has not passed, whoever asks. Refused for the token? Merge on the pull request's page:
+#   "Merge pull request", a merge commit, with the same message
+gh pr merge "$PR" --merge --subject "Release $V"
 
 # 3. Once it is merged: tag the merge, and push the tag
 git checkout main
@@ -274,19 +274,18 @@ git push origin "$H"
 # The pull request into main, opened with the maintainer's token: opening it starts CI
 PR=$(gh pr create --base main --head "$H" --title "Hotfix $V" --body "Hotfix $V")
 echo "$PR"
-# auto-merge, a merge commit with the message "Hotfix $V": GitHub merges once CI passes, never before.
-# Leave the branch: steps 3 and 4 need it
-gh pr merge "$PR" --auto --merge --subject "Hotfix $V"
-# Refused ("Resource not accessible by personal access token")? Turn it on by hand on the pull request's page:
-#   "Enable auto-merge", a merge commit, with the commit message "Hotfix $V"
 # ⚠ CONFLICT only if another hotfix landed on main in the meantime
 #   and touched the same lines. CI does not start then. A hotfix branch receives no merges:
 #   make a new one with create-hotfix and cherry-pick the fix onto it.
-sleep 15                      # CI takes a moment to show its check
+# wait for GitHub to show CI's check on it, then for CI itself, which stops at the first failure
+until [ "$(gh pr view "$PR" --json statusCheckRollup -q '.statusCheckRollup | length')" -gt 0 ]; do sleep 5; done
 gh pr checks "$PR" --watch --fail-fast
-# CI failed? STOP: GitHub does not merge. Fix it on the hotfix branch with commit; pushing it runs CI again,
-#   then run the line above again
-until [ "$(gh pr view "$PR" --json state -q .state)" = MERGED ]; do sleep 5; done
+# CI failed? STOP: GitHub does not merge. Fix it on the hotfix branch with commit;
+#   pushing it runs CI again, then run the line above again
+# Once CI passed: the merge, a merge commit with the message "Hotfix $V". The branch stays: steps 3 and 4 need it.
+# GitHub refuses it if CI has not passed, whoever asks. Refused for the token? Merge on the pull request's page:
+#   "Merge pull request", a merge commit, with the same message
+gh pr merge "$PR" --merge --subject "Hotfix $V"
 
 # Once it is merged:
 git checkout main
@@ -417,7 +416,7 @@ In the repository: **Settings → Rules → Rulesets**. Add the maintainer (or t
 | `protect-dev` | branch `dev` | Restrict deletions, Block force pushes, Require linear history | maintainer |
 | `protect-tags` | tags `v*` | Restrict creations, Restrict updates, Restrict deletions | maintainer |
 
-- **`protect-main`**: nobody else can delete `main` or rewrite it. It does not restrict updates: GitHub would then block every merge, auto-merge too, until the maintainer ticks "bypass rules".
+- **`protect-main`**: nobody else can delete `main` or rewrite it. It does not restrict updates: GitHub would then block every merge until the maintainer ticks "bypass rules".
 - **`main-needs-ci`**: nothing reaches `main` without a pull request whose CI passed. `checks` is the name of the job in `.github/workflows/ci.yml`: renaming the job blocks every merge until the ruleset names the new one. "Up to date" stays off, as `dev` does not hold `main`'s latest merge commit; CI tests the merge of the two anyway. In an emergency the maintainer can disable the ruleset in the settings, then enable it again.
 - **`protect-dev`**: everyone can push fast-forwards. Only the maintainer can push merge commits, which is what step 3 of `merge-hotfix` needs. Nobody can rewrite or delete `dev`.
 - **`protect-tags`**: release tags can't be created, moved or deleted by anyone else.
@@ -531,9 +530,9 @@ gh api "repos/$REPO/rulesets" --jq '.[] | "\(.id)  \(.name)  \(.enforcement)"'
 
 The script is safe to run again: each ruleset is matched by its name and replaced with the JSON above, so it never creates duplicates. To change a rule, edit the JSON here and rerun the script. Changes made in the web UI are overwritten on the next run.
 
-#### Auto-merge
+#### Pull requests
 
-In the repository: **Settings → General → Pull Requests**: tick **Allow auto-merge**, and leave **Automatically delete head branches** off, as a release's head branch is `dev`. Auto-merge is chosen on each pull request: opening one merges nothing by itself.
+In the repository: **Settings → General → Pull Requests**: leave **Automatically delete head branches** off, as a release's head branch is `dev`. Auto-merge is not used: the release and the hotfix wait for CI, then merge with `gh` (the maintainer's token was refused auto-merge, at `v2.0.0` and `v2.1.0`).
 
 ### Naming
 
