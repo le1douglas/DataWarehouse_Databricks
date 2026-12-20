@@ -1,6 +1,6 @@
 -- every table and view of dev's schemas dropped: bronze and ctl_loads too, so every load is gone
--- - the schemas and the landing volumes are the bundle's (databricks/databricks.yml) and stay, with their files, to be
---   loaded again
+-- - the schemas and the landing volumes are the bundle's (databricks/databricks.yml) and stay. the volumes' files are
+--   deleted by the task before (delete_landing_files)
 -- - :schema_prefix: the catalog and the start of its schemas' names. refused for any other than dev.dev
 -- - whoever made a relation: a scratch table in one of these schemas goes too
 -- - a dropped table takes the foreign keys that point at it along, and can be undropped for 7 days

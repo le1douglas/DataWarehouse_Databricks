@@ -4,7 +4,11 @@
 testpaths = ["python/tests"]
 # the databricks jobs' tests run in their own venv: /opt/venvs/databricks/bin/python -m pytest databricks/tests
 # - a job's script imports the modules of its own folder by name
-pythonpath = ["databricks/src/load_dataset/ingest", "databricks/src/load_dataset/report_failures"]
+pythonpath = [
+    "databricks/src/load_dataset/ingest",
+    "databricks/src/load_dataset/report_failures",
+    "databricks/src/reset_database/delete_landing_files",
+]
 
 # the dbt sql is linted and formatted by dbt lint and dbt format, configured in data_build_tool/.sqlfluff
 
@@ -16,6 +20,7 @@ src = [
     "python/tests",
     "databricks/src/load_dataset/ingest",
     "databricks/src/load_dataset/report_failures",
+    "databricks/src/reset_database/delete_landing_files",
 ]
 line-length = 120
 

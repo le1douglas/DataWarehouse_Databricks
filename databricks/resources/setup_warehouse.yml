@@ -75,8 +75,8 @@ targets:
   dev:
     resources:
       jobs:
-        # the warehouse back to new, empty and set up, so it can be loaded again from the landing volumes' files
-        # - everything in dev's tables is lost, bronze and ctl_loads too
+        # the warehouse back to new, empty and set up
+        # - everything in dev's tables is lost, bronze and ctl_loads too, and every file of the landing volumes
         reset_database:
           name: reset_database
           max_concurrent_runs: 1
@@ -86,9 +86,21 @@ targets:
           environments: *environments
           tasks:
             - *refuse_during_load
-            - task_key: drop_relations
+            # before the drops: a failure here leaves the tables as they were
+            - task_key: delete_landing_files
               depends_on:
                 - task_key: refuse_during_load
+              environment_key: python
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../src/reset_database/delete_landing_files/delete_landing_files.py
+                parameters:
+                  - --schema-prefix
+                  - ${var.schema_prefix}
+            - task_key: drop_relations
+              depends_on:
+                - task_key: delete_landing_files
               max_retries: 0
               sql_task:
                 warehouse_id: ${var.warehouse_id}
