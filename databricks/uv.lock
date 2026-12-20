@@ -1,0 +1,4 @@
+# not a lock: it pins nothing. the jobs' python is locked in docker/pipeline/requirements-databricks.txt
+# - the databricks vs code extension looks for databricks-connect with uv only if its project folder has a file of this
+#   name, and with pip otherwise, which the image's venvs do not have ("Failed to check dependencies")
+# - it checks that the file exists, and never reads it (extension 3.4.1)

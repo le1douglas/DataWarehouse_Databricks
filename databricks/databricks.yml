@@ -21,6 +21,7 @@ sync:
     - ../data_build_tool
   exclude:
     - README.md
+    - uv.lock
     - tests
     - ../data_build_tool/profiles.yml
 
