@@ -692,7 +692,9 @@ In order, each waiting for the owner's go. Steps 1 to 5 are on `dev` and in the 
    - *Written (2026-12-20):* `.github/workflows/ci.yml`. It first runs with the first pull request into `main`.
    - *Done (2026-12-20):* the pull request in `docs/GIT_STANDARDS.md`'s release and hotfix.
    - *Done (owner, 2026-12-20):* the ruleset `main-needs-ci`, active, with no bypass, checked through GitHub's API. The dev container's GitHub token may not change rulesets (403), so a change of one is the owner's.
-   - *Left:* a pull request into `main` whose CI fails, to see the merge refused.
+   - *Checked (2026-12-20):* on a test pull request whose CI failed, the merge button was off, with no way around it for the owner.
+   - *Decided (owner, 2026-12-20):* the owner opens and merges the pull requests into `main` by hand, on GitHub's website. This is a rule, not a guard: the dev container's token cannot open one, but it writes the repo's contents, which is all GitHub asks of a token to merge one that is open and passed ([merge a pull request](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request), read 2026-12-20), or to push the tag that will deploy prod. To weigh when the deploy is written (step 2).
+   - *Left:* to see that a passed CI lets the owner merge: the test's box also said "Cannot update this protected ref", which may be `protect-main`'s rule.
    - *Until the first release carries the workflow to `main`,* a hotfix cannot be merged: its branch, made off `main`, has no CI to pass.
    - *Done when:* it runs on a pull request into `main`, and a failed run stops the merge.
 2. **The prod target made safe, and its deploy written.** `mode: production`, `run_as` and the host in the target, and `sync_mode: immutable`, tried on `dev` first; then the workflow that deploys a `v*` tag (open 1).

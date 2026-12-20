@@ -7,7 +7,7 @@
 - **`dev` history stays linear.** Features are rebased and fast-forwarded, so `dev` reads as a straight list of changes. The only merge commits on `dev` come from hotfixes.
 - **Shared history is never rewritten.** `main` and `dev` are never rebased or force-pushed.
 - **A feature branch has exactly one owner.** Nobody else commits to it or branches off it, so its owner can rebase and force-push it freely.
-- **`main` changes only through a pull request.** GitHub ([le1douglas/DataWarehouse_Databricks](https://github.com/le1douglas/DataWarehouse_Databricks)) runs CI on it, and refuses the merge until CI passes, the maintainer's too. The tag comes after the merge.
+- **`main` changes only through a pull request.** GitHub ([le1douglas/DataWarehouse_Databricks](https://github.com/le1douglas/DataWarehouse_Databricks)) runs CI on it, and refuses the merge until CI passes, the maintainer's too. The maintainer opens and merges it by hand on GitHub's website, never with a command. The tag comes after the merge.
 - **Merges into `dev` happen locally,** without a pull request or CI.
 
 Problems this solves:
@@ -209,24 +209,22 @@ Maintainer only.
 ```sh
 V=vX.Y.0                      # the new version
 
-# 1. The pull request, which starts CI
+# 1. Push what is released: GitHub merges its own dev, not yours
 git checkout dev
 git pull --ff-only
-git push origin dev           # what GitHub merges is its own dev, not yours
-gh pr create --base main --head dev --title "Release $V" --body "Release $V"
+git push origin dev
+
+# 2. The pull request, by the maintainer, by hand on GitHub's website:
+#    https://github.com/le1douglas/DataWarehouse_Databricks/compare/main...dev?expand=1
+#    - base main, compare dev, title "Release $V": opening it starts CI
+#    - CI failed? STOP: do not merge. Fix it through a feature branch merged into dev; pushing dev runs CI again.
+#    - CI passed: "Merge pull request" (a merge commit), with the commit message "Release $V"
+#    - never delete dev afterwards
 # ⚠ CONFLICT should not happen: every hotfix is already in dev.
 #   If GitHub reports one, CI does not start and a hotfix was not merged into dev:
 #   merge that hotfix into dev and push, and the pull request updates itself.
 
-# 2. Wait for CI
-gh pr checks dev --watch
-# "no checks reported" right after opening: CI has not started yet, run it again.
-# CI failed? STOP: do not merge. Fix it through a feature branch merged into dev; pushing dev runs CI again.
-
-# 3. Merge. --admin is for "only the maintainer updates main" (protect-main): it does not get past a failed CI
-gh pr merge dev --merge --admin --subject "Release $V"
-
-# 4. Tag the merge, and push the tag
+# 3. Once it is merged: tag the merge, and push the tag
 git checkout main
 git pull --ff-only --tags
 git log -1 --format=%s        # must print "Release $V", or STOP
@@ -261,14 +259,18 @@ git fetch
 
 # 2. Into main through a pull request, then tagged
 git push origin "$H"
-gh pr create --base main --head "$H" --title "Hotfix $V" --body "Hotfix $V"
-gh pr checks "$H" --watch
-# "no checks reported" right after opening: CI has not started yet, run it again.
-# CI failed? STOP: do not merge. Fix it on the hotfix branch; pushing it runs CI again.
+
+# The pull request, by the maintainer, by hand on GitHub's website:
+#    https://github.com/le1douglas/DataWarehouse_Databricks/compare/main...hotfix-name?expand=1
+#    - base main, compare the hotfix branch, title "Hotfix $V": opening it starts CI
+#    - CI failed? STOP: do not merge. Fix it on the hotfix branch; pushing it runs CI again.
+#    - CI passed: "Merge pull request" (a merge commit), with the commit message "Hotfix $V"
+#    - leave the branch: steps 3 and 4 need it
 # ⚠ CONFLICT only if another hotfix landed on main in the meantime
 #   and touched the same lines. CI does not start then. A hotfix branch receives no merges:
 #   make a new one with create-hotfix and cherry-pick the fix onto it.
-gh pr merge "$H" --merge --admin --subject "Hotfix $V"   # --admin: as in release-to-prod
+
+# Once it is merged:
 git checkout main
 git pull --ff-only --tags
 git log -1 --format=%s        # must print "Hotfix $V", or STOP
