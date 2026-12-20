@@ -9,7 +9,7 @@ Run the `commit` action of this repository's git standards.
 
 ## First: choose the branch
 
-The branch replaces `feature-name` in `B=`. Look at the local `feature-…` and `hotfix-…` branches (`git branch --list 'feature-*' 'hotfix-*'`):
+The branch replaces the branch's placeholder in the section's commands. Look at the local feature and hotfix branches, named as the guide's `Naming` section says:
 
 - **Only feature branches:** use the feature branch, without asking. If there are several, use the current branch when it is one of them; otherwise ask which one.
 - **Both feature and hotfix branches:** ask which branch to commit to, listing them all.
@@ -58,7 +58,7 @@ Run `git add -A` and the rest only once the user confirms. If they change the me
 
 Wherever the action needs the user, hand over clearly instead of just stopping: a conflict to resolve, tests to confirm, a choice to make, a confirmation, or a step that is theirs by hand. In each case:
 
-- **Say that it is their turn, and on what,** at the start of the message, in a line of its own, such as **Your turn: confirm that you tested `feature-login`.**
+- **Say that it is their turn, and on what,** at the start of the message, in a line of its own, such as **Your turn: confirm that you tested <the branch>.**
 - **Say what led here:** the command that stopped, its output, the conflicting files and both sides of each, briefly.
 - **Say what is needed, as numbered steps,** with every value filled in (the branch, the files, the version). For a conflict, propose a resolution, which the user approves or changes.
 - **Say what to answer, and what happens then,** such as "Say *tested* and I push the rebase (the next command of the guide)."

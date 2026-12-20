@@ -17,7 +17,7 @@ The commands live only in `docs/GIT_STANDARDS.md`, in the `Actions` section unde
 
 ## Arguments
 
-`$ARGUMENTS` holds the hotfix branch (replacing `hotfix-name` in `H=`) and the new version (replacing `vX.Y.Z` in `V=`). If the branch is missing, use the current branch when it is a `hotfix-…` branch; otherwise ask. If the version is missing, propose the patch +1 of the latest `v*` tag, following the guide's `Naming` section (with the `-alpha` suffix while the guide asks for it, for example `v0.3.1-alpha` after `v0.3.0-alpha`), and ask the user to confirm. Always confirm the version before the tag is created.
+`$ARGUMENTS` holds the hotfix branch and the new version, each replacing its placeholder in the section's commands. If the branch is missing, use the current branch when it is a hotfix branch, named as the guide's `Naming` section says; otherwise ask. If the version is missing, propose one from the latest `v*` tag, following the guide's `Naming` section as it is written now (which part of the version moves for this action, and any suffix it asks for), and ask the user to confirm. Always confirm the version before the tag is created.
 
 ## Running the commands
 
@@ -34,7 +34,7 @@ The commands live only in `docs/GIT_STANDARDS.md`, in the `Actions` section unde
 
 Wherever the action needs the user, hand over clearly instead of just stopping: a conflict to resolve, tests to confirm, a choice to make, a confirmation, or a step that is theirs by hand. In each case:
 
-- **Say that it is their turn, and on what,** at the start of the message, in a line of its own, such as **Your turn: confirm that you tested `feature-login`.**
+- **Say that it is their turn, and on what,** at the start of the message, in a line of its own, such as **Your turn: confirm that you tested <the branch>.**
 - **Say what led here:** the command that stopped, its output, the conflicting files and both sides of each, briefly.
 - **Say what is needed, as numbered steps,** with every value filled in (the branch, the files, the version). For a conflict, propose a resolution, which the user approves or changes.
 - **Say what to answer, and what happens then,** such as "Say *tested* and I push the rebase (the next command of the guide)."
@@ -42,38 +42,36 @@ Wherever the action needs the user, hand over clearly instead of just stopping: 
 
 When the action ends with work that is the user's (such as the guide's `# work, then run commit`), the summary's last line says so, in a line of its own: **Next, yours: …**, with the skill that comes after it.
 
-## Steps that are the user's, on GitHub
+## Steps that are the user's, on GitHub or elsewhere
 
-Two steps of the action are not commands: the guide's comments give them to the maintainer, by hand on GitHub's website: the pull request into `main` (step 2), and after the tag, the approval of prod's deploy. Claude cannot do them. Hand each over as in the section above, with:
+Some steps of the action are not commands: the guide's comments give them to the maintainer, by hand, on GitHub's website or elsewhere (today, the pull request into `main` and the approval of prod's deploy). Claude cannot do them. Find them by reading the section's comments, not from this skill, and hand each over as in the section above:
 
-- the opening line naming GitHub, such as **Your turn, on GitHub: the pull request "Hotfix v2.0.1".**
-- the steps taken from the guide's comments, every value filled in: the link with the hotfix's branch name, the base and compare branches, the title and the merge commit's message with the version in them, the button to press, and that the branch stays (steps 3 and 4 need it);
-- what can go wrong, and what to do then, from the same comments: CI failed (the fix goes on the hotfix branch, with `/git-commit`, and pushing it runs CI again), a conflict (a new hotfix branch, the fix cherry-picked onto it), the button being "Merge pull request" instead;
-- what to tell Claude, and what happens next: for example "Tell me when GitHub has merged it: I then tag the merge and push the tag."
+- **The opening line names where,** such as **Your turn, on GitHub: <the step, in the comment's words>.**
+- **The steps are the comment's own lines,** in their order, with every placeholder filled in from the arguments (the version, the branch, a link that names them), and nothing added that the comment does not say. Where the comment points to another doc for the details, read that doc's section and take them from there.
+- **What can go wrong** is what the comment says can go wrong, with what it says to do then.
+- **What to tell Claude, and what happens next:** the next command of the section, named, such as "Tell me when it is merged: I then run the commands after it, starting with the tag."
 
-When the user says the pull request is merged, check it from the dev container (`git fetch`, then `main`'s last commit), say what was seen, and resume at the guide's "Once it is merged", with the same branch and version. If it is not merged yet, say what is missing and hand over again.
+When the user says it is done, run the section's next commands. The guide's own checks decide whether it really is done, such as a line that must print a given text, or STOP: on a STOP, say what was seen and hand over again.
 
-If the skill is started again for a hotfix whose pull request is already merged, resume instead of starting over, and say where:
-- `main`'s last commit is `Hotfix $V` and the tag does not exist: at "Once it is merged".
-- The tag exists, and the hotfix branch is not yet merged into `dev`: at step 3. Never make or move a tag that already exists.
+## Starting again partway
 
-## Prod's deploy, after the tag
+If the skill is started again for a version or branch whose action was left partway, find where from the guide's own checks, not from this skill: the first check of the section that does not yet hold is where to resume, such as a merge commit that must be `main`'s last, or a tag that must exist. Say where it resumes, and why, before running anything.
 
-Pushing the tag starts GitHub's deploy of prod (`.github/workflows/deploy.yml`), which waits for the maintainer's approval. Do not approve it, and do not deploy prod from the dev container, which is refused anyway. Right after the tag's push, hand it over as above, **Your turn, on GitHub: approve prod's deploy of $V**:
+One rule of the skill's own, whatever the guide says: never make, move or push again a tag that already exists. A step that would is skipped, and said so.
 
-1. In the repository's **Actions** tab, open the run **deploy** of the tag.
-2. Its first job checks the tag; then the run waits. Click **Review deployments**, tick `prod`, and approve.
-3. Watch its steps: the bundle validated, planned and deployed, then `setup_warehouse`, then the web apps started on the new tag.
+## A deploy the action starts
 
-Steps 3 and 4 of the guide (into `dev`, the clean-up) do not wait for the deploy: say so in the same message, and that the user can answer *go on* to run them while the deploy runs, or wait for it first. Ask the user to say how the deploy ended: that it passed, or which step failed, with that step's log. A failed step is fixed outside the code and the run started again with **Re-run failed jobs**; a fix in the code is a new hotfix (`databricks/README.md`, Prod's deploy).
+Where the section's comments say that a command starts a deploy that waits for the maintainer's approval (today, pushing the tag starts prod's), do not approve it, and do not deploy from the dev container. Hand it over as above, right after that command, with the clicks the comment gives, or the doc it points to. Ask the user to say how it ended, and with which step's log if it failed, and pass on what that doc says to do after a failure.
+
+If the section has commands after it that do not depend on the deploy, say so in the same message: the user can answer *go on* to run them while it runs, or wait for it first.
 
 ## Afterwards: offer to sync feature branches
 
-Only once every step of `merge-hotfix` has finished, including the clean-up, look at the local feature branches (`git branch --list 'feature-*'`). If there are none, skip this section.
+Only once every step of `merge-hotfix` has finished, including the clean-up, look at the local feature branches (named as the guide's `Naming` section says). If there are none, skip this section.
 
 For each one, check its owner the way the `Roles` section describes. Offer to sync only the branches the user owns, or that have no commits yet; list any others as needing their owner to sync.
 
-Hand it over as in When it is the user's turn, such as **Your turn: sync the hotfix into your feature branches now?**, listing the branches, and ask which ones to sync now. For each branch they pick, run the `sync-feature-and-dev` action: its commands live in `docs/GIT_STANDARDS.md` under `### sync-feature-and-dev`. Read that section and run it with the rules above, including its conflict, `STOP` and test steps. If a sync stops, report it and don't start the next one. If the user says no, just mention that the branches pick up the hotfix the next time they run `sync-feature-and-dev`.
+Hand it over as in When it is the user's turn, such as **Your turn: sync the hotfix into your feature branches now?**, listing the branches, and ask which ones to sync now. For each branch they pick, run the guide's action that brings a feature branch up to date with `dev` (today `### sync-feature-and-dev`). Read that section and run it with the rules above, including its conflict, `STOP` and test steps. If a sync stops, report it and don't start the next one. If the user says no, just mention that the branches pick up the hotfix the next time they are synced.
 
 The guide does not require this step: the hotfix reaches feature branches at their next sync anyway. Offering it here is a workflow habit, so work in progress gets the fix right away.
 

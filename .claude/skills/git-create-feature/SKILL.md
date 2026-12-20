@@ -17,7 +17,7 @@ The commands live only in `docs/GIT_STANDARDS.md`, in the `Actions` section unde
 
 ## Arguments
 
-`$ARGUMENTS` is the feature branch name, replacing `feature-name`. It must follow the guide's `Naming` table (`feature-…`); if it lacks the prefix, add it and say so. If no name was given, ask for one.
+`$ARGUMENTS` is the feature branch name, replacing the branch's placeholder in the section's commands. It must follow the guide's `Naming` section for a feature branch; if it does not, fix it as that section says (such as a missing prefix) and say so. If no name was given, ask for one.
 
 ## Running the commands
 
@@ -34,7 +34,7 @@ The commands live only in `docs/GIT_STANDARDS.md`, in the `Actions` section unde
 
 Wherever the action needs the user, hand over clearly instead of just stopping: a conflict to resolve, tests to confirm, a choice to make, a confirmation, or a step that is theirs by hand. In each case:
 
-- **Say that it is their turn, and on what,** at the start of the message, in a line of its own, such as **Your turn: confirm that you tested `feature-login`.**
+- **Say that it is their turn, and on what,** at the start of the message, in a line of its own, such as **Your turn: confirm that you tested <the branch>.**
 - **Say what led here:** the command that stopped, its output, the conflicting files and both sides of each, briefly.
 - **Say what is needed, as numbered steps,** with every value filled in (the branch, the files, the version). For a conflict, propose a resolution, which the user approves or changes.
 - **Say what to answer, and what happens then,** such as "Say *tested* and I push the rebase (the next command of the guide)."
