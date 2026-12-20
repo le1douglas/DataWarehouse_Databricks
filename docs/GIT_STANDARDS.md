@@ -7,7 +7,7 @@
 - **`dev` history stays linear.** Features are rebased and fast-forwarded, so `dev` reads as a straight list of changes. The only merge commits on `dev` come from hotfixes.
 - **Shared history is never rewritten.** `main` and `dev` are never rebased or force-pushed.
 - **A feature branch has exactly one owner.** Nobody else commits to it or branches off it, so its owner can rebase and force-push it freely.
-- **`main` changes only through a pull request.** GitHub ([le1douglas/DataWarehouse_Databricks](https://github.com/le1douglas/DataWarehouse_Databricks)) runs CI on it, and refuses the merge until CI passes, the maintainer's too. The maintainer opens and merges it by hand on GitHub's website, never with a command. The tag comes after the merge.
+- **`main` changes only through a pull request.** GitHub ([le1douglas/DataWarehouse_Databricks](https://github.com/le1douglas/DataWarehouse_Databricks)) runs CI on it, and refuses the merge until CI passes, the maintainer's too. The maintainer opens it by hand on GitHub's website, never with a command, and GitHub merges it once CI passes (auto-merge). The tag comes after the merge.
 - **Merges into `dev` happen locally,** without a pull request or CI.
 
 Problems this solves:
@@ -43,7 +43,7 @@ git config user.name
 git log --format='%an' origin/dev..feature-name | sort -u
 ```
 
-`user.name` is set by each person, so this check prevents mistakes, not intent. The real enforcement is the GitHub rulesets in section 6, which only let the maintainer push to `main`, push merge commits to `dev`, and create `v*` tags.
+`user.name` is set by each person, so this check prevents mistakes, not intent. The real enforcement is the GitHub rulesets in section 6, which let nothing reach `main` without a pull request that passed CI, and only let the maintainer push merge commits to `dev` and create `v*` tags.
 
 ## 3. Branches
 
@@ -217,8 +217,9 @@ git push origin dev
 # 2. The pull request, by the maintainer, by hand on GitHub's website:
 #    https://github.com/le1douglas/DataWarehouse_Databricks/compare/main...dev?expand=1
 #    - base main, compare dev, title "Release $V": opening it starts CI
-#    - CI failed? STOP: do not merge. Fix it through a feature branch merged into dev; pushing dev runs CI again.
-#    - CI passed: "Merge pull request" (a merge commit), with the commit message "Release $V"
+#    - CI failed? STOP: GitHub does not merge. Fix it through a feature branch merged into dev; pushing dev runs CI again.
+#    - then "Enable auto-merge" (a merge commit), with the commit message "Release $V": GitHub merges once CI passes.
+#      CI has already passed? The button is "Merge pull request" instead: same message, same result
 #    - never delete dev afterwards
 # ⚠ CONFLICT should not happen: every hotfix is already in dev.
 #   If GitHub reports one, CI does not start and a hotfix was not merged into dev:
@@ -263,8 +264,9 @@ git push origin "$H"
 # The pull request, by the maintainer, by hand on GitHub's website:
 #    https://github.com/le1douglas/DataWarehouse_Databricks/compare/main...hotfix-name?expand=1
 #    - base main, compare the hotfix branch, title "Hotfix $V": opening it starts CI
-#    - CI failed? STOP: do not merge. Fix it on the hotfix branch; pushing it runs CI again.
-#    - CI passed: "Merge pull request" (a merge commit), with the commit message "Hotfix $V"
+#    - CI failed? STOP: GitHub does not merge. Fix it on the hotfix branch; pushing it runs CI again.
+#    - then "Enable auto-merge" (a merge commit), with the commit message "Hotfix $V": GitHub merges once CI passes.
+#      CI has already passed? The button is "Merge pull request" instead: same message, same result
 #    - leave the branch: steps 3 and 4 need it
 # ⚠ CONFLICT only if another hotfix landed on main in the meantime
 #   and touched the same lines. CI does not start then. A hotfix branch receives no merges:
@@ -390,12 +392,12 @@ In the repository: **Settings → Rules → Rulesets**. Add the maintainer (or t
 
 | Ruleset | Target | Rules | Bypass |
 | --- | --- | --- | --- |
-| `protect-main` | branch `main` | Restrict updates, Restrict deletions, Block force pushes | maintainer |
+| `protect-main` | branch `main` | Restrict deletions, Block force pushes | maintainer |
 | `main-needs-ci` | branch `main` | Require a pull request (0 approvals, merge commits only), Require status check `checks` from GitHub Actions (not "up to date") | nobody |
 | `protect-dev` | branch `dev` | Restrict deletions, Block force pushes, Require linear history | maintainer |
 | `protect-tags` | tags `v*` | Restrict creations, Restrict updates, Restrict deletions | maintainer |
 
-- **`protect-main`**: only the maintainer can release.
+- **`protect-main`**: nobody else can delete `main` or rewrite it. It does not restrict updates: GitHub would then block every merge, auto-merge too, until the maintainer ticks "bypass rules".
 - **`main-needs-ci`**: nothing reaches `main` without a pull request whose CI passed. `checks` is the name of the job in `.github/workflows/ci.yml`: renaming the job blocks every merge until the ruleset names the new one. "Up to date" stays off, as `dev` does not hold `main`'s latest merge commit; CI tests the merge of the two anyway. In an emergency the maintainer can disable the ruleset in the settings, then enable it again.
 - **`protect-dev`**: everyone can push fast-forwards. Only the maintainer can push merge commits, which is what step 3 of `merge-hotfix` needs. Nobody can rewrite or delete `dev`.
 - **`protect-tags`**: release tags can't be created, moved or deleted by anyone else.
@@ -429,7 +431,6 @@ apply_ruleset protect-main <<'EOF'
   "enforcement": "active",
   "conditions": { "ref_name": { "include": ["refs/heads/main"], "exclude": [] } },
   "rules": [
-    { "type": "update" },
     { "type": "deletion" },
     { "type": "non_fast_forward" }
   ],
@@ -509,6 +510,10 @@ gh api "repos/$REPO/rulesets" --jq '.[] | "\(.id)  \(.name)  \(.enforcement)"'
 ```
 
 The script is safe to run again: each ruleset is matched by its name and replaced with the JSON above, so it never creates duplicates. To change a rule, edit the JSON here and rerun the script. Changes made in the web UI are overwritten on the next run.
+
+#### Auto-merge
+
+In the repository: **Settings → General → Pull Requests**: tick **Allow auto-merge**, and leave **Automatically delete head branches** off, as a release's head branch is `dev`. Auto-merge is chosen on each pull request: opening one merges nothing by itself.
 
 ### Naming
 
