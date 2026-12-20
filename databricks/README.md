@@ -52,6 +52,8 @@ A grant that already exists changes nothing, so running them again is harmless. 
 
 No service principal is a workspace admin (Settings > Identity and access > Service principals), nor needs a right of its own on the SQL warehouse: the workspace's group `users` can use it.
 
+The people who enter data open `webapps-prod` through the group `cultivation_team`, which the owner creates once, before the first release that grants it (Settings > Identity and access > Groups > Add group), with **Consumer access** only: no workspace, no SQL editor, no catalog. The bundle can't create a group: it only gives the group `CAN_USE` on the app, in prod's target (`databricks.yml`). A person is added to the group, never granted on the app one by one. `webapps-dev` is the admins' alone.
+
 ## 3. Deploy the bundle (the dev container)
 
 It creates the schemas (`bronze`, `silver`, `gold`, `seeds`, `control`, `elementary`, `landing`, each with the environment's prefix) and one landing volume per dataset, owned by the service principal, the jobs (`resources/`, their code in `src/`, and the dbt project, uploaded with them), and the web apps as a Databricks App, stopped (step 6). It can be done while a load runs: each deploy is a new read-only folder (`sync_mode: immutable`), and a run keeps the code it started with.

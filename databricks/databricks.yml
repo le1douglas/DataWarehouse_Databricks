@@ -86,6 +86,14 @@ targets:
       catalog: prod
       schema_prefix: prod.prod
       prevent_destroy: true
+    # the people who enter data open prod's web apps through the group cultivation_team, made by the owner in the ui
+    # with consumer access only: a bundle cannot create a group. dev's web apps are the admins' alone
+    resources:
+      apps:
+        webapps:
+          permissions:
+            - group_name: cultivation_team
+              level: CAN_USE
 
 resources:
   # dbt's schemas, under dbt's default names: the target's schema, dev or prod, then the model's. dbt creates one
