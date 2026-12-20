@@ -17,7 +17,7 @@ Read this section, then **Progress** below, then the decisions a step names. The
 - A file into the landing volume: `databricks fs cp <file> dbfs:/Volumes/dev/dev_landing/plants_batches/<file>`. The volumes are empty since the schemas were made again (2026-12-19). Test files that were there: `claude_test_good.csv`, `_bad.csv`, `_replace.csv` (loaded; the good one is refused as loaded before). A new test needs a file with new bytes.
 - A query: `dbt show --inline "select ... from {{ ref('...') }}"` (`--limit -1` for all rows), or `databricks api post /api/2.0/sql/statements` with the warehouse id from `DATABRICKS_SQL_WAREHOUSE_HTTP_PATH`.
 - dbt by hand writes to `/dbt-state/target` and `/dbt-state/logs`; the setup build is the job `setup_warehouse`. Mind the warehouse's quota: a load is about 2 minutes, the setup build 2 to 3.
-- Docker is the owner's, on Windows: a compose or image change needs them to run `docker\02_setup_dev.cmd`.
+- Docker is the owner's, on Windows: a compose or image change needs them to run `docker\setup_dev.cmd`.
 - Commits on `feature-databricks-migration`, no co-author line; ruff on the Python (`ruff check`, `ruff format`).
 
 ## Progress
