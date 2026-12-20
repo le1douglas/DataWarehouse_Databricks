@@ -1,6 +1,7 @@
 # runs on a pull request into main, so on a release or a hotfix before it is merged, and nowhere else. a skeleton for
 # now: it fetches the code, merged with main, and checks nothing, so a green run says only that the workflow works
-# - a failed run stops the merge only if a ruleset of main requires the job "checks", by that name
+# - a failed run stops the merge: the ruleset main-needs-ci requires the job "checks", by that name
+#   (docs/GIT_STANDARDS.md)
 #
 # what it could check, not decided. none of these needs a sign-in to databricks:
 # - ruff check and ruff format --check: the python, with the version of docker/pipeline/requirements-tools.txt

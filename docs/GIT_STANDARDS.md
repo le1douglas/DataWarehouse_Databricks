@@ -7,13 +7,15 @@
 - **`dev` history stays linear.** Features are rebased and fast-forwarded, so `dev` reads as a straight list of changes. The only merge commits on `dev` come from hotfixes.
 - **Shared history is never rewritten.** `main` and `dev` are never rebased or force-pushed.
 - **A feature branch has exactly one owner.** Nobody else commits to it or branches off it, so its owner can rebase and force-push it freely.
-- **All merges happen locally.** GitHub ([le1douglas/DataWarehouse](https://github.com/le1douglas/DataWarehouse)) stores the branches and enforces the rules; no merges are done through pull requests.
+- **`main` changes only through a pull request.** GitHub ([le1douglas/DataWarehouse_Databricks](https://github.com/le1douglas/DataWarehouse_Databricks)) runs CI on it, and refuses the merge until CI passes, the maintainer's too. The tag comes after the merge.
+- **Merges into `dev` happen locally,** without a pull request or CI.
 
 Problems this solves:
 
 | Problem | How it is solved |
 | --- | --- |
-| Unclear what is in production | Tagged `--no-ff` merge commits on `main`, pushed only by the maintainer |
+| Unclear what is in production | Tagged merge commits on `main`, made only by the maintainer |
+| Broken code released | CI runs on every pull request into `main`; GitHub refuses the merge if it fails |
 | Tangled history with merges everywhere | Rebase + fast-forward into `dev`; GitHub rejects merge commits on `dev` |
 | Broken `dev` after a merge | Rebase and test *before* merging; `--ff-only` refuses stale branches |
 | A rebase destroying someone else's work | One owner per feature branch; `--force-with-lease --force-if-includes` |
@@ -117,10 +119,10 @@ flowchart LR
     feature -->|"commit"| feature
     feature -->|"sync-feature-and-dev"| feature
     feature -->|"merge-feature (--ff-only)"| dev
-    dev -->|"release-to-prod (--no-ff + tag)"| main
+    dev -->|"release-to-prod (pull request + tag)"| main
     main -->|"create-hotfix"| hotfix
     hotfix -->|"commit"| hotfix
-    hotfix -->|"merge-hotfix (--no-ff + tag)"| main
+    hotfix -->|"merge-hotfix (pull request + tag)"| main
     hotfix -->|"merge-hotfix (--no-ff)"| dev
 ```
 
@@ -205,17 +207,31 @@ git push origin --delete feature-name
 Maintainer only.
 
 ```sh
+V=vX.Y.0                      # the new version
+
+# 1. The pull request, which starts CI
 git checkout dev
 git pull --ff-only
-git checkout main
-git pull --ff-only --tags     # also get every tag, so the version below follows the latest release
-V=vX.Y.0                      # the new version
-git merge --no-ff dev -m "Release $V"
+git push origin dev           # what GitHub merges is its own dev, not yours
+gh pr create --base main --head dev --title "Release $V" --body "Release $V"
 # ⚠ CONFLICT should not happen: every hotfix is already in dev.
-#   If it does, a hotfix was not merged into dev. Abort with
-#   git merge --abort, merge that hotfix into dev, then retry.
+#   If GitHub reports one, CI does not start and a hotfix was not merged into dev:
+#   merge that hotfix into dev and push, and the pull request updates itself.
+
+# 2. Wait for CI
+gh pr checks dev --watch
+# "no checks reported" right after opening: CI has not started yet, run it again.
+# CI failed? STOP: do not merge. Fix it through a feature branch merged into dev; pushing dev runs CI again.
+
+# 3. Merge. --admin is for "only the maintainer updates main" (protect-main): it does not get past a failed CI
+gh pr merge dev --merge --admin --subject "Release $V"
+
+# 4. Tag the merge, and push the tag
+git checkout main
+git pull --ff-only --tags
+git log -1 --format=%s        # must print "Release $V", or STOP
 git tag -a "$V" -m "Release $V"
-git push --atomic origin main "$V"   # branch and tag together, or neither
+git push origin "$V"
 ```
 
 ### create-hotfix
@@ -243,14 +259,21 @@ git fetch
 [ "$(git rev-list --count "$H" ^origin/main ^origin/dev ^dev)" = "$(git rev-list --count "$H" ^origin/main)" ] \
   || echo "STOP: $H contains commits from dev. Do not continue."
 
-# 2. Into main, tagged
-git checkout main
-git pull --ff-only
-git merge --no-ff "$H" -m "Hotfix $V"
+# 2. Into main through a pull request, then tagged
+git push origin "$H"
+gh pr create --base main --head "$H" --title "Hotfix $V" --body "Hotfix $V"
+gh pr checks "$H" --watch
+# "no checks reported" right after opening: CI has not started yet, run it again.
+# CI failed? STOP: do not merge. Fix it on the hotfix branch; pushing it runs CI again.
 # ⚠ CONFLICT only if another hotfix landed on main in the meantime
-#   and touched the same lines.
+#   and touched the same lines. CI does not start then. A hotfix branch receives no merges:
+#   make a new one with create-hotfix and cherry-pick the fix onto it.
+gh pr merge "$H" --merge --admin --subject "Hotfix $V"   # --admin: as in release-to-prod
+git checkout main
+git pull --ff-only --tags
+git log -1 --format=%s        # must print "Hotfix $V", or STOP
 git tag -a "$V" -m "Hotfix $V"
-git push --atomic origin main "$V"
+git push origin "$V"
 
 # 3. Into dev
 git checkout dev
@@ -276,7 +299,7 @@ Feature branches still in progress pick up the hotfix the next time they run `sy
 # Never create a merge commit by accident when pulling
 git config pull.ff only
 
-# Releases and hotfixes always create a merge commit on main
+# A merge into main always creates a merge commit. GitHub makes them: this is only for one made by mistake
 git config branch.main.mergeoptions "--no-ff"
 
 # Plain merges into dev must be fast-forwards.
@@ -361,22 +384,24 @@ Limits:
 
 #### Manually
 
-In the repository: **Settings → Rules → Rulesets**. Add the maintainer (or the *Repository admin* role) to each bypass list with mode **Always**, so direct pushes are allowed, not only pull requests.
+In the repository: **Settings → Rules → Rulesets**. Add the maintainer (or the *Repository admin* role) to each bypass list with mode **Always**, but not to `main-needs-ci`'s, whose list stays empty: that is what makes a failed CI stop the maintainer too.
 
 | Ruleset | Target | Rules | Bypass |
 | --- | --- | --- | --- |
 | `protect-main` | branch `main` | Restrict updates, Restrict deletions, Block force pushes | maintainer |
+| `main-needs-ci` | branch `main` | Require a pull request (0 approvals, merge commits only), Require status check `checks` from GitHub Actions (not "up to date") | nobody |
 | `protect-dev` | branch `dev` | Restrict deletions, Block force pushes, Require linear history | maintainer |
 | `protect-tags` | tags `v*` | Restrict creations, Restrict updates, Restrict deletions | maintainer |
 
 - **`protect-main`**: only the maintainer can release.
+- **`main-needs-ci`**: nothing reaches `main` without a pull request whose CI passed. `checks` is the name of the job in `.github/workflows/ci.yml`: renaming the job blocks every merge until the ruleset names the new one. "Up to date" stays off, as `dev` does not hold `main`'s latest merge commit; CI tests the merge of the two anyway. In an emergency the maintainer can disable the ruleset in the settings, then enable it again.
 - **`protect-dev`**: everyone can push fast-forwards. Only the maintainer can push merge commits, which is what step 3 of `merge-hotfix` needs. Nobody can rewrite or delete `dev`.
 - **`protect-tags`**: release tags can't be created, moved or deleted by anyone else.
 - Rulesets work on public repositories with a free account. A private repository needs GitHub Pro or Team.
 
 #### With the GitHub CLI
 
-The same three rulesets, created with [`gh`](https://cli.github.com/). Run in Git Bash, logged in as the repository owner (`gh auth login`). The bypass actor `RepositoryRole` 5 is the *Repository admin* role.
+The same four rulesets, created with [`gh`](https://cli.github.com/). Run in Git Bash, logged in as the repository owner (`gh auth login`). The bypass actor `RepositoryRole` 5 is the *Repository admin* role.
 
 ```sh
 REPO=le1douglas/DataWarehouse_Databricks
@@ -409,6 +434,37 @@ apply_ruleset protect-main <<'EOF'
   "bypass_actors": [
     { "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" }
   ]
+}
+EOF
+
+# 15368 is GitHub Actions: the check counts only when it comes from there
+apply_ruleset main-needs-ci <<'EOF'
+{
+  "name": "main-needs-ci",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": { "ref_name": { "include": ["refs/heads/main"], "exclude": [] } },
+  "rules": [
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 0,
+        "dismiss_stale_reviews_on_push": false,
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_review_thread_resolution": false,
+        "allowed_merge_methods": ["merge"]
+      }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": false,
+        "required_status_checks": [{ "context": "checks", "integration_id": 15368 }]
+      }
+    }
+  ],
+  "bypass_actors": []
 }
 EOF
 
@@ -467,7 +523,7 @@ Tags follow [semantic versioning](https://semver.org) and end in `-alpha` while 
 
 What no command, hook or ruleset can enforce:
 
-- **As maintainer, GitHub doesn't stop you.** Your bypass covers force pushes and deletions too. Never force-push `main` or `dev`.
+- **As maintainer, GitHub stops you only on `main`'s pull request and CI.** Your bypass covers the other rules, force pushes to `dev` and deletions too. Never force-push `main` or `dev`.
 - **Never move or delete a pushed tag.** If a release is wrong, release a new version.
 - **`dev` must stay releasable.** CI (`.github/workflows/ci.yml`) runs only on a pull request into `main`, and checks nothing yet: test before every `merge-feature`.
 - **Only the maintainer can release or hotfix.** If the maintainer is away, both wait.

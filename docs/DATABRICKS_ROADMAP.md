@@ -672,7 +672,7 @@ Each with a proposal; the steps below assume the proposals.
 
 1. **How a release reaches prod.** *Decided (owner, 2026-12-20), as proposed:* GitHub Actions deploys the bundle on a pushed `v*` tag, then runs `setup_warehouse` and puts the app's code on its compute.
 2. **Where prod's secret lives.** It follows from 1. With CI, an OAuth secret of prod's service principal in GitHub, readable only by the deploy workflow. *Decided (owner, 2026-12-20):* federation is read up on and tried first, in step 2; the secret in GitHub if it does not work.
-3. **What CI checks on every push.** *Decided (owner, 2026-12-20):* nothing yet. A skeleton workflow only, the possible checks listed in its comments (`.github/workflows/ci.yml`); which ones it runs is a wider discussion, for later. Until then nothing checks a release before it deploys. It runs only on a merge into `main`, and a failed run stops that merge, before the tag (owner, 2026-12-20). Open: how, as releases are merged locally and pushed straight to `main` (`docs/GIT_STANDARDS.md`), where CI would run only after the fact. *Proposed:* a release and a hotfix reach `main` through a pull request, and a ruleset without a bypass requires its check; merges into `dev` stay local.
+3. **What CI checks on every push.** *Decided (owner, 2026-12-20):* nothing yet. A skeleton workflow only, the possible checks listed in its comments (`.github/workflows/ci.yml`); which ones it runs is a wider discussion, for later. Until then nothing checks a release before it deploys. It runs only on a merge into `main`, and a failed run stops that merge, before the tag (owner, 2026-12-20). *Decided (owner, 2026-12-20):* a release and a hotfix reach `main` through a pull request, and the ruleset `main-needs-ci`, without a bypass, requires its check (`docs/GIT_STANDARDS.md`); merges into `dev` stay local.
 4. **One workspace or two.** *Decided (owner, 2026-12-20):* one, as D3 has it, because of Free Edition's limits. Two would separate the quota, the admins and the warehouse, at the cost of a second Free Edition account and its administration. With one, a heavy day on `dev` can stop the growers' loads.
 5. **Is `dev` still a workspace admin?** *Settled (owner, 2026-12-20):* `dev` is as permissive as possible, as its only user is the owner, and the limits are on prod, so nothing touches prod by mistake.
    - The service principal `dev`: everything in `dev`, nothing in `prod`, and no admin role, if the bundle and the jobs work without it, which step 4 checks. A workspace admin can give out the admin role and change any job's owner and `run_as` ([admin privileges](https://docs.databricks.com/aws/en/data-governance/unity-catalog/manage-privileges/admin-privileges), updated 2026-10-15), so grants on the catalog `prod` alone do not keep an admin out. If they do not work without it, "dev cannot touch prod" stays a rule that nothing enforces.
@@ -690,7 +690,10 @@ In order, each waiting for the owner's go. Steps 1 to 5 are on `dev` and in the 
 
 1. **CI's skeleton** (open 3): one workflow, on a pull request into `main`, that checks nothing yet.
    - *Written (2026-12-20):* `.github/workflows/ci.yml`. It first runs with the first pull request into `main`.
-   - *Left:* the pull request in `docs/GIT_STANDARDS.md`'s release and hotfix, and the ruleset, once open 3 is settled.
+   - *Done (2026-12-20):* the pull request in `docs/GIT_STANDARDS.md`'s release and hotfix.
+   - *Done (owner, 2026-12-20):* the ruleset `main-needs-ci`, active, with no bypass, checked through GitHub's API. The dev container's GitHub token may not change rulesets (403), so a change of one is the owner's.
+   - *Left:* a pull request into `main` whose CI fails, to see the merge refused.
+   - *Until the first release carries the workflow to `main`,* a hotfix cannot be merged: its branch, made off `main`, has no CI to pass.
    - *Done when:* it runs on a pull request into `main`, and a failed run stops the merge.
 2. **The prod target made safe, and its deploy written.** `mode: production`, `run_as` and the host in the target, and `sync_mode: immutable`, tried on `dev` first; then the workflow that deploys a `v*` tag (open 1).
    - With a deployer other than the `run_as` identity, "only jobs and pipelines are supported" ([run as](https://docs.databricks.com/aws/en/dev-tools/bundles/run-as), updated 2026-10-07), and the bundle has schemas, volumes, an app and Lakebase: so prod's service principal is the one that deploys, whatever `run_as` says.
@@ -705,7 +708,7 @@ In order, each waiting for the owner's go. Steps 1 to 5 are on `dev` and in the 
 6. **Prod's grants,** before the tag, as pushing it deploys: on the catalog `prod`, narrow from the start, for prod's service principal and for the owner by name; `account users` loses its own. Prod's service principal also gets `CAN MANAGE` on the Lakebase project, which it needs to give the database to the app.
    - **No grower is added to the workspace before this step and step 4 are done:** `account users` covers everyone in the account, with every privilege on `dev` and `prod`.
 7. **The release, and prod's warehouse:**
-   1. This branch merged to `dev`, then `main` with a new major tag, `v2.0.0` (the last is `v1.1.0`).
+   1. This branch merged to `dev`, then `main` through a pull request, with a new major tag, `v2.0.0` (the last is `v1.1.0`).
    2. The bundle deployed from the tag, then `setup_warehouse`: the workflow's, or by hand.
    3. The plants batches' file loaded by hand, before any walk: the facts take their `pp_number` from it.
    - *Done when:* a second plan changes nothing, every relation exists in `prod`, owned by `prod`'s service principal, and the first load is `published`.
