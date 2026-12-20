@@ -4,7 +4,8 @@
 # - free edition stops it 24 hours after that. the same command starts it again
 # - its packages: python/pyproject.toml and python/uv.lock, which databricks installs
 # - it signs in as a service principal of its own, made with it: databricks puts its sign-in and the port in the app's
-#   environment. resources is what that principal may use
+#   environment. resources is what that principal may use, but for the catalog: its landing volumes and ref_rooms are
+#   granted by the job setup_warehouse (databricks/src/setup_warehouse/grant_webapps/grant_webapps.sql)
 resources:
   apps:
     webapps:
@@ -33,7 +34,7 @@ resources:
           job:
             id: ${resources.jobs.load_dataset.id}
             permission: CAN_MANAGE_RUN
-        # the query of the rooms. its select on ref_rooms is the job setup_warehouse's: the view does not exist before it
+        # the query of the rooms
         - name: warehouse
           sql_warehouse:
             id: ${var.warehouse_id}
@@ -44,14 +45,3 @@ resources:
             branch: ${var.database_branch}
             database: ${var.database_branch}/databases/databricks-postgres
             permission: CAN_CONNECT_AND_CREATE
-        # the landing volumes of the datasets a web app writes
-        - name: landing-journal-entries
-          uc_securable:
-            securable_type: VOLUME
-            securable_full_name: ${resources.volumes.journal_entries.id}
-            permission: WRITE_VOLUME
-        - name: landing-grosens-readings
-          uc_securable:
-            securable_type: VOLUME
-            securable_full_name: ${resources.volumes.grosens_readings.id}
-            permission: WRITE_VOLUME

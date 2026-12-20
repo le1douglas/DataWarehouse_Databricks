@@ -87,7 +87,7 @@ resources:
               - dbt deps
               - dbt build --selector setup
 
-        # the rooms, for the web apps
+        # the web apps' part of the catalog: the landing volumes they write, and the rooms
         - &grant_webapps
           task_key: grant_webapps
           depends_on:
@@ -98,6 +98,7 @@ resources:
             file:
               path: ../src/setup_warehouse/grant_webapps/grant_webapps.sql
             parameters:
+              catalog: ${var.catalog}
               schema_prefix: ${var.schema_prefix}
               webapps_principal: ${resources.apps.webapps.service_principal_client_id}
 

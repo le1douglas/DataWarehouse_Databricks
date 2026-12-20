@@ -23,26 +23,32 @@ The bundle cannot do this: on Free Edition's default storage, only the UI or SQL
 
 ## 2. Grant the catalog (the SQL editor)
 
-Two grants on each catalog:
-- **`account users`, all privileges:** the owner's access, uploading files to the landing volumes included. It also covers anyone added to the account later, which is accepted.
-- **The environment's service principal, all privileges:** the pipeline's own grant, so it keeps working if the first is ever narrowed. Each environment has its own: `dev`'s is the service principal named `dev`; `prod`'s is made in Phase 9 (`docs/DATABRICKS_ROADMAP.md`). The UI's grant dialog does not offer a service principal by name: in SQL it is named by its application ID, `DATABRICKS_CLIENT_ID` in the environment's env file, in backticks.
+Two identities on each catalog, by name:
+- **The owner, all privileges on `dev`:** uploading files to the landing volumes and querying every layer. On `prod` the owner's grants are narrower, settled with prod's release (`docs/DATABRICKS_ROADMAP.md`, Phase 9, step 6).
+- **The environment's service principal, all privileges and `MANAGE`:** the pipeline's. `MANAGE`, which `ALL PRIVILEGES` does not include, lets `setup_warehouse` give the web apps' identity its part of the catalog. Each environment has its own: `dev`'s is named `dev`, `prod`'s `prod`. The UI's grant dialog does not offer a service principal by name: in SQL it is named by its application ID, in backticks.
+
+`account users` gets nothing: it covers the web apps' identity and anyone added later. A new catalog may come with it, so the statements take it off.
+
+The web apps' identity needs no grant by hand: `setup_warehouse` gives it all it has in the catalog, its landing volumes and `ref_rooms` (`src/setup_warehouse/grant_webapps/grant_webapps.sql`), each time it runs. None comes from the app's resources: Databricks gives those only when no wider grant covers them at that moment.
 
 In the left sidebar, click **SQL Editor**, open a new tab, pick the SQL warehouse, paste the statements for the catalog, select all of them and click **Run selected** (Ctrl+Shift+Enter):
 
 ```sql
--- dev: the service principal dev
-GRANT ALL PRIVILEGES ON CATALOG dev TO `account users`;
+-- dev
+GRANT ALL PRIVILEGES ON CATALOG dev TO `<the owner's email>`;
 GRANT ALL PRIVILEGES ON CATALOG dev TO `fd6e9cac-141a-43f7-bf1f-8fca7bd0e81b`;
 GRANT MANAGE ON CATALOG dev TO `fd6e9cac-141a-43f7-bf1f-8fca7bd0e81b`;
+REVOKE ALL PRIVILEGES ON CATALOG dev FROM `account users`;
 
--- prod: its own service principal's application ID, once it is made (Phase 9)
-GRANT ALL PRIVILEGES ON CATALOG prod TO `account users`;
-GRANT ALL PRIVILEGES ON CATALOG prod TO `<prod's application ID>`;
+-- prod
+GRANT ALL PRIVILEGES ON CATALOG prod TO `aa8818db-1d3c-4c63-bf82-75712d79be23`;
+GRANT MANAGE ON CATALOG prod TO `aa8818db-1d3c-4c63-bf82-75712d79be23`;
+REVOKE ALL PRIVILEGES ON CATALOG prod FROM `account users`;
 ```
 
-`MANAGE` is only for a service principal that takes over from another, as `dev` did: replacing or dropping a view needs its owner or `MANAGE`, which `ALL PRIVILEGES` does not include. In a new catalog the service principal owns everything it creates, and does not need it.
+A grant that already exists changes nothing, so running them again is harmless. To check: **Catalog**, the catalog, the **Permissions** tab, which lists no `account users`.
 
-A grant that already exists changes nothing, so running them again is harmless. To check: **Catalog**, the catalog, the **Permissions** tab, which lists both with ALL PRIVILEGES, and `MANAGE` where it was granted.
+No service principal is a workspace admin (Settings > Identity and access > Service principals), nor needs a right of its own on the SQL warehouse: the workspace's group `users` can use it.
 
 ## 3. Deploy the bundle (the dev container)
 
