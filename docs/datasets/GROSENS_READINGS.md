@@ -137,7 +137,7 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 
 ### The day's draft
 
-- One file, `WORK_IN_PROGRESS_MOUNT/grosens_readings/grosens.csv`, as each walk's (`journal_entries/<walk>.csv`), the shared `WorkInProgressCsv` (`_shared/core/work_in_progress_csv.py`): it outlives a refresh and a restart. One tab at a time (`docs/CODING_STANDARDS.md`, One tab per draft).
+- One row of `webapps.drafts`, dataset `grosens_readings`, name `grosens`, as each walk's (`journal_entries`, `<walk>`), its csv as text, the shared `WorkInProgressCsv` (`_shared/core/work_in_progress_csv.py`): it outlives a refresh and a restart. One tab at a time (`docs/CODING_STANDARDS.md`, One tab per draft).
 - Submit writes it to the landing volume, and deletes it here once the load has started. Made again when missing, by the page or an edit: copied back from today's file in the landing volume when there is one, its rows as Submit made them ready; else 2 rows per flowering room, `in_progress`, their values empty.
 - A new day starts empty: the next day there is no file of the day, so new rows. Nothing compared.
 - Never submitted, such as left past midnight: the draft is there, so kept, and its next Submit is that day's file. A file is always one day, as Submit gives every row its moment.

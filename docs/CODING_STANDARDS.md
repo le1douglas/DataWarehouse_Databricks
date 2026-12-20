@@ -90,15 +90,16 @@ The NiceGUI web apps in `python/src`, the data collection programs, one server f
 python/src/
     _shared/              what more than one web app uses
         main.py           the server: every web app's web_app.py imported, ui.run
-        settings.py       what every web app shares: TIMEZONE, VERSION, WORK_IN_PROGRESS_MOUNT, CATALOG,
-                          SQL_WAREHOUSE_ID, and a submitted file's name and landing folder
+        settings.py       what every web app shares: TIMEZONE, VERSION, CATALOG, SQL_WAREHOUSE_ID,
+                          DATABASE_ENDPOINT, DATABRICKS_APP_PORT, and a submitted file's name and landing folder
         persistent_setting.py  a setting a person changes while the app runs (PersistentSetting), declared in
-                          settings.py with its default, kept in NiceGUI's app.storage.general
+                          settings.py with its default, kept in the web apps' database
         core/             the shared behaviour: the clock (clock.py), the web apps found by their folders and what
                           each declares (web_apps.py, WebApp), the draft (work_in_progress_csv.py and _row.py), the
                           warehouse (warehouse/: databricks_api.py, the one client of Databricks; the landing volume,
                           landing_files.py; the rooms; a load, its steps, its outcome and failures; a draft's
-                          submission; the queries in sql/)
+                          submission; the queries in sql/), the web apps' own database (database/: lakebase.py, the
+                          one place a statement is sent from; drafts.py; saved_settings.py)
         pages/home/       the page at /: every web app, a link to its start under its title
         ui/               the shared elements: status bar (title, Back), page layout, confirm dialog, the grid of a
                           draft, the submit flow with the load dialog and load report box, the failure tooltip, and
@@ -130,17 +131,20 @@ python/src/
 A file to load lives in its dataset's landing volume, `/Volumes/<catalog>/<catalog>_landing/<dataset>/` (D8): put there by a person, through the Databricks UI or `databricks fs cp`, or by a web app's Submit. There is no local folder of files to load.
 
 ```
-work-in-progress volume (WORK_IN_PROGRESS_MOUNT, /work_in_progress)
-    <dataset>/<draft>.csv              a web app's draft, such as journal_entries/morning.csv
+the web apps' database (Lakebase, a branch per environment)
+    webapps.drafts                     a web app's drafts, one row each: its dataset, its name, its csv as text
+    webapps.settings                   the persistent settings that were set
 landing volume (/Volumes/<catalog>/<catalog>_landing)
     <dataset>/<yyyy-mm-dd>-<draft>.csv  a submission, such as journal_entries/2026-12-16-morning.csv
     <dataset>/<any name>.csv           a file put there by hand
 ```
 
-- The web apps read and write the landing volume themselves, through the Files API, with a sign-in of their own (`WEBAPPS_DATABRICKS_*` in the env file), and start and follow their loads through the Jobs API. The job never sees a draft: it gets a dataset and a file's name.
-- The work-in-progress volume is the `webapps` service's (`docker/compose.yaml`). The image runs as root.
-- Each draft has one file, and each submission one file in the landing volume. Submit writes the draft's bytes unchanged to the landing volume, overwriting a file of that name, starts the job `load_dataset` with `{dataset, landing_file_name}`, and deletes the draft once the run has started. A start that fails keeps the draft; its file may be in the volume already, so the next Submit asks before it replaces it.
+- The web apps read and write the landing volume themselves, through the Files API, and start and follow their loads through the Jobs API. The job never sees a draft: it gets a dataset and a file's name.
+- The sign-in: the Databricks App's is a service principal of its own, which Databricks puts in its environment; the local server's is the pipeline's, `DATABRICKS_*` in the env file.
+- The two tables are made by the job `setup_warehouse` (`databricks/src/setup_warehouse/create_webapps_tables/`), whose service principal owns them. The app only reads and writes rows; a server makes no table.
+- The database is never read on a timer or in a binding (`lakebase.py`): that would hold the page at each read, and keep the database from going to sleep. What such a place needs is kept in memory.
+- Each draft is one row, and each submission one file in the landing volume. Submit writes the draft's bytes unchanged to the landing volume, overwriting a file of that name, starts the job `load_dataset` with `{dataset, landing_file_name}`, and deletes the draft once the run has started. A start that fails keeps the draft; its file may be in the volume already, so the next Submit asks before it replaces it.
 - A missing draft is asked of the landing volume: the web app copies today's file back as the draft when there is one. Otherwise the draft is made new, as on a new day. While Databricks is not reached a draft cannot be made again: the page says why.
 - "Already submitted today?" is asked of the landing volume itself (`landing_files.is_there`), never of the job's runs: a file can be there without a run, and one can be removed by hand.
 - The pipeline never moves or deletes a file of the landing volume, loaded or refused. A draft submitted again the same day overwrites its file: the source's doing. Bronze and `ctl_loads.content_hash` keep every load.
-- **One tab per draft.** A draft assumes one visitor at a time, and nothing guards it (`WorkInProgressCsv`). The tab that submits cannot edit until its load ends: its load dialog stays open, and a reload follows the run again. A second tab already open on the same draft follows no run and stays editable: an edit before Submit reads the draft goes into the submission unseen; one between that and the delete, about a second, is lost, as the draft comes back from the landing volume without it. Keep a draft open in one tab.
+- **One tab per draft.** Two tabs on different rows of a draft keep both their values: a write changes its own row of the csv as it is then, and starts again if another came in between (`drafts.change`). On the same row the last one stays, and no tab shows the other's values until it is loaded again. The tab that submits cannot edit until its load ends: its load dialog stays open, and a reload follows the run again. A second tab already open on the same draft follows no run and stays editable: an edit before Submit reads the draft goes into the submission unseen; one between that and the delete, about a second, is lost, as the draft comes back from the landing volume without it. Keep a draft open in one tab.
