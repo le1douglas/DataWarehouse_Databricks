@@ -110,7 +110,7 @@ Updated as each step is done. A phase is done when its "Done when" is met.
   - Step 1, done (2026-12-19): the sources' schemas and `ctl_failures__rows`' lookup of the bronze tables come from `target.schema`, `profiles.yml` names `dev_dw`, the `timezone` var defaults to `Europe/Amsterdam` (checked with `TZ` unset). The DDL is `databricks/src/setup_warehouse/create_tables/create_tables.sql`, with one parameter for all its schemas, `schema_prefix`, the catalog included (`dev.dev_dw`, `prod.dw`), so it does not depend on the session's catalog. Run on `dev` through the SQL statements API, then `dbt build --selector setup` (1 min 14 s; 32 tests passed, the 2 known warnings of seeds without `room`): every relation exists in `dev_dw_*`, gold with its 8 primary and 6 foreign keys, bronze, `ctl_loads`, silver and the facts empty. The bundle was not deployed: nothing in the workspace reads the DDL yet.
   - Step 1, the `dw` prefix dropped (owner, 2026-12-19, D19): the schemas are `<environment>_<layer>`, from each bundle target's `name_prefix` (`[prod] ` in prod, which needs no mode and no principal's name) and the profile's `schema: dev`; the DDL's `schema_prefix` is `dev.dev`. The dbt sources are named after their layer, `bronze` and `control`. The bundle deployed to `dev`: the `dev_dw_*` schemas and volumes deleted, the `dev_*` ones created, a second plan changes nothing. The DDL and the setup build run again: the same relations, keys and 32 passed tests. Power BI, the Excel query and its DSN still name `dev.dw_gold`: the owner points them at `dev.dev_gold`.
 - **Phase 8.2:** step 1, the docs, done (2026-12-20).
-- **Phase 9:** planned (2026-12-20), not started.
+- **Phase 9:** started (2026-12-20): step 1, CI's skeleton, is written and not yet run on GitHub.
 - **Phase 10:** not started.
 
 ## To review (owner)
@@ -654,7 +654,7 @@ Goal: prod runs on Databricks from zero: its bundle deployed from a release tag 
 - **The old repo stays** (owner, 2026-12-20): for its files only: its containers are not run again, so the names both repos share (To review 26) are taken not to conflict.
 - **A service principal per environment** for the pipeline (owner, 2026-12-19, D36): dev's is `dev`, prod's is made in this phase.
 - **The web apps sign in as their app's own service principal** (owner, 2026-12-20, D41), in place of `webapps-dev` and `webapps-prod`: no secret to keep or rotate. The bundle gives it its part, the same in both environments from Phase 8.2: the load job, the landing volumes, the warehouse, the drafts' database, and `SELECT` on `ref_rooms`.
-- **The growers** are a group in the workspace with `CAN_USE` on prod's app, and no grant on a catalog: the app reads and writes as itself.
+- **The growers** have no account for now: the owner is the only user, and accounts for others are hypothetical (owner, 2026-12-20). If there are any, they are a group in the workspace with `CAN_USE` on prod's app, and no grant on a catalog: the app reads and writes as itself.
 - **Prod deploys from the release tag,** never the working copy (D40).
 - **The owner wants proper CI/CD** (To review 17). Its shape is open, below.
 - **The readers get a read-only identity,** `SELECT` on gold only (To review 3 and 19). How is open, below.
@@ -671,29 +671,36 @@ Seen in `dev` (2026-12-20): `dbt parse` passes with made-up sign-in values, so C
 Each with a proposal; the steps below assume the proposals.
 
 1. **How a release reaches prod.** *Decided (owner, 2026-12-20), as proposed:* GitHub Actions deploys the bundle on a pushed `v*` tag, then runs `setup_warehouse` and puts the app's code on its compute.
-2. **Where prod's secret lives.** It follows from 1. With CI, an OAuth secret of prod's service principal in GitHub, readable only by the deploy workflow. Accepted, or is a try at federation wanted first?
-3. **What CI checks on every push.** *Proposed:* `ruff`, the jobs' pytest (`databricks/tests`), `dbt parse` and `dbt format --check`, none of which needs a sign-in. `python/tests` is empty, so the web apps have no test to run; `dbt lint` has known warnings left (To review 15). CI only reports: merges stay local (`docs/GIT_STANDARDS.md`).
-4. **One workspace or two.** *Proposed:* one, as D3 has it. Two would separate the quota, the admins and the warehouse, at the cost of a second Free Edition account and its administration. With one, a heavy day on `dev` can stop the growers' loads.
-5. **Is `dev` still a workspace admin?** *Proposed:* no, if the bundle and the jobs work without the role, which step 4 checks. If they do not, "dev cannot touch prod" stays a rule that nothing enforces.
-6. **How the readers sign in.** Excel and Power BI use the owner's own account, which owns the catalogs, so no grant can make it read-only. *Proposed:* a service principal `readers` with `SELECT` on prod's gold, its secret in the DSN and in Power BI, if both connectors take one: to read in the docs. Otherwise the owner's account stays, accepted.
-7. **Does prod need a backup before it holds the only copy?** There is none (`docs/REMINDERS.md`). A dropped table can be undropped for 7 days; bronze and the landing files are the only record of what the growers sent, all in one free account that Databricks may delete when inactive. *Proposed:* decide it before the release, even if the answer is none.
-8. **Does Free Edition's "no commercial purposes" fit the growers' use?** D3 calls it a portfolio project, but real growers will enter real data, and each has a user in the Free Edition workspace (D41). Only the owner can say.
-9. **May the owner open prod's drafts in the Databricks UI, and with which rights?** Lakebase has users of its own, apart from the workspace's permissions: without a Postgres role the UI answers "You don't have permission to query this database". In dev the owner has one with full rights, made by hand (`databricks postgres create-role`, 2026-12-20). *Proposed, not decided (owner, 2026-12-20):* read only in prod, so no grower's walk is changed by accident.
+2. **Where prod's secret lives.** It follows from 1. With CI, an OAuth secret of prod's service principal in GitHub, readable only by the deploy workflow. *Decided (owner, 2026-12-20):* federation is read up on and tried first, in step 2; the secret in GitHub if it does not work.
+3. **What CI checks on every push.** *Decided (owner, 2026-12-20):* nothing yet. A skeleton workflow only, the possible checks listed in its comments (`.github/workflows/ci.yml`); which ones it runs is a wider discussion, for later. Until then nothing checks a release before it deploys. It runs only on a merge into `main`, and a failed run stops that merge, before the tag (owner, 2026-12-20). Open: how, as releases are merged locally and pushed straight to `main` (`docs/GIT_STANDARDS.md`), where CI would run only after the fact. *Proposed:* a release and a hotfix reach `main` through a pull request, and a ruleset without a bypass requires its check; merges into `dev` stay local.
+4. **One workspace or two.** *Decided (owner, 2026-12-20):* one, as D3 has it, because of Free Edition's limits. Two would separate the quota, the admins and the warehouse, at the cost of a second Free Edition account and its administration. With one, a heavy day on `dev` can stop the growers' loads.
+5. **Is `dev` still a workspace admin?** *Settled (owner, 2026-12-20):* `dev` is as permissive as possible, as its only user is the owner, and the limits are on prod, so nothing touches prod by mistake.
+   - The service principal `dev`: everything in `dev`, nothing in `prod`, and no admin role, if the bundle and the jobs work without it, which step 4 checks. A workspace admin can give out the admin role and change any job's owner and `run_as` ([admin privileges](https://docs.databricks.com/aws/en/data-governance/unity-catalog/manage-privileges/admin-privileges), updated 2026-10-15), so grants on the catalog `prod` alone do not keep an admin out. If they do not work without it, "dev cannot touch prod" stays a rule that nothing enforces.
+   - Prod's service principal: nothing in `dev`; in `prod` what the deploy and the jobs need.
+   - The owner: everything in `dev`, read only in `prod` day to day, which as a workspace admin they can change.
+   - The web apps' identity: only what it needs, the same in both, so a missing grant shows in `dev` first.
+   - No one else has an account: the growers reach the warehouse through the web apps only, and accounts of their own are hypothetical.
+6. **How the readers sign in.** Excel and Power BI use the owner's own account, which owns the catalogs, so no grant can make it read-only. *Decided (owner, 2026-12-20):* an identity for analytics only, not named `readers`; its name is open (*proposed:* `analytics`). It is a service principal with `SELECT` on prod's gold, its secret in the DSN and in Power BI, if both connectors take one: to read in the docs. Otherwise the owner's account stays, accepted.
+7. **Does prod need a backup before it holds the only copy?** *Decided (owner, 2026-12-20):* no backup for now. There is none (`docs/REMINDERS.md`). A dropped table can be undropped for 7 days; bronze and the landing files are the only record of what the growers sent, all in one free account that Databricks may delete when inactive.
+8. **Does Free Edition's "no commercial purposes" fit the growers' use?** *Settled (owner, 2026-12-20):* yes, the use is within the licence. D3 calls it a portfolio project, but real data will be entered in it.
+9. **May the owner open prod's drafts in the Databricks UI, and with which rights?** Lakebase has users of its own, apart from the workspace's permissions: without a Postgres role the UI answers "You don't have permission to query this database". In dev the owner has one with full rights, made by hand (`databricks postgres create-role`, 2026-12-20). *Decided (owner, 2026-12-20):* yes, read only in prod, so no grower's walk is changed by accident.
 
 ### The steps
 In order, each waiting for the owner's go. Steps 1 to 5 are on `dev` and in the repo, Claude's unless named; from step 6 on they are the owner's, with Claude preparing the commands.
 
-1. **CI's checks** (open 3): one workflow, on every push.
-   - *Done when:* it passes on this branch, and a commit that does not parse fails it.
+1. **CI's skeleton** (open 3): one workflow, on a pull request into `main`, that checks nothing yet.
+   - *Written (2026-12-20):* `.github/workflows/ci.yml`. It first runs with the first pull request into `main`.
+   - *Left:* the pull request in `docs/GIT_STANDARDS.md`'s release and hotfix, and the ruleset, once open 3 is settled.
+   - *Done when:* it runs on a pull request into `main`, and a failed run stops the merge.
 2. **The prod target made safe, and its deploy written.** `mode: production`, `run_as` and the host in the target, and `sync_mode: immutable`, tried on `dev` first; then the workflow that deploys a `v*` tag (open 1).
    - With a deployer other than the `run_as` identity, "only jobs and pipelines are supported" ([run as](https://docs.databricks.com/aws/en/dev-tools/bundles/run-as), updated 2026-10-07), and the bundle has schemas, volumes, an app and Lakebase: so prod's service principal is the one that deploys, whatever `run_as` says.
    - The immutable folder's 10 MB and 1000 files now have to hold the web apps' code too: to check.
    - *The owner's, first:* prod's service principal, as `run_as` names its application ID. Its secret goes to GitHub (open 2).
    - *Done when:* on `dev`, a deploy in the middle of a load leaves that load on its old code, and `published`; `bundle validate -t prod` passes; the plan of a deploy by `dev` is refused, or what guards it instead is written down.
 3. **Nothing left:** the web apps' identity on `dev` is the app's, made in Phase 8.2's step 3. The number stays, so the steps after it keep theirs.
-4. **The grants on `dev` narrowed.** `account users` loses `ALL PRIVILEGES`; the owner gets a grant by name in its place, as that group is how the owner reaches what the service principal owns; `dev`'s admin role as open 5 decides.
+4. **The grants on `dev` by name** (open 5). `account users` loses `ALL PRIVILEGES`, as it covers the web apps' identity and anyone added later; the owner and the service principal `dev` get `ALL PRIVILEGES` on `dev` by name in its place, the web apps' identity only what it needs. `dev` leaves the workspace's admins, if everything works without the role.
    - *Done when:* both web apps submit a load, refused and `published`, in dev's app; its identity cannot read silver's data or write to gold; the owner can still upload a file and query every layer; `setup_warehouse` and a reset still pass.
-5. **The docs and the last checks before the release.** The prod part of `databricks/README.md` (who deploys, the grants, the order), `docs/GIT_STANDARDS.md` ("There is no CI yet"), the root `README.md`, `docs/REMINDERS.md`, this roadmap's intro. *The owner's:* a walk with the real pen, and an afternoon and a mother walk, which 8.1 did not check.
+5. **The docs and the last checks before the release.** The prod part of `databricks/README.md` (who deploys, the grants, the order), `docs/GIT_STANDARDS.md`, the root `README.md`, `docs/REMINDERS.md`, this roadmap's intro. *The owner's:* a walk with the real pen, and an afternoon and a mother walk, which 8.1 did not check.
    - Prod's local setup removed: `03_setup_prod.cmd` and its script, `docker/compose.prod.yaml`, the Dockerfile's prod stage, and what names them: `CLAUDE.md`, the dataset guide, and the skills `git-release-to-prod` and `git-merge-hotfix`, which tell the owner to build prod on Windows.
 6. **Prod's grants,** before the tag, as pushing it deploys: on the catalog `prod`, narrow from the start, for prod's service principal and for the owner by name; `account users` loses its own. Prod's service principal also gets `CAN MANAGE` on the Lakebase project, which it needs to give the database to the app.
    - **No grower is added to the workspace before this step and step 4 are done:** `account users` covers everyone in the account, with every privilege on `dev` and `prod`.
@@ -705,8 +712,8 @@ In order, each waiting for the owner's go. Steps 1 to 5 are on `dev` and in the 
 8. **Prod's web apps:**
    1. The old prod stack down, from the old repo, with `-v`, if it is not yet.
    2. Prod's app, deployed with the bundle in step 7: its code on its compute, its drafts in the Lakebase branch `production`, the release's tag as the version its home page shows.
-   3. The growers added to the workspace and to their group, which gets `CAN_USE` on the app.
-   - *Done when:* a grower, signed in as themselves on the device they walk with, gets one real walk and one GroSens sheet `published` in `prod`, and cannot open `prod`'s tables.
+   3. Only if others than the owner get an account: they are added to the workspace and to a group, which gets `CAN_USE` on the app.
+   - *Done when:* one real walk, on the device used for walks, and one GroSens sheet are `published` in `prod`, entered in its app.
 9. **The readers on `prod`** (To review 16 and 20): a DSN `databricks_prod` with `databricks_dev`'s settings, the Excel sheet's SQL naming `prod.prod_gold`, the Power BI files the same, with "Update or delete relationships when refreshing data" off.
 10. **The end of the migration:** the roadmap closed. The old repo stays.
 

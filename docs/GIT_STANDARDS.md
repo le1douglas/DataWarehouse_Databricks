@@ -469,7 +469,7 @@ What no command, hook or ruleset can enforce:
 
 - **As maintainer, GitHub doesn't stop you.** Your bypass covers force pushes and deletions too. Never force-push `main` or `dev`.
 - **Never move or delete a pushed tag.** If a release is wrong, release a new version.
-- **`dev` must stay releasable.** There is no CI yet: test before every `merge-feature`.
+- **`dev` must stay releasable.** CI (`.github/workflows/ci.yml`) runs only on a pull request into `main`, and checks nothing yet: test before every `merge-feature`.
 - **Only the maintainer can release or hotfix.** If the maintainer is away, both wait.
 - **One owner per feature branch.** Don't commit to someone else's feature branch or branch off it; wait until it is in `dev`.
 - **Set up every new clone.** Git config and `core.hooksPath` are not cloned: run the config block in section 6 on every machine.
