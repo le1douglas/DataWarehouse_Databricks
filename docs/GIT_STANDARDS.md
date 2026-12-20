@@ -231,6 +231,9 @@ git pull --ff-only --tags
 git log -1 --format=%s        # must print "Release $V", or STOP
 git tag -a "$V" -m "Release $V"
 git push origin "$V"
+
+# 4. Prod's deploy: pushing the tag started it (.github/workflows/deploy.yml). On GitHub, Actions, the run "deploy",
+#    Review deployments, approve "prod" (databricks/README.md, Prod's deploy)
 ```
 
 ### create-hotfix
@@ -278,6 +281,8 @@ git pull --ff-only --tags
 git log -1 --format=%s        # must print "Hotfix $V", or STOP
 git tag -a "$V" -m "Hotfix $V"
 git push origin "$V"
+# Prod's deploy: pushing the tag started it (.github/workflows/deploy.yml). On GitHub, Actions, the run "deploy",
+# Review deployments, approve "prod" (databricks/README.md, Prod's deploy)
 
 # 3. Into dev
 git checkout dev

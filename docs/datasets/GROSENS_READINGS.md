@@ -250,7 +250,7 @@ The user's rule for the session: "unstopped until the web app is finished, excep
   - Chrome reaches only the `webapps` container, `localhost:8080`: the dev container's ports are not forwarded (`localhost:8091` is Airflow's).
   - screenshots of the grid page stall ("renderer frozen"): the grid read through JavaScript instead. AG Grid draws only the rows in view, 24 of 40 in the DOM.
   - the dev container has no `pkill` or `ps`: a loop over `/proc` killed its own shell.
-  - the `webapps` recreate command is written nowhere: `docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up -d --no-deps webapps`, from the repo root, on Windows.
+  - the `webapps` recreate command is written nowhere: `docker compose -f docker/compose.yaml up -d --no-deps webapps`, from the repo root, on Windows.
   - the dev container cannot check a bind of the `webapps` container: no Docker, no way in.
 
 ### 2026-12-09: the warehouse up to silver, then gold

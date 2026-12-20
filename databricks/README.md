@@ -2,14 +2,16 @@
 
 How a catalog, `dev` or `prod`, is made ready for the pipeline: once per environment, and again only in a new workspace. Why it is done this way is in `docs/DATABRICKS_DECISIONS.md`.
 
-| Step | Who | Where |
-|---|---|---|
-| 1. Create the catalog | the owner | the workspace's UI |
-| 2. Grant the catalog | the owner | the workspace's SQL editor |
-| 3. Deploy the bundle | anyone in the dev container | `databricks bundle deploy` |
-| 4. Check the connection (dev) | the dev container | `dbt debug` |
-| 5. Make the tables | anyone in the dev container | the job `setup_warehouse` |
-| 6. Start the web apps | anyone in the dev container | `databricks bundle run webapps` |
+| Step | Who | `dev` | `prod` |
+|---|---|---|---|
+| 1. Create the catalog | the owner | the workspace's UI | the same |
+| 2. Grant the catalog | the owner | the workspace's SQL editor | the same, before the first release |
+| 3. Deploy the bundle | | the dev container, `databricks bundle deploy` | GitHub, on a release's tag, once the owner approves |
+| 4. Check the connection | the dev container | `dbt debug` | none: the first `setup_warehouse` shows it |
+| 5. Make the tables | | the dev container, the job `setup_warehouse` | GitHub, after its deploy |
+| 6. Start the web apps | | the dev container, `databricks bundle run webapps` | GitHub, after `setup_warehouse` |
+
+Prod is never deployed or run from the dev container: the dev container signs in as `dev`, which has no right on `prod`, and the bundle refuses its deploy (step 3). The owner's part is steps 1 and 2, the approval of each release, and prod's sign-in in GitHub (Prod's deploy, below).
 
 ## 1. Create the catalog (the UI)
 
@@ -66,23 +68,24 @@ databricks bundle deploy -t dev
 databricks bundle plan -t dev      # after a deploy: nothing to add, change or delete
 ```
 
-Prod's is refused from the dev container: only prod's own service principal may deploy it (`run_as` in `databricks.yml`), from GitHub, with `.github/workflows/deploy.yml`, started by the release's tag and approved by the owner. The same by hand, for reference, from the release's tag, as the web apps' image is: the tag's `databricks`, `data_build_tool` and `python` folders, exported with `git archive` into a folder of its own, never the working copy. The deployment's state is kept in the workspace, not in the folder, so a new folder each time is fine.
-
-```bash
-cd /usr/app
-git fetch --tags
-V=vX.Y.Z                           # the release's tag
-rm -rf /tmp/bundle-$V && mkdir /tmp/bundle-$V
-git archive "$V" databricks data_build_tool python | tar -x -C /tmp/bundle-$V
-cd /tmp/bundle-$V/databricks
-databricks bundle plan -t prod --var release=$V     # read it: what the deploy will add, change or delete
-databricks bundle deploy -t prod --var release=$V   # release: the version the web apps show
-databricks bundle plan -t prod --var release=$V     # after a deploy: nothing to add, change or delete
-```
+Prod's is refused from the dev container: only prod's own service principal may deploy it (`run_as` in `databricks.yml`), and only GitHub signs in as it (Prod's deploy, below).
 
 Prod's schemas and volumes have `prevent_destroy`: a deploy that would drop one, such as a volume removed from `databricks.yml`, fails instead.
 
 A new dataset adds its volume to `databricks.yml`, then a deploy.
+
+## Prod's deploy (GitHub)
+
+Steps 3, 5 and 6 of `prod`, in that order, are one run of `.github/workflows/deploy.yml`, started by a pushed `v*` tag (`docs/GIT_STANDARDS.md`, release-to-prod and merge-hotfix):
+1. **The tag is checked:** a commit on `main`'s own line, a release or a hotfix, or the run stops before anything else.
+2. **The owner approves it:** the run waits on the GitHub environment `prod`, whose only reviewer is the owner, and administrators cannot skip it. In the repository's **Actions** tab, open the run, then **Review deployments**. Nothing reaches the secret before.
+3. **The bundle from the tag:** `bundle validate`, a `bundle plan` in the log, then `bundle deploy`, which stops rather than drop anything (`prevent_destroy`).
+4. **`setup_warehouse`**, which fails while a load runs, before it changes anything: the new tables and models, and the web apps' grants.
+5. **The web apps:** their new code on the app, `webapps-prod`, which shows the tag as its version.
+
+A step that fails stops the ones after it, and nothing is rolled back. Once its cause is fixed outside the code, **Re-run failed jobs** starts again from the first step, as each can run twice. A fix in the code is a new release.
+
+The sign-in is prod's service principal, `prod` (`aa8818db-1d3c-4c63-bf82-75712d79be23`, written in the workflow), with an OAuth secret: the environment `prod`'s secret `DATABRICKS_CLIENT_SECRET`. A secret lasts at most two years, one from 2027-03-15: before it ends, the owner generates a new one (Settings > Identity and access > Service principals > `prod` > Secrets) and replaces the environment's. Free Edition gives no way to sign in without a secret.
 
 ## 4. Check the connection (dev)
 

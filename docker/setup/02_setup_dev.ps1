@@ -7,7 +7,7 @@
 #   powershell -ExecutionPolicy Bypass -File docker\setup\02_setup_dev.ps1
 $ErrorActionPreference = 'Stop'
 
-$dev = @("compose", "-f", "docker/compose.yaml", "-f", "docker/compose.dev.yaml")
+$dev = @("compose", "-f", "docker/compose.yaml")
 
 # powershell 5.1 does not stop on a failed native command, so every docker call is checked
 function Assert-Ok([string]$step) {

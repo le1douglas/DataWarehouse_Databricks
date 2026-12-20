@@ -2,8 +2,8 @@
 // open with "Dev Containers: Reopen in Container"
 {
   "name": "dev",
-  // relative to this file. compose.yaml holds the service, compose.dev.yaml sets the project name
-  "dockerComposeFile": ["../../docker/compose.yaml", "../../docker/compose.dev.yaml"],
+  // relative to this file: the service and the project's name, dw-dev
+  "dockerComposeFile": ["../../docker/compose.yaml"],
   "service": "dev",
   // only this service: it depends on none
   "runServices": ["dev"],

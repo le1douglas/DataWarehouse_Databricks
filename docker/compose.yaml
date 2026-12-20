@@ -2,6 +2,10 @@
 # a zone is refused in staging, never assumed to be in it (data_build_tool/macros/cast_select.sql)
 x-timezone: &timezone Europe/Amsterdam
 
+# dev's: prod has no container, it is all in databricks. so "docker compose run" and the dev container share the same
+# containers and volumes
+name: dw-dev
+
 services:
   # the web apps: the NiceGUI pages a grower enters data in, one server for every web app (python/src/_shared/main.py)
   # - they reach only databricks, with the sign-in below: its rest apis, for the rooms, the landing volumes and the job
@@ -11,7 +15,10 @@ services:
     build:
       context: .. # the repo root. Dockerfile.dockerignore keeps only what the images need
       dockerfile: docker/Dockerfile
-      target: webapps-deps # without the code: the repo is mounted (compose.dev.yaml)
+      target: webapps-deps # without the code: the repo is mounted, so an edit applies without a rebuild
+      # no provenance attestation: it differs on every build, so an unchanged build would get a new image id and up would
+      # recreate the container
+      provenance: false
     image: webapps:${RELEASE:?set RELEASE in the env file}
     pull_policy: never
     environment:
@@ -24,6 +31,10 @@ services:
       DATABRICKS_CLIENT_ID: ${DATABRICKS_CLIENT_ID:?set DATABRICKS_CLIENT_ID in the env file}
       DATABRICKS_CLIENT_SECRET: ${DATABRICKS_CLIENT_SECRET:?set DATABRICKS_CLIENT_SECRET in the env file}
       DATABRICKS_SQL_WAREHOUSE_HTTP_PATH: ${DATABRICKS_SQL_WAREHOUSE_HTTP_PATH:?set DATABRICKS_SQL_WAREHOUSE_HTTP_PATH in the env file}
+      # a save on windows sends no change event into the container, so the reload polls the files
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - ..:/usr/app
     # the port of the local web apps (8080), on every address of the machine
     ports:
       - "${NICEGUI_PORT:?set NICEGUI_PORT in the env file}:8080"
