@@ -51,7 +51,19 @@ Run `git add -A` and the rest only once the user confirms. If they change the me
   - `⚠ CONFLICT`: stop, show the user the conflicting files, resolve them together as the comment describes, and continue only once the user agrees with the resolution.
   - A check that prints `STOP`: halt and report. Do not continue.
   - `# run the tests`: run the project's tests if it has any; otherwise ask the user to confirm they tested.
-  - A comment describing the user's own work (for example `# fix and commit` or `# work, commit…`): stop there and hand back to the user.
+  - A comment describing the user's own work (for example `# fix and commit` or `# work, commit…`): stop there and hand over to the user (When it is the user's turn, below).
 - If a command fails, stop and show the error. Use the recovery the guide's comments describe only with the user's go-ahead.
+
+## When it is the user's turn
+
+Wherever the action needs the user, hand over clearly instead of just stopping: a conflict to resolve, tests to confirm, a choice to make, a confirmation, or a step that is theirs by hand. In each case:
+
+- **Say that it is their turn, and on what,** at the start of the message, in a line of its own, such as **Your turn: confirm that you tested `feature-login`.**
+- **Say what led here:** the command that stopped, its output, the conflicting files and both sides of each, briefly.
+- **Say what is needed, as numbered steps,** with every value filled in (the branch, the files, the version). For a conflict, propose a resolution, which the user approves or changes.
+- **Say what to answer, and what happens then,** such as "Say *tested* and I push the rebase (the next command of the guide)."
+- Then end the turn: run nothing after it until the user answers.
+
+When the action ends with work that is the user's (such as the guide's `# work, then run commit`), the summary's last line says so, in a line of its own: **Next, yours: …**, with the skill that comes after it.
 
 Finish with a short summary of what changed: branches, commits, tags, and what was pushed.

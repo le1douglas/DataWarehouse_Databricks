@@ -27,18 +27,29 @@ The commands live only in `docs/GIT_STANDARDS.md`, in the `Actions` section unde
   - `⚠ CONFLICT`: stop, show the user the conflicting files, resolve them together as the comment describes, and continue only once the user agrees with the resolution.
   - A check that prints `STOP`: halt and report. Do not continue.
   - `# run the tests`: run the project's tests if it has any; otherwise ask the user to confirm they tested.
-  - A comment describing the user's own work (for example `# fix and commit` or `# work, commit…`): stop there and hand back to the user.
+  - A comment describing the user's own work (for example `# fix and commit` or `# work, commit…`): stop there and hand over to the user (When it is the user's turn, below).
 - If a command fails, stop and show the error. Use the recovery the guide's comments describe only with the user's go-ahead.
+
+## When it is the user's turn
+
+Wherever the action needs the user, hand over clearly instead of just stopping: a conflict to resolve, tests to confirm, a choice to make, a confirmation, or a step that is theirs by hand. In each case:
+
+- **Say that it is their turn, and on what,** at the start of the message, in a line of its own, such as **Your turn: confirm that you tested `feature-login`.**
+- **Say what led here:** the command that stopped, its output, the conflicting files and both sides of each, briefly.
+- **Say what is needed, as numbered steps,** with every value filled in (the branch, the files, the version). For a conflict, propose a resolution, which the user approves or changes.
+- **Say what to answer, and what happens then,** such as "Say *tested* and I push the rebase (the next command of the guide)."
+- Then end the turn: run nothing after it until the user answers.
+
+When the action ends with work that is the user's (such as the guide's `# work, then run commit`), the summary's last line says so, in a line of its own: **Next, yours: …**, with the skill that comes after it.
 
 ## Steps that are the user's, on GitHub
 
-Some steps of the action are not commands: the guide's comments give them to the maintainer, by hand on GitHub's website (the pull request into `main`), and after the tag, the approval of prod's deploy. Claude cannot do them. At each one, hand over clearly instead of just stopping:
+Two steps of the action are not commands: the guide's comments give them to the maintainer, by hand on GitHub's website: the pull request into `main` (step 2), and after the tag, the approval of prod's deploy. Claude cannot do them. Hand each over as in the section above, with:
 
-- **Say that it is the user's turn,** at the start of the message, in a line of its own, such as **Your turn, on GitHub: the pull request "Release v2.0.0".**
-- **What to do, as numbered steps,** taken from the guide's comments, with every value filled in: the link with the version's branch names, the base and compare branches, the title and the merge commit's message with the version in them, the button to press.
-- **What can go wrong, and what to do then,** from the same comments: CI failed, a conflict, the button being "Merge pull request" instead.
-- **What to tell Claude when it is done,** and what happens next: for example "Tell me when GitHub has merged it: I then tag the merge and push the tag (step 3)."
-- Then end the turn. Run nothing after it until the user says the step is done.
+- the opening line naming GitHub, such as **Your turn, on GitHub: the pull request "Release v2.0.0".**
+- the steps taken from the guide's comments, every value filled in: the link, the base and compare branches, the title and the merge commit's message with the version in them, the button to press;
+- what can go wrong, and what to do then, from the same comments: CI failed, a conflict, the button being "Merge pull request" instead;
+- what to tell Claude, and what happens next: for example "Tell me when GitHub has merged it: I then tag the merge and push the tag (step 3)."
 
 When the user says it is done, check what can be checked from the dev container before going on (for the pull request: `git fetch`, then `main`'s last commit), say what was seen, and resume at the next step of the guide, with the same version. If it is not done yet, say what is missing and hand over again.
 
