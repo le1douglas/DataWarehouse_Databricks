@@ -219,6 +219,8 @@ PR=$(gh pr create --base main --head dev --title "Release $V" --body "Release $V
 echo "$PR"
 # auto-merge, a merge commit with the message "Release $V": GitHub merges once CI passes, never before
 gh pr merge "$PR" --auto --merge --subject "Release $V"
+# Refused ("Resource not accessible by personal access token")? Turn it on by hand on the pull request's page:
+#   "Enable auto-merge", a merge commit, with the commit message "Release $V"
 # ⚠ CONFLICT should not happen: every hotfix is already in dev.
 #   If gh reports one, CI does not start and a hotfix was not merged into dev:
 #   merge that hotfix into dev and push, and the pull request updates itself.
@@ -231,7 +233,9 @@ until [ "$(gh pr view "$PR" --json state -q .state)" = MERGED ]; do sleep 5; don
 # 3. Once it is merged: tag the merge, and push the tag
 git checkout main
 git pull --ff-only --tags
-git log -1 --format=%s        # must print "Release $V", or STOP
+# main's last commit must be the merge of the release's pull request, whatever its message, or STOP
+[ "$(git rev-parse HEAD)" = "$(gh pr list --base main --head dev --state merged --limit 1 --json mergeCommit -q '.[0].mergeCommit.oid')" ] \
+  || echo "STOP: main's last commit is not the merge of the release's pull request. Do not tag."
 git tag -a "$V" -m "Release $V"
 git push origin "$V"
 
@@ -273,6 +277,8 @@ echo "$PR"
 # auto-merge, a merge commit with the message "Hotfix $V": GitHub merges once CI passes, never before.
 # Leave the branch: steps 3 and 4 need it
 gh pr merge "$PR" --auto --merge --subject "Hotfix $V"
+# Refused ("Resource not accessible by personal access token")? Turn it on by hand on the pull request's page:
+#   "Enable auto-merge", a merge commit, with the commit message "Hotfix $V"
 # ⚠ CONFLICT only if another hotfix landed on main in the meantime
 #   and touched the same lines. CI does not start then. A hotfix branch receives no merges:
 #   make a new one with create-hotfix and cherry-pick the fix onto it.
@@ -285,7 +291,9 @@ until [ "$(gh pr view "$PR" --json state -q .state)" = MERGED ]; do sleep 5; don
 # Once it is merged:
 git checkout main
 git pull --ff-only --tags
-git log -1 --format=%s        # must print "Hotfix $V", or STOP
+# main's last commit must be the merge of the hotfix's pull request, whatever its message, or STOP
+[ "$(git rev-parse HEAD)" = "$(gh pr list --base main --head "$H" --state merged --limit 1 --json mergeCommit -q '.[0].mergeCommit.oid')" ] \
+  || echo "STOP: main's last commit is not the merge of the hotfix's pull request. Do not tag."
 git tag -a "$V" -m "Hotfix $V"
 git push origin "$V"
 # Prod's deploy: pushing the tag started it (.github/workflows/deploy.yml). On GitHub, Actions, the run "deploy",
