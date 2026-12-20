@@ -2,7 +2,7 @@
 # - safe to run again
 # - builds nothing in databricks: the warehouse's relations are the job setup_warehouse's, run from the dev container
 #   (databricks/README.md)
-# needs the env file (01_setup_env.ps1) and Docker Desktop running
+# needs the env file docker/.env (from docker/.env.example) and Docker Desktop running
 # double-click docker\02_setup_dev.cmd, or from the repo root:
 #   powershell -ExecutionPolicy Bypass -File docker\setup\02_setup_dev.ps1
 $ErrorActionPreference = 'Stop'

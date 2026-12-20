@@ -6,6 +6,8 @@
 # dotenv files
 .env
 .env.*
+# the template, without secrets
+!.env.example
 
 # User-specific files
 *.rsuser

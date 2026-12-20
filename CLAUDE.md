@@ -4,7 +4,7 @@ A bronze/silver/gold data warehouse on Databricks (Free Edition), loaded by Lake
 ## How to work
 - One step at a time: make the change that was asked, report, and wait. Large multi-file changes in one go are not wanted.
 - Adding a dataset runs by phase: a go covers a phase's steps, up to its gate (`docs/datasets/ADDING_A_DATASET.md`).
-- Files outside the repo are read only. Ask permission when one needs to change. The env files (`docker/.env`, `.env.prod`) hold the Databricks secret: never edit or print them.
+- Files outside the repo are read only. Ask permission when one needs to change. The env files (`docker/.env`, `.env.prod`) hold the Databricks secret: never edit or print them. Their template is `docker/.env.example`: a variable added to the compose goes there too.
 
 ## Environment
 - Windows tooling is minimal: most of the work happens inside docker containers.

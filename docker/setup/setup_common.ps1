@@ -16,7 +16,7 @@ function Test-Docker {
 
 function Assert-Ready([string]$envFile) {
     if (-not (Test-Path $envFile)) {
-        throw "missing: ${envFile}. double-click docker\01_setup_env.cmd"
+        throw "missing: ${envFile}. copy docker\.env.example to it and fill it in"
     }
     if (-not (Test-Docker version --format '{{.Server.Version}}')) {
         throw 'docker does not answer: open Docker Desktop and wait until the engine runs'

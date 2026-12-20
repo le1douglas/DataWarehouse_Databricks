@@ -19,6 +19,8 @@
   "features": {
     "ghcr.io/devcontainers/features/node:1": {},
     "ghcr.io/anthropics/devcontainer-features/claude-code:1": {},
+    // gh, to read the runs of github actions and their logs. signed in with GH_TOKEN (docker/compose.yaml)
+    "ghcr.io/devcontainers/features/github-cli:1": {},
     // for the PowerShell extension below. the .ps1 scripts still run on windows
     "ghcr.io/devcontainers/features/powershell:1": {}
   },

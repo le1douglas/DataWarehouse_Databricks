@@ -3,7 +3,7 @@
 # - an image of RELEASE that exists is not rebuilt
 # - safe to run again
 # - builds nothing in databricks: the warehouse's relations are the job setup_warehouse's (databricks/README.md)
-# needs the prod env file (01_setup_env.ps1), Docker Desktop running, and prod's bundle deployed from the same tag
+# needs the env file docker/.env.prod (from docker/.env.example), Docker Desktop running, and prod's bundle deployed from the same tag
 # (databricks/README.md, step 3) when the release changed it: the web apps start its job
 # double-click docker\03_setup_prod.cmd, or from the repo root:
 #   powershell -ExecutionPolicy Bypass -File docker\setup\03_setup_prod.ps1

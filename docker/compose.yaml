@@ -16,7 +16,7 @@ services:
       context: .. # the repo root. Dockerfile.dockerignore keeps only what the images need
       dockerfile: docker/Dockerfile
       target: webapps # prod's. dev builds the stage without the code and mounts the repo (compose.dev.yaml)
-    image: webapps:${RELEASE}
+    image: webapps:${RELEASE:?set RELEASE in the env file}
     pull_policy: never
     environment:
       TZ: *timezone
@@ -70,6 +70,8 @@ services:
       DATABRICKS_CLIENT_ID: ${DATABRICKS_CLIENT_ID:?set DATABRICKS_CLIENT_ID in the env file}
       DATABRICKS_CLIENT_SECRET: ${DATABRICKS_CLIENT_SECRET:?set DATABRICKS_CLIENT_SECRET in the env file}
       DATABRICKS_SQL_WAREHOUSE_HTTP_PATH: ${DATABRICKS_SQL_WAREHOUSE_HTTP_PATH:?set DATABRICKS_SQL_WAREHOUSE_HTTP_PATH in the env file}
+      # gh's sign-in: a fine-grained github token for this repo only, with actions read. empty: gh is not signed in
+      GH_TOKEN: ${GH_TOKEN:-}
       # what dbt writes, for any dbt command run here, yours or the dbt extension's: a volume, not the mounted repo. a
       # job's dbt writes in databricks
       # - dbt v2's names for them (docs.getdbt.com/reference/global-configs/logs): it also reads v1's DBT_TARGET_PATH
