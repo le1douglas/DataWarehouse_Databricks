@@ -5,11 +5,10 @@ name: dw-dev
 
 services:
   webapps:
-    # the stage without the code (docker/Dockerfile), the repo is mounted instead, so an edit applies without a rebuild
+    # the repo is mounted, so an edit applies without a rebuild
     # - no provenance attestation: it differs on every build, so an unchanged build would get a new image id and up
     #   would recreate the container
     build:
-      target: webapps-deps
       provenance: false
     # a save on windows sends no change event into the container, so the reload polls the files
     environment:

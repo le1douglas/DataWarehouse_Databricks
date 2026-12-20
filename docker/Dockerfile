@@ -1,4 +1,5 @@
-# every image of the repo: the web apps and the dev container. the pipeline has none: it runs in databricks' jobs
+# every image of the repo: the local web apps and the dev container, dev's only: prod has none, all of it is in
+# databricks. the pipeline has none: it runs in databricks' jobs
 # (databricks/). paths are relative to the repo root, the build context. the stages:
 # - base: python and the env every stage shares
 # - uv: the installer of every venv, and a tool of the dev container
@@ -12,8 +13,8 @@
 # - venv-databricks: the databricks jobs' python, its pytest included, on a python 3.12 of its own. dev only
 # - venv-webapps-pytest: pytest on top of the web apps' venv, whose code it tests. dev only
 # - dbt-packages: the dbt packages, from packages.yml and package-lock.yml only. dev only
-# - webapps-deps: the webapps venv, no code. dev's web apps, with the repo mounted
-# - webapps: webapps-deps plus the web apps' code. prod's
+# - webapps-deps: the webapps venv, no code. dev's local web apps, with the repo mounted. deployed, they are a databricks
+#   app, which installs python/uv.lock itself
 # - dev: every venv, the dbt packages, the dev tools, git and the databricks cli. the dev container only
 # - no sqlfluff: dbt v2 lints with dbt lint, in its own binary
 
@@ -115,11 +116,6 @@ WORKDIR /usr/app
 
 # serves on 0.0.0.0:8080, ui.run's defaults
 ENTRYPOINT ["python", "python/src/_shared/main.py"]
-
-# prod's: webapps-deps plus the code
-FROM webapps-deps AS webapps
-
-COPY python/src/ ./python/src/
 
 # dev: the dev container, every venv of the stages above, the web apps' with pytest
 # - node, Claude Code and pwsh come from the features of .devcontainer/dev/devcontainer.json

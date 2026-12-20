@@ -30,8 +30,8 @@ The commands live only in `docs/GIT_STANDARDS.md`, in the `Actions` section unde
   - A comment describing the user's own work (for example `# fix and commit` or `# work, commit…`): stop there and hand back to the user.
 - If a command fails, stop and show the error. Use the recovery the guide's comments describe only with the user's go-ahead.
 
-## Afterwards: the prod stack
+## Afterwards: prod's deploy
 
-The prod stack is built from the tag, not from `main`, and it needs Docker, which the dev container does not have. Do not touch it: tell the user that, on Windows, they set `RELEASE` in `docker/.env.prod` to the new tag and double-click `docker\03_setup_prod.cmd` (it names the release and asks y/n), which ends with `prod setup done, on <tag>`.
+Pushing the tag starts GitHub's deploy of prod (`.github/workflows/deploy.yml`), which waits for the maintainer's approval. Do not approve it, and do not deploy prod from the dev container, which is refused anyway: tell the user to open the run in the repository's **Actions** tab, read what it will deploy, and approve it in the environment `prod`. It ends with the web apps started on the new tag.
 
 Finish with a short summary of what changed: branches, commits, tags, and what was pushed.

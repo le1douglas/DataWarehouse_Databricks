@@ -66,12 +66,12 @@ databricks bundle deploy -t dev
 databricks bundle plan -t dev      # after a deploy: nothing to add, change or delete
 ```
 
-Prod's is refused from the dev container: only prod's own service principal may deploy it (`run_as` in `databricks.yml`), from GitHub, with `.github/workflows/deploy.yml`, started by the release's tag and approved by the owner. The same by hand, for reference, from the release's tag, as the web apps' image is: the tag's `databricks`, `data_build_tool` and `python` folders, exported with `git archive` into a folder of its own, never the working copy. Deploy it before `03_setup_prod.cmd` whenever the release changed `databricks.yml`, `resources/`, `src/` or the dbt project, and on the first release: the web apps start its job. The deployment's state is kept in the workspace, not in the folder, so a new folder each time is fine.
+Prod's is refused from the dev container: only prod's own service principal may deploy it (`run_as` in `databricks.yml`), from GitHub, with `.github/workflows/deploy.yml`, started by the release's tag and approved by the owner. The same by hand, for reference, from the release's tag, as the web apps' image is: the tag's `databricks`, `data_build_tool` and `python` folders, exported with `git archive` into a folder of its own, never the working copy. The deployment's state is kept in the workspace, not in the folder, so a new folder each time is fine.
 
 ```bash
 cd /usr/app
 git fetch --tags
-V=vX.Y.Z                           # the release, RELEASE in docker/.env.prod
+V=vX.Y.Z                           # the release's tag
 rm -rf /tmp/bundle-$V && mkdir /tmp/bundle-$V
 git archive "$V" databricks data_build_tool python | tar -x -C /tmp/bundle-$V
 cd /tmp/bundle-$V/databricks

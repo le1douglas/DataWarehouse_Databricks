@@ -11,12 +11,12 @@ services:
     build:
       context: .. # the repo root. Dockerfile.dockerignore keeps only what the images need
       dockerfile: docker/Dockerfile
-      target: webapps # prod's. dev builds the stage without the code and mounts the repo (compose.dev.yaml)
+      target: webapps-deps # without the code: the repo is mounted (compose.dev.yaml)
     image: webapps:${RELEASE:?set RELEASE in the env file}
     pull_policy: never
     environment:
       TZ: *timezone
-      RELEASE: ${RELEASE} # the version the home page shows: the git tag in prod, dev in dev
+      RELEASE: ${RELEASE} # the version the home page shows: dev
       # the catalog of the rooms and of the landing volumes, and the job's environment
       DBT_CATALOG: ${DBT_CATALOG:?set DBT_CATALOG in the env file}
       # the sign-in to databricks, the dev container's: the service principal that owns the drafts' tables
@@ -24,7 +24,7 @@ services:
       DATABRICKS_CLIENT_ID: ${DATABRICKS_CLIENT_ID:?set DATABRICKS_CLIENT_ID in the env file}
       DATABRICKS_CLIENT_SECRET: ${DATABRICKS_CLIENT_SECRET:?set DATABRICKS_CLIENT_SECRET in the env file}
       DATABRICKS_SQL_WAREHOUSE_HTTP_PATH: ${DATABRICKS_SQL_WAREHOUSE_HTTP_PATH:?set DATABRICKS_SQL_WAREHOUSE_HTTP_PATH in the env file}
-    # one port per environment, so dev and prod can run side by side
+    # the port of the local web apps (8080), on every address of the machine
     ports:
       - "${NICEGUI_PORT:?set NICEGUI_PORT in the env file}:8080"
     restart: unless-stopped

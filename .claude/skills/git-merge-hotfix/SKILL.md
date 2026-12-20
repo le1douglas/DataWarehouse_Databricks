@@ -40,8 +40,8 @@ Ask the user, in one question, whether to sync the hotfix into those branches no
 
 The guide does not require this step: the hotfix reaches feature branches at their next sync anyway. Offering it here is a workflow habit, so work in progress gets the fix right away.
 
-## Afterwards: the prod stack
+## Afterwards: prod's deploy
 
-The prod stack is built from the tag, not from `main`, and it needs Docker, which the dev container does not have. Do not touch it: tell the user that, on Windows, they set `RELEASE` in `docker/.env.prod` to the new tag and double-click `docker\03_setup_prod.cmd` (it names the release and asks y/n), which ends with `prod setup done, on <tag>`.
+Pushing the tag starts GitHub's deploy of prod (`.github/workflows/deploy.yml`), which waits for the maintainer's approval. Do not approve it, and do not deploy prod from the dev container, which is refused anyway: tell the user to open the run in the repository's **Actions** tab, read what it will deploy, and approve it in the environment `prod`. It ends with the web apps started on the new tag.
 
 Finish with a short summary of what changed: branches, commits, tags, and what was pushed.
