@@ -33,13 +33,13 @@ select
     failures.test_description as test_description,
     failures.test_output_raw as test_output_raw,
     failures.dataset as dataset,
-    -- not a keyword in postgres, only in sqlfluff's list
-    failures.model as model,  -- noqa: RF04
+    failures.model as model,
     failures.field as field,
     assign_error_message.error_message as error_message
 
 from failures
 left join assign_error_message using (elementary_test_results_id)
 where not failures.is_single_row
--- the latest first: 7 is test_detected_at
-order by 7 desc
+
+-- newest load first, its rows together
+order by load_recorded_at desc, load_id

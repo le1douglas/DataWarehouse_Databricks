@@ -1,20 +1,24 @@
 models:
   - name: dim_rooms
     description: The growing rooms. Change a room in seed_rooms.csv, not here.
-    # publishes ref_rooms: its data tests are there. the key below becomes a constraint when
-    # its test passes in a build
+    # publishes ref_rooms: its data tests are there. its primary key is declared in the catalog for the readers,
+    # not enforced
+    constraints:
+      - type: primary_key
+        name: dim_rooms_pk
+        columns: [room]
     columns:
       - name: room
-        data_type: text
+        data_type: string
         description: The room, as text so 1.30 keeps its zero.
-        data_tests:
-          - dbt_constraints.primary_key
+        constraints:
+          - type: not_null
       - name: room_time
-        data_type: text
+        data_type: string
         description: The part of the day the room is measured in.
       - name: floor_number
-        data_type: integer
+        data_type: int
       - name: assigned_stage
-        data_type: text
+        data_type: string
       - name: benches_total
-        data_type: integer
+        data_type: int

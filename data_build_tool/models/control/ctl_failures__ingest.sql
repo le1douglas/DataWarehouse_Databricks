@@ -1,9 +1,9 @@
--- one row per file ingest refused (airflow/dags/utils/ingestion/ingest_file.py): a bad path, a duplicate, not
--- parsable, a header that does not match bronze
+-- one row per file ingest refused (databricks/src/load_dataset/ingest/): a bad name, no file, a duplicate, a row with
+-- the wrong number of fields, a header that does not match bronze
 -- - no dbt build saw it, so not on ctl_failures: the reason is in ctl_loads, written by ingest
 -- - the load columns have the names they have in ctl_failures__rows and ctl_failures__load
 with
-loads as (select * from {{ source("dw_control", "ctl_loads") }})
+loads as (select * from {{ source("control", "ctl_loads") }})
 
 select
     loads.load_id as load_id,
@@ -16,5 +16,6 @@ select
 from loads
 -- the load's only row: no state follows it
 where loads.state = 'refused_at_ingest'
--- the latest first: 5 is load_recorded_at
-order by 5 desc
+
+-- newest load first, its rows together
+order by load_recorded_at desc, load_id

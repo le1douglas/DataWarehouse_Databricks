@@ -21,13 +21,14 @@ assign_dates as (
     select
         journal_entries.row_id,
         -- original date_time, truncated so 23:59:59.7 stays on its day
-        date_trunc('second', journal_entries.date_time)::timestamptz (0) as date_time
+        date_trunc('SECOND', journal_entries.date_time) as date_time
     from journal_entries
 ),
 
 -- the batch flowering in the room on the local day (silver's, as the source wrote it), both dates included
 -- - null when there is none
--- TODO staging refuses only identical flowering dates: an overlap repeats the row and fails the primary key
+-- TODO staging refuses only identical flowering dates: an overlap repeats the row, which the primary key, declared
+-- and not enforced, does not catch
 assign_plants_batch as (
     select
         assign_room.row_id,
@@ -42,9 +43,9 @@ assign_plants_batch as (
 assign_values as (
     select
         journal_entries.row_id,
-        journal_entries.ec::numeric(4, 2) as ec,
-        journal_entries.ph::numeric(4, 2) as ph,
-        journal_entries.temperature::numeric(4, 2) as temperature
+        journal_entries.ec::decimal(4, 2) as ec,
+        journal_entries.ph::decimal(4, 2) as ph,
+        journal_entries.temperature::decimal(4, 2) as temperature
     from journal_entries
 )
 

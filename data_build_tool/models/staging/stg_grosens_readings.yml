@@ -1,0 +1,199 @@
+# every column, type and data test of GroSens readings, declared only here:
+# - cast_select casts to these types, the contract checks the view against them, silver takes them
+# - an uncastable value is null; range and pair tests ignore nulls, so it gives one error at most
+# - reading_status says which values a row needs: a skipped room side none, a measured one ec or wc. ec and wc each
+#   as a pair, both or neither
+# - a decimal is decimal(10,2): databricks has no decimal without a fixed scale (a bare one is decimal(10,0), whole
+#   numbers), so silver keeps 2 decimals, gold's. a value sent with more is rounded half away from zero before the
+#   data tests see it
+# - a data test's description is the message the user sees
+models:
+  - name: stg_grosens_readings
+    data_tests:
+      # the file as a whole: staging holds one load, so this counts its rows
+      # - with the unique key and the room test: every flowering room side once
+      # - 2 rows per flowering room of ref_rooms: the same rooms the web app makes its draft with, read from ref_rooms
+      #   (python/src/_shared/core/warehouse/rooms.py), so a change of seed_rooms.csv needs nothing here
+      - dbt_expectations.expect_table_row_count_to_equal_other_table:
+          arguments:
+            compare_model: ref("ref_rooms")
+            compare_row_condition: assigned_stage = 'flowering'
+            factor: 2 # the room sides, left and right: a file cut short has fewer
+          config:
+            meta:
+              description: the file must have 2 rows per flowering room (seed_rooms), one per room side
+      # the business key, read from slvr_grosens_readings.yml: one row per room side per day
+      # - its fields named in the description too, as the failure names none: change both together
+      # - an empty room side too: it is that day's row
+      # - within the load only: the day's rows in silver are replaced, and warn_overwritten_rows lists them
+      - unique_business_key_in_load_and_silver:
+          config:
+            meta:
+              description: another GroSens reading in this file has the same local_date, room and room_side
+      - warn_overwritten_rows
+      # min at most max, each pair compared only when both are there
+      - elementary.expect_column_pair_values_A_to_be_greater_than_B_with_context:
+          arguments:
+            column_A: ec_max
+            column_B: ec_min
+            or_equal: true
+          config:
+            meta:
+              description: ec_min cannot be bigger than ec_max
+      - elementary.expect_column_pair_values_A_to_be_greater_than_B_with_context:
+          arguments:
+            column_A: wc_max
+            column_B: wc_min
+            or_equal: true
+          config:
+            meta:
+              description: wc_min cannot be bigger than wc_max
+      # a skipped room side has no values
+      - elementary.expression_is_true_with_context:
+          arguments:
+            expression: ec_min is null and ec_max is null and wc_min is null and wc_max is null
+          config:
+            where: "reading_status = 'skipped'"
+            meta:
+              description: the room side was skipped, so ec_min, ec_max, wc_min and wc_max must be empty
+      # a measured room side has ec or wc: a pair, as both or neither tests each
+      - elementary.expression_is_true_with_context:
+          arguments:
+            expression: ec_min is not null or ec_max is not null or wc_min is not null or wc_max is not null
+          config:
+            where: "reading_status = 'measured'"
+            meta:
+              description: the room side was measured, so it needs ec or wc
+    columns:
+      # given by ingest (uuid()), never by the file: a duplicate is a bug of the pipeline, not of the file
+      # - within the load only: staging holds one load
+      - name: row_id
+        data_type: string
+        data_tests:
+          - elementary.expect_column_values_to_be_unique_with_context:
+              config:
+                meta:
+                  description: row_id must be unique
+      # set by the web app, each accepted:
+      # - measured: a value of the row typed
+      # - skipped: none typed, so skipped by Submit
+      # - never in_progress: the web app's draft only, which Submit makes measured or skipped
+      - name: reading_status
+        data_type: string
+        data_tests:
+          - elementary.not_null_with_context:
+              config:
+                meta:
+                  description: reading_status is missing
+          - elementary.expression_is_true_with_context:
+              arguments:
+                expression: "in ('measured', 'skipped')"
+              config:
+                meta:
+                  description: reading_status is not measured or skipped
+      - name: date_time
+        data_type: timestamp
+        data_tests:
+          # set by the web app on a row each time one of its values is typed, and when Submit skips it
+          - elementary.not_null_with_context:
+              config:
+                meta:
+                  description: date_time is missing, not a date and time, or has no timezone offset
+      # the day of the readings as the source wrote it, the start of date_time's text (stg_grosens_readings.sql)
+      # - no data test: it is null only when date_time is not a date and time, which not_null on date_time reports
+      - name: local_date
+        data_type: date
+      - name: room
+        data_type: string
+        data_tests:
+          - elementary.not_null_with_context:
+              config:
+                meta:
+                  description: room is missing
+          - relationships_where_with_context:
+              arguments:
+                to: ref('ref_rooms')
+                field: room
+                to_condition: "assigned_stage = 'flowering'"
+              config:
+                meta:
+                  description: room is not a flowering room in seed_rooms
+      # half a room: left on benches 1 to 3, right on 5 to 7
+      - name: room_side
+        data_type: string
+        data_tests:
+          - elementary.not_null_with_context:
+              config:
+                meta:
+                  description: room_side is missing
+          - elementary.expression_is_true_with_context:
+              arguments:
+                expression: "in ('left', 'right')"
+              config:
+                meta:
+                  description: room_side is not left or right
+      # the min and max EC of the day, mS/cm: both or neither, each from 0.01 to 99
+      # - so gold's decimal(4,2) holds it, rounded, and never shows 0.00 (the user, 2026-12-09)
+      - name: ec_min
+        data_type: decimal(10,2)
+        data_tests:
+          - elementary.not_null_with_context:
+              config:
+                where: "ec_max is not null"
+                meta:
+                  description: ec_min is missing or not a number, while ec_max is there (type both or neither)
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0.01
+                max_value: 99
+              config:
+                meta:
+                  description: ec_min must be from 0.01 to 99
+      - name: ec_max
+        data_type: decimal(10,2)
+        data_tests:
+          - elementary.not_null_with_context:
+              config:
+                where: "ec_min is not null"
+                meta:
+                  description: ec_max is missing or not a number, while ec_min is there (type both or neither)
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0.01
+                max_value: 99
+              config:
+                meta:
+                  description: ec_max must be from 0.01 to 99
+      # the min and max water content of the day, %: both or neither, each from 0.01 to 99
+      # - so gold's decimal(4,2) holds it, rounded, and never shows 0.00 (the user, 2026-12-09). was below 100, which
+      #   the sensor never returns
+      - name: wc_min
+        data_type: decimal(10,2)
+        data_tests:
+          - elementary.not_null_with_context:
+              config:
+                where: "wc_max is not null"
+                meta:
+                  description: wc_min is missing or not a number, while wc_max is there (type both or neither)
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0.01
+                max_value: 99
+              config:
+                meta:
+                  description: wc_min must be from 0.01 to 99
+      - name: wc_max
+        data_type: decimal(10,2)
+        data_tests:
+          - elementary.not_null_with_context:
+              config:
+                where: "wc_min is not null"
+                meta:
+                  description: wc_max is missing or not a number, while wc_min is there (type both or neither)
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0.01
+                max_value: 99
+              config:
+                meta:
+                  description: wc_max must be from 0.01 to 99

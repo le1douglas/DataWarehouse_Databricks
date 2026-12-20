@@ -1,0 +1,18 @@
+# edited by hand. its lock, requirements-databricks.txt, pins every package: compiled by uv, the command in its header
+# the python of the databricks jobs (databricks/src/), run and tested in the dev container at the versions a job has
+# - python 3.12, serverless's: docker/Dockerfile (venv-databricks) and the --python-version of the lock's command
+# - a job installs its own packages, at this lock's versions: one that moves here moves in the job's file too
+# the versions of serverless environment 6
+-c constraints-databricks.txt
+# what the databricks cli installs to match that environment (environments setup-local): spark, which runs the queries
+databricks-connect~=19.1.0
+# the files of the landing volumes (Files API) and the sign-in, WorkspaceClient()
+# - 0.163.0 or later: from it the sdk finds the Files API's host in the workspace's endpoint list
+databricks-sdk>=0.163.0
+# the web apps' database, lakebase's postgres, whose tables setup_warehouse makes. the web apps' version
+# (python/pyproject.toml)
+psycopg[binary]==3.3.10
+# the failures report: which columns of the file a staging column comes from (column level lineage)
+sqlglot
+# the tests of databricks/src/. here, not the web apps' (python/pyproject.toml): environment 6 holds pytest to another version
+pytest

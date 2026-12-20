@@ -1,7 +1,0 @@
-# installed into the dbt venv, not the tools one: its dbt templater compiles the models with that dbt
-# - configured in .sqlfluff: lints and formats the dbt sql
-# - dev stage only: the runtime image has no sqlfluff
-# - its lock, requirements-sqlfluff.txt, is compiled by uv against requirements-dbt.txt (the command in its header)
-#   and installed with it as constraints, so it never moves dbt's versions
-sqlfluff==4.5.0
-sqlfluff-templater-dbt==4.5.0

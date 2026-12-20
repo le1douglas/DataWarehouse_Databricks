@@ -1,41 +1,20 @@
 
 # DataWarehouse
 
-Data warehouse, medallion architecture (raw bronze, cleaned silver, business ready gold)
+Data warehouse, medallion architecture (raw bronze, cleaned silver, business ready gold), on Databricks Free Edition.
 
-The design goal is that bad data never reaches silver: a file that fails its data tests is refused, and it is fixed where it came from.
+The design goal is that bad data never reaches silver: a file that fails its data tests is refused, and it is fixed where it came from. Bronze is append-only, so a refused load stays there as a record of what arrived. Gold is where the data modeling happens.
 
-## Regual DB maintenance
-# Index maintenance
-todo find out how index maintance works in posgresql
-https://wiki.postgresql.org/wiki/Index_Maintenance
+## How it runs
+- **The warehouse:** two catalogs in one Databricks workspace, `dev` and `prod`, each with its bronze, silver, gold and control schemas and a landing volume per dataset.
+- **The loads:** one file of one dataset in its landing volume is one run of the Lakeflow job `load_dataset`: Python copies the file into bronze, then dbt v2 audits it in staging and publishes it to silver and gold. A load that fails its data tests is refused, and the reasons are in the `control` schema.
+- **The web apps:** NiceGUI pages a grower enters a walk or a sheet in, a Databricks App per environment, their drafts in Lakebase. Submit writes the file to the landing volume and starts its load.
+- **The readers:** Excel through the Databricks ODBC driver, and Power BI Desktop, read gold.
+- **Dev and prod:** dev is deployed from the dev container (`.devcontainer/dev`), any branch. Prod is deployed by GitHub from a release's tag, once the owner approves (`.github/workflows/deploy.yml`).
 
-monitor index usage 
-monitor index duplication
-monitor fragmentation
-- lesstha 10% no action
-- 10-30% reorganize
-- more than 30 rebuild
-
-# Storage use
-monitor over all db size
-monitor table size
-change vacuum defaults?
-
-
-## Backup and restore strategy
-find uptime requirements
-find data loss tolerance
-
-
-
-## Role	Permissions
-todo decide on the roles to use
-postgres ---> superuser responsable for permissions and owns bronze layer
-extract_load_user	----> the load DAG (ingest_file.py, ctl_loads.py)	INSERT and SELECT on bronze, INSERT and SELECT on dw_control.ctl_loads (append only)
-transform_user	---> what dbt connects as.	owns the  silver/gold schemas, with CREATE on the database, only select needed in bronze
-read_only_user	-----> Excel, Power BI, Tableau, Grafana	USAGE on gold, SELECT on gold, nothing on bronze or silver
-
-
-
-this is a hotfix
+## Where to read on
+- `databricks/README.md`: the bundle, its jobs and app, how each environment is deployed and granted.
+- `docs/DATABRICKS_DECISIONS.md`: why it is built this way. `docs/DATABRICKS_ROADMAP.md`: the migration from Postgres, and what is left.
+- `docs/datasets/ADDING_A_DATASET.md`: adding a dataset, from a first sample file to its first load in prod.
+- `docs/CODING_STANDARDS.md`, `docs/NICEGUI_STANDARDS.md`, `docs/GIT_STANDARDS.md`, `docs/GLOSSARY.md`: the standards and the domain's names.
+- `docs/REMINDERS.md`: unfinished business, parked on purpose.

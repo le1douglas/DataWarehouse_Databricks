@@ -2,8 +2,11 @@
 # - cast_select casts to these types, the contract checks the view against them, silver takes them
 # - an uncastable value is null, so not_null reports it; range and relationship tests ignore nulls, so it
 #   gives one error
-# - n.a becomes null too, as it cannot be cast. reading_status, sent by the web app and trusted, says where a null
+# - n.a becomes null too, before the cast, remarks and device included. reading_status, sent by the web app and trusted, says where a null
 #   is allowed: not_null runs only where the value is due, so a skipped room and an unreliable reading pass
+# - a decimal is decimal(10,2): databricks has no decimal without a fixed scale (a bare one is decimal(10,0), whole
+#   numbers), so silver keeps 2 decimals, gold's. a value sent with more is rounded half away from zero before the
+#   data tests see it
 # - a data test's description is the message the user sees
 models:
   - name: stg_journal_entries
@@ -34,10 +37,17 @@ models:
             meta:
               description: the room was skipped, so ml, ec, ph and temperature must be n.a or empty
     columns:
+      # given by ingest (uuid()), never by the file: a duplicate is a bug of the pipeline, not of the file
+      # - within the load only: staging holds one load
       - name: row_id
-        data_type: uuid
+        data_type: string
+        data_tests:
+          - elementary.expect_column_values_to_be_unique_with_context:
+              config:
+                meta:
+                  description: row_id must be unique
       - name: date_time
-        data_type: timestamptz
+        data_type: timestamp
         data_tests:
           # every row has one, a skipped room the time it was skipped
           - elementary.not_null_with_context:
@@ -53,7 +63,7 @@ models:
       # - unreliable: its judgment, such as a dry probe: ec, ph and temperature may be null
       # - skipped: the room was skipped on purpose, date_time is when: ml, ec, ph and temperature must be null
       - name: reading_status
-        data_type: text
+        data_type: string
         data_tests:
           - elementary.not_null_with_context:
               config:
@@ -66,7 +76,7 @@ models:
                 meta:
                   description: reading_status is not measured, unreliable or skipped
       - name: device
-        data_type: text
+        data_type: string
         data_tests:
           - elementary.not_null_with_context:
               config:
@@ -82,7 +92,7 @@ models:
                 meta:
                   description: device is not in seed_devices
       - name: absolute_position
-        data_type: text
+        data_type: string
         data_tests:
           - elementary.not_null_with_context:
               config:
@@ -96,7 +106,7 @@ models:
                 meta:
                   description: this room, bench and relative position are not in ref_absolute_positions
       - name: ml
-        data_type: integer
+        data_type: int
         data_tests:
           - elementary.not_null_with_context:
               config:
@@ -120,7 +130,7 @@ models:
                 meta:
                   description: ml must be between 0 and 5000
       - name: ec
-        data_type: numeric
+        data_type: decimal(10,2)
         data_tests:
           - elementary.not_null_with_context:
               config:
@@ -136,7 +146,7 @@ models:
                 meta:
                   description: ec must be between 0 and 10
       - name: ph
-        data_type: numeric
+        data_type: decimal(10,2)
         data_tests:
           - elementary.not_null_with_context:
               config:
@@ -152,7 +162,7 @@ models:
                 meta:
                   description: ph must be between 0 and 14
       - name: temperature
-        data_type: numeric
+        data_type: decimal(10,2)
         data_tests:
           - elementary.not_null_with_context:
               config:
@@ -169,4 +179,4 @@ models:
                   description: temperature must be between 0 and 50
       # free text from the grower, such as no runoff: any text passes
       - name: remarks
-        data_type: text
+        data_type: string

@@ -1,6 +1,9 @@
 
 sources:
-  - name: dw_bronze
+  # each source is named after its layer. its schema has the environment's prefix, from the target's schema:
+  # dev_bronze or prod_bronze
+  - name: bronze
+    schema: "{{ target.schema }}_bronze"
     description: The main source of data. The store of all raw data, exactly as received from the sources, one table per source.
                 It has meaning on its own. Everything is stored as text and almost nothing is asserted about it.
     tables:
@@ -9,12 +12,12 @@ sources:
         description: csv of drip and drain measurements, one row per spot.
       - name: brnz_plants_batches
         description: csv of plants batches, one row per plants batch, each with its planned timeline.
-      # the parent of every bronze table (postgres/01_create_schemas_and_tables.sql)
-      - name: brnz_load_metadata_columns
-        description: The load metadata columns (row_id, load_id, load_record_number) of every bronze table. It has
-                     no rows of its own; read, it returns these columns of every row of every bronze table.
-  - name: dw_control
-    description: The state of the pipeline, written only by Airflow (airflow/dags/utils/control/ctl_loads.py).
+      - name: brnz_grosens_readings
+        description: csv of GroSens readings, the day's min and max EC and WC, one row per flowering room side per
+                     submission. Written by the grosens_readings web app.
+  - name: control
+    schema: "{{ target.schema }}_control"
+    description: The state of the pipeline, written only by the job load_dataset (databricks/src/load_dataset/).
     tables:
       # read only by ctl_loads__current and ctl_failures__ingest: nothing in a load's build reads it
       - name: ctl_loads

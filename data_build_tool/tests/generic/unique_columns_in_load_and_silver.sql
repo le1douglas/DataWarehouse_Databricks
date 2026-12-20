@@ -27,7 +27,7 @@
             from {{ relation }} as kept
             where
                 not exists (
-                    select
+                    select 1
                     from {{ model }} as replacing
                     where
                         {%- for column in unique_key %}
@@ -41,7 +41,7 @@
     from {{ model }} as latest
     where
         exists (
-            select
+            select 1
             from load_values as mine
             join
                 after_load as other on mine.row_id <> other.row_id

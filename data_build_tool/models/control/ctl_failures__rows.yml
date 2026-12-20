@@ -1,9 +1,8 @@
 # documentation only
 models:
   - name: ctl_failures__rows
-    description: One row per failing row of a load, for the test runs whose rows carry a row_id. Which row and its
-                place in the file, which field, the value staging judged and the text the file sent. The latest
-                first.
+    description: One row per failing row of a load, for the test runs whose rows carry a row_id. Which row, which
+                field, the value staging judged and the text the file sent.
     columns:
       - name: load_id
         description: The load the test judged, as in ctl_loads.
@@ -13,7 +12,7 @@ models:
         description: The load's state now in words, such as 3 data tests failed on 21 rows, 1 file failures. Null
                     when nothing was found to describe it.
       - name: load_uri
-        description: Where the load came from, such as file:///user_files/webapps/journal_entries/2026-12-01-morning.csv.
+        description: Where the load came from, such as /Volumes/prod/prod_landing/plants_batches/2026-12-13_batches.csv.
       - name: load_recorded_at
         description: When the load reached its current state.
       - name: test_invocation_id
@@ -27,7 +26,7 @@ models:
       - name: test_description
         description: The message the user sees, the test's meta.description as the project has it now.
       - name: test_output_raw
-        description: Everything the test run returned, a json array in the order Elementary stored it, the same on
+        description: Everything the test run returned, a json array as text, in the order Elementary stored it, the same on
                     each of the run's rows. failing_row is this row's element of it.
       - name: dataset
         description: The dataset of the load, as in brnz_<dataset>.
@@ -38,8 +37,10 @@ models:
                     for a test that names none, such as the business key.
       - name: row_id
         description: The failing row, the same row_id in bronze, staging, silver and gold.
-      - name: load_record_number
-        description: The failing row's place in the file, 1 for the first row after the header.
+      - name: record_index
+        description: The failing row's place in the web app's draft, 0 for the first row after the header, as the
+                    web app sent it (record_index in bronze), so the grid row it shows on. Null for a dataset no web
+                    app writes, such as a file placed by hand.
       - name: failing_value
         description: The field's value as staging judged it, after the cast. Null when the value could not be cast,
                     or when field names more than one column, or none.
@@ -47,6 +48,7 @@ models:
         description: The field's text as the file sent it, from bronze. Null for a field bronze does not have, such
                     as absolute_position, or when field names more than one column, or none.
       - name: failing_row
-        description: The whole row the test returned, as json.
+        description: The whole row the test returned, a json object as text.
       - name: source_row
-        description: The whole row as the file sent it, from bronze without the load metadata columns, as json.
+        description: The whole row as the file sent it, from bronze without the load metadata columns, a json object as text, every
+                    column kept.

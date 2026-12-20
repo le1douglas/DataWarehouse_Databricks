@@ -43,10 +43,17 @@ models:
             meta:
               description: date_flower_end must be later than date_flower_start
     columns:
+      # given by ingest (uuid()), never by the file: a duplicate is a bug of the pipeline, not of the file
+      # - within the load only: staging holds one load
       - name: row_id
-        data_type: uuid
+        data_type: string
+        data_tests:
+          - elementary.expect_column_values_to_be_unique_with_context:
+              config:
+                meta:
+                  description: row_id must be unique
       - name: room
-        data_type: text
+        data_type: string
         data_tests:
           - elementary.not_null_with_context:
               config:
@@ -61,7 +68,7 @@ models:
                 meta:
                   description: room is not a flowering room in seed_rooms
       - name: strain
-        data_type: text
+        data_type: string
         data_tests:
           - elementary.not_null_with_context:
               config:
@@ -78,7 +85,7 @@ models:
                 meta:
                   description: strain is longer than 50 characters
       - name: pp_number
-        data_type: text
+        data_type: string
         data_tests:
           - elementary.not_null_with_context:
               config:
@@ -112,7 +119,7 @@ models:
                 meta:
                   description: date_flower_end is missing or not a date as dd/mm/yyyy
       - name: plants_number
-        data_type: integer
+        data_type: int
         data_tests:
           - elementary.not_null_with_context:
               config:

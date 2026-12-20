@@ -6,6 +6,8 @@
 # dotenv files
 .env
 .env.*
+# the template, without secrets
+!.env.example
 
 # User-specific files
 *.rsuser
@@ -494,16 +496,11 @@ $RECYCLE.BIN/
 # database dumps, anywhere: data, not code
 *.dump
 
-# the csv files to load and the files the programs write: data, not code, one folder of each per environment
-# - the folders stay in git through their .gitkeep
-user_files_*/**
-!user_files_*/*/
-!user_files_*/*/.gitkeep
-!user_files_*/*/*/
-!user_files_*/*/*/.gitkeep
-
 # Claude Code's permissions, per machine. a global git ignore does the same on windows, but not in the dev container
 .claude/settings.local.json
 
 # NiceGUI app.storage, written in the working directory: the repo root, in dev
 .nicegui/
+
+# the local record of the Databricks AI tools install (Claude Code's databricks plugin, .claude/settings.json)
+/.databricks/

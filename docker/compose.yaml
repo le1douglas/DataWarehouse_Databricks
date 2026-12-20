@@ -1,305 +1,86 @@
-# every container's time zone, written only here. a time sent without a zone is assumed to be in it
+# every container's time zone, written only here, and the data's: gold's today is this zone's day. a time sent without
+# a zone is refused in staging, never assumed to be in it (data_build_tool/macros/cast_select.sql)
 x-timezone: &timezone Europe/Amsterdam
 
-# each mount path is written only here: the anchor is both the mount target and the env var the code reads
-# - user files: USER_FILES_DIR, the windows folder of every file a person or a program hands on, one subfolder per
-#   source and kind of data: webapps (its exports), plants_batches. the load dag loads from it
-x-user-files-mount: &user_files_mount /user_files
-# - work in progress: a volume, so a program's unfinished work survives run --rm, and dev and prod each have their own
-x-work-in-progress-mount: &work_in_progress_mount /work_in_progress
-
-# the connection to postgres, written only here
-# - the port inside the docker network, not POSTGRES_PORT, which is published to windows and differs per environment
-# - database, user and password come from the env file (.env or .env.prod)
-# - every service connects as the postgres user until the roles exist
-x-postgres-host: &postgres_host postgres
-x-postgres-port: &postgres_port "5432"
-x-postgres-db: &postgres_db ${POSTGRES_DB}
-x-postgres-user: &postgres_user ${POSTGRES_USER}
-x-postgres-password: &postgres_password ${POSTGRES_PASSWORD}
-
-# the postgres image, its version written only here: the dev image installs the client of its major (docker/Dockerfile)
-# - by digest, the multi-platform index: 18.7 when pinned. a minor release within 18 keeps the data files, a new major
-#   does not (pg_upgrade or a dump)
-x-postgres-image: &postgres_image postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
-
-# the config every airflow component shares
-x-airflow-env: &airflow_env
-  TZ: *timezone
-  # the time zone of the schedules and the web page
-  AIRFLOW__CORE__DEFAULT_TIMEZONE: *timezone
-  # tasks run in the scheduler container, one process each: no Celery, no Redis
-  AIRFLOW__CORE__EXECUTOR: LocalExecutor
-  # the most task workers of the LocalExecutor, each a process kept alive once started (~80 MB). one load at a time
-  # and the publish pool's one slot need few: 10 leaves headroom. airflow's default, 32, held 2.6 GB
-  AIRFLOW__CORE__PARALLELISM: "10"
-  AIRFLOW__CORE__LOAD_EXAMPLES: "false"
-  # mounted from the repo in dev, copied into the image in prod
-  AIRFLOW__CORE__DAGS_FOLDER: /usr/app/airflow/dags
-  # where a running task reports its state
-  AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
-  # - psycopg 3, as the dags: airflow's default driver since 3.4
-  # - the password is PGPASSWORD, not in the connection string, where an @ or / would break it
-  AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://${POSTGRES_USER}@postgres:5432/airflow
-  PGPASSWORD: *postgres_password
-  # the same in every component, or a task cannot report back. left empty, each component makes up its own
-  AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?set AIRFLOW_JWT_SECRET in the env file}
-  # no login: whoever opens the page is admin, so the port is published on localhost only (airflow-api-server)
-  AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
-
-# dbt's connection (profiles.yml) and folders, for every airflow component that runs dbt
-# - the profile needs every connection value, even for a dbt parse, which does not connect
-x-dbt-env: &dbt_env
-  DBT_HOST: *postgres_host
-  DBT_PORT: *postgres_port
-  DBT_DBNAME: *postgres_db
-  DBT_USER: *postgres_user
-  DBT_ENV_SECRET_PASSWORD: *postgres_password
-  # what dbt writes: one folder per release, so a rollback finds its own unchanged, and per role, so no dbt command
-  # overwrites what another reads. the roles:
-  # - setup-build: the setup build, the dag setup_warehouse's
-  # - load: the load dag's dbt builds, one load at a time (load_dataset.py)
-  # - interactive: any dbt command that names no target, such as yours or dbt Power User's
-  DBT_STATE_DIR: /dbt-state/${RELEASE}
-  DBT_TARGET_PATH: /dbt-state/${RELEASE}/interactive/target
-  DBT_LOG_PATH: /dbt-state/${RELEASE}/interactive/logs
-  # outside the releases: it describes the database, which they share. written by refresh_gold's gold build, read by
-  # OpenMetadata and the diagram
-  DBT_METADATA_EXPORT_DIR: /dbt-state/metadata-export
-
-# what every airflow component shares. the logs are one volume, so the api server shows what the scheduler's tasks wrote
-# - one image, built only through airflow-init: several services building one tag at once race, and the image id
-#   would change on every build
-# - never pulled: the image is local only. airflow-init builds it when missing
-x-airflow: &airflow
-  image: pipeline:${RELEASE}
-  pull_policy: never
-  environment: *airflow_env
-  volumes:
-    - airflow-logs:/opt/airflow/logs
-    # compose prefixes the volume with the project name, so dev and prod each have their own
-    - dbt-state:/dbt-state
-  depends_on:
-    airflow-init:
-      condition: service_completed_successfully
-  restart: unless-stopped
+# dev's: prod has no container, it is all in databricks. so "docker compose run" and the dev container share the same
+# containers and volumes
+name: dw-dev
 
 services:
-  postgres:
-    image: *postgres_image
-    # - the server's time zone from TZ, so the zone stays written once. $$ leaves $TZ to sh, not compose
-    # - datestyle YMD: the default MDY reads 03/11/2026 as 11 March. YMD refuses it instead of guessing
-    command: ["sh", "-c", "exec docker-entrypoint.sh postgres -c timezone=\"$$TZ\" -c log_timezone=\"$$TZ\" -c datestyle=\"ISO, YMD\""]
-    environment:
-      TZ: *timezone
-      POSTGRES_DB: *postgres_db
-      POSTGRES_USER: *postgres_user
-      POSTGRES_PASSWORD: *postgres_password
-    ports:
-      - "${POSTGRES_PORT}:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql
-    # checked over tcp: on the first start the image creates POSTGRES_DB on a server that listens only on its socket,
-    # so a socket check would pass before the database exists. the rest is postgres-init's
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-    restart: unless-stopped
-
-  # what the others need in the database before they start, on every up: runs once postgres answers, then exits
-  # - safe to run again: each statement leaves what exists as it is
-  # - the airflow database, created only when missing. create database cannot run in a transaction, so \gexec runs
-  #   it from a select
-  # - the bronze and control ddl, if not exists throughout, so bronze exists before the webapps read its columns
-  # - the postgres image's psql: the pipeline image has none
-  postgres-init:
-    image: *postgres_image
-    environment:
-      PGHOST: *postgres_host
-      PGPORT: *postgres_port
-      PGDATABASE: *postgres_db
-      PGUSER: *postgres_user
-      PGPASSWORD: *postgres_password
-    volumes:
-      - ../postgres/01_create_schemas_and_tables.sql:/ddl/01_create_schemas_and_tables.sql:ro
-    entrypoint: ["bash", "-c"]
-    command:
-      - >-
-        echo "select 'create database airflow' where not exists (select from pg_database where datname = 'airflow') \gexec"
-        | psql -d postgres -v ON_ERROR_STOP=1
-        && psql -v ON_ERROR_STOP=1 -f /ddl/01_create_schemas_and_tables.sql
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: "no"
-
-  # airflow: one image, one container per component. airflow-init prepares the others and exits
-  airflow-init:
-    <<: *airflow
-    # the one service that builds the airflow image
-    build:
-      context: .. # the repo root. Dockerfile.dockerignore keeps only what the images need
-      dockerfile: docker/Dockerfile
-      target: runtime # prod's. dev builds the stage without the code and mounts the repo (compose.dev.yaml)
-    pull_policy: missing
-    # - the publish pool, one slot (PUBLISH_POOL in airflow/dags/utils/dbt_task.py). pools set creates or updates it
-    # - no dbt deps: the dbt packages are in the image, dev's too
-    entrypoint: ["bash", "-c"]
-    command:
-      - >-
-        airflow db migrate
-        && airflow pools set publish 1 "one dbt task of the dags at a time"
-    # after postgres-init: the airflow database exists
-    depends_on:
-      postgres-init:
-        condition: service_completed_successfully
-    restart: "no"
-
-  # the web page, the rest api, and the api the tasks report to
-  airflow-api-server:
-    <<: *airflow
-    command: ["api-server"]
-    # localhost only: anyone who reaches the port is admin (x-airflow-env)
-    ports:
-      - "127.0.0.1:${AIRFLOW_PORT:?set AIRFLOW_PORT in the env file}:8080"
-    # the webapps wait for it: they read the bronze columns from airflow as they start
-    # - python, not curl: the image has no curl
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/api/v2/monitor/health', timeout=5)"]
-      interval: 10s
-      timeout: 10s
-      retries: 12
-      start_period: 30s
-
-  # reads the dag files
-  airflow-dag-processor:
-    <<: *airflow
-    command: ["dag-processor"]
-    # airflow's own check: this container's job beats in airflow's database. $$ leaves HOSTNAME to the shell
-    healthcheck:
-      test: ["CMD-SHELL", "airflow jobs check --job-type DagProcessorJob --hostname \"$${HOSTNAME}\""]
-      interval: 30s
-      timeout: 30s
-      retries: 5
-      start_period: 30s
-
-  # runs every task itself (LocalExecutor), so it is the only component that needs the user files
-  airflow-scheduler:
-    <<: *airflow
-    command: ["scheduler"]
-    environment:
-      <<: [*airflow_env, *dbt_env]
-      USER_FILES_MOUNT: *user_files_mount
-    volumes:
-      - airflow-logs:/opt/airflow/logs
-      - dbt-state:/dbt-state
-      # every writer's subfolder, read only, so a load never changes a file. long form: an anchor cannot go inside the
-      # short one's string
-      - type: bind
-        source: ${USER_FILES_DIR:?set USER_FILES_DIR in the env file}
-        target: *user_files_mount
-        read_only: true
-    depends_on:
-      airflow-init:
-        condition: service_completed_successfully
-      airflow-api-server:
-        condition: service_started
-    # airflow's own check, as the dag-processor's
-    healthcheck:
-      test: ["CMD-SHELL", "airflow jobs check --job-type SchedulerJob --hostname \"$${HOSTNAME}\""]
-      interval: 30s
-      timeout: 30s
-      retries: 5
-      start_period: 30s
-
-  # the NiceGUI pages of the warehouse
+  # the web apps: the NiceGUI pages a grower enters data in, one server for every web app (python/src/_shared/main.py)
+  # - they reach only databricks, with the sign-in below: its rest apis, for the rooms, the landing volumes and the job
+  #   load_dataset (python/src/_shared/core/warehouse/databricks_api.py), and lakebase, their own database, for the
+  #   drafts (python/src/_shared/core/database/). nothing of theirs is kept on this machine
   webapps:
     build:
       context: .. # the repo root. Dockerfile.dockerignore keeps only what the images need
       dockerfile: docker/Dockerfile
-      target: webapps # prod's. dev builds the stage without the code and mounts the repo (compose.dev.yaml)
-    image: webapps:${RELEASE}
+      target: webapps-deps # without the code: the repo is mounted, so an edit applies without a rebuild
+      # no provenance attestation: it differs on every build, so an unchanged build would get a new image id and up would
+      # recreate the container
+      provenance: false
+    image: webapps:${RELEASE:?set RELEASE in the env file}
+    pull_policy: never
     environment:
       TZ: *timezone
-      RELEASE: ${RELEASE} # the version the home page shows: the git tag in prod, dev in dev
-      USER_FILES_MOUNT: *user_files_mount # the review page exports a walk's csv to its subfolder
-      WORK_IN_PROGRESS_MOUNT: *work_in_progress_mount # the csv of each walk, until it is exported
-      AIRFLOW_API_URL: http://airflow-api-server:8080/api/v2 # the review page loads an exported walk through it
+      RELEASE: ${RELEASE} # the version the home page shows: dev
+      # the catalog of the rooms and of the landing volumes, and the job's environment
+      DBT_CATALOG: ${DBT_CATALOG:?set DBT_CATALOG in the env file}
+      # the sign-in to databricks, the dev container's: the service principal that owns the drafts' tables
+      DATABRICKS_HOST: ${DATABRICKS_HOST:?set DATABRICKS_HOST in the env file}
+      DATABRICKS_CLIENT_ID: ${DATABRICKS_CLIENT_ID:?set DATABRICKS_CLIENT_ID in the env file}
+      DATABRICKS_CLIENT_SECRET: ${DATABRICKS_CLIENT_SECRET:?set DATABRICKS_CLIENT_SECRET in the env file}
+      DATABRICKS_SQL_WAREHOUSE_HTTP_PATH: ${DATABRICKS_SQL_WAREHOUSE_HTTP_PATH:?set DATABRICKS_SQL_WAREHOUSE_HTTP_PATH in the env file}
+      # a save on windows sends no change event into the container, so the reload polls the files
+      WATCHFILES_FORCE_POLLING: "true"
     volumes:
-      # its own subfolder of the user files only, at the same path as in the whole folder
-      # - long form: an anchor cannot go inside the short one's string
-      - type: bind
-        source: ${USER_FILES_DIR:?set USER_FILES_DIR in the env file}/webapps
-        target: /user_files/webapps
-      - type: volume
-        source: work-in-progress
-        target: *work_in_progress_mount
-    # one port per environment, so dev and prod can run side by side
+      - ..:/usr/app
+    # the port of the local web apps (8080), on every address of the machine
     ports:
       - "${NICEGUI_PORT:?set NICEGUI_PORT in the env file}:8080"
-    # airflow first: the app reads the bronze columns from it as it starts, and stops when it gets none
-    # (python/src/webapps/core/warehouse/bronze_columns.py)
-    # - the api server takes the run, the dag-processor reads get_bronze_columns, the scheduler runs it
-    # - no postgres: the app reaches the warehouse only through airflow
-    depends_on:
-      airflow-api-server:
-        condition: service_healthy
-      airflow-dag-processor:
-        condition: service_healthy
-      airflow-scheduler:
-        condition: service_healthy
     restart: unless-stopped
 
-  # the dev container: every tool of the images at the same versions, plus the dev tools and Claude Code
+  # the dev container: the web apps' python, dbt and the jobs' python, plus the dev tools and Claude Code
   # - dev only: started by .devcontainer/dev under the dev profile, never by up. in this file so it shares the anchors
   dev:
     build:
       context: .. # the repo root. Dockerfile.dockerignore keeps only what the images need
       dockerfile: docker/Dockerfile
       target: dev
-      args:
-        POSTGRES_IMAGE: *postgres_image
     image: dev:dev
-    # the services' mounts, so a load, a build or a reading behaves the same here
     volumes:
       - ..:/usr/app
       - dbt-state:/dbt-state
-      # the user files whole, writable: a file placed by hand, an export of the webapps
-      - type: bind
-        source: ${USER_FILES_DIR:?set USER_FILES_DIR in the env file}
-        target: *user_files_mount
-      - type: volume
-        source: work-in-progress
-        target: *work_in_progress_mount
       # Claude Code's login, settings and memory: they survive a rebuild, and are lost only with the volume
       - claude-config:/claude-config
-    # the services' env vars, so airflow, dbt and the webapps behave the same here
     environment:
-      <<: [*airflow_env, *dbt_env]
-      USER_FILES_MOUNT: *user_files_mount
-      WORK_IN_PROGRESS_MOUNT: *work_in_progress_mount
-      # the webapps'
+      TZ: *timezone
+      # the environment's catalog in databricks: the database of dbt's profile, and the web apps'
+      DBT_CATALOG: ${DBT_CATALOG:?set DBT_CATALOG in the env file}
+      # the pipeline's sign-in to databricks, for dbt, the databricks cli and the bundle's deploy
+      # - one service principal and its oauth secret, from the env file
+      # - the names the databricks cli and sdk read (docs.databricks.com/aws/en/dev-tools/auth/env-vars)
+      # - the sql warehouse's http path: dbt connects to it
+      DATABRICKS_HOST: ${DATABRICKS_HOST:?set DATABRICKS_HOST in the env file}
+      DATABRICKS_CLIENT_ID: ${DATABRICKS_CLIENT_ID:?set DATABRICKS_CLIENT_ID in the env file}
+      DATABRICKS_CLIENT_SECRET: ${DATABRICKS_CLIENT_SECRET:?set DATABRICKS_CLIENT_SECRET in the env file}
+      DATABRICKS_SQL_WAREHOUSE_HTTP_PATH: ${DATABRICKS_SQL_WAREHOUSE_HTTP_PATH:?set DATABRICKS_SQL_WAREHOUSE_HTTP_PATH in the env file}
+      # gh's sign-in: a fine-grained github token for this repo only, with actions read. empty: gh is not signed in
+      GH_TOKEN: ${GH_TOKEN:-}
+      # what dbt writes, for any dbt command run here, yours or the dbt extension's: a volume, not the mounted repo. a
+      # job's dbt writes in databricks
+      # - dbt v2's names for them (docs.getdbt.com/reference/global-configs/logs): it also reads v1's DBT_TARGET_PATH
+      #   and DBT_LOG_PATH, which its docs no longer name
+      DBT_ENGINE_TARGET_PATH: /dbt-state/target
+      DBT_ENGINE_LOG_PATH: /dbt-state/logs
+      # the webapps', for their tests
       RELEASE: ${RELEASE}
-      AIRFLOW_API_URL: http://airflow-api-server:8080/api/v2
       WATCHFILES_FORCE_POLLING: "true"
-      # psql: a bare "psql" reaches the warehouse. PGPASSWORD is x-airflow-env's
-      PGHOST: *postgres_host
-      PGPORT: *postgres_port
-      PGDATABASE: *postgres_db
-      PGUSER: *postgres_user
       # everything of Claude Code's, its .claude.json too
       CLAUDE_CONFIG_DIR: /claude-config
-    depends_on:
-      postgres:
-        condition: service_started
     profiles: ["dev"] # not started by up
 
 volumes:
-  pgdata:
-  work-in-progress:
-  airflow-logs:
-  dbt-state:
   # the dev container's
+  dbt-state:
   claude-config:

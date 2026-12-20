@@ -75,6 +75,24 @@ The day of a reading as the source wrote it, in the source's own zone. Every day
 A date of a plants batch's timeline, as the grower expects it, not as it happened. The dates a stage really started or ended are not recorded yet.
 _Avoid_: Measured, actual date
 
+### GroSens readings
+
+**GroSens**:
+The sensors in the blocks of the flowering rooms, measuring EC and water content: 3 on each room side, one on each of its benches. A person reads their values off GroSens and types them into the grosens_readings web app.
+_Avoid_: Device, which takes journal entries
+
+**GroSens reading**:
+One room side's day as GroSens reports it: the min and max EC, and the min and max water content, each of the average of the side's 3 sensors over the day. Typed in on the day itself, at any time. EC or water content may be missing, but each comes as a pair, min and max. The day is sent whole, every flowering room side, empty ones included, and sent again the same day it replaces that day's readings. Its business key is the room, the room side and the local date.
+_Avoid_: Measurement; low and high (the columns are min and max)
+
+**Room side**:
+Half of a flowering room, as GroSens divides it: `left` is benches 1 to 3, `right` benches 5 to 7.
+_Avoid_: Side on its own, which the relative position replaced; horizontal, which is left or right on a bench
+
+**Water content**:
+How much water a block holds, in %. WC in column names.
+_Avoid_: Moisture
+
 ### Layers
 
 **Dataset**:
@@ -91,7 +109,7 @@ Bronze with its values converted to their types, and whatever a source needs map
 The published result. It changes only when staging passes every data test, and until then keeps its last good version.
 
 **Audit**:
-What failed in every run: which row, which data test, which column, and the message. A failure of one row is in `dw_control.ctl_failures__rows`, a failure of the file or of the test itself in `dw_control.ctl_failures__load`, and a file refused before any data test ran in `dw_control.ctl_failures__ingest`.
+What failed in every run: which row, which data test, which column, and the message. A failure of one row is in `control.ctl_failures__rows`, a failure of the file or of the test itself in `control.ctl_failures__load`, and a file refused before any data test ran in `control.ctl_failures__ingest`.
 
 **Snapshot**:
 The record of every value the rows of one table have had, kept by the warehouse itself: one version per change, in the same shape as the table it records.
@@ -107,16 +125,16 @@ A check on the content of the data that must pass before silver is published.
 _Avoid_: Test on its own, which can also mean a unit or integration test of the code
 
 **Load**:
-One file of one dataset going into the warehouse: it is landed in bronze, judged, and either accepted or refused. Each load has a `load_id`, and its states are in `dw_control.ctl_loads`, one row each: the latest is its current state, in `dw_control.ctl_loads__current`.
+One file of one dataset going into the warehouse: it is landed in bronze, judged, and either accepted or refused. Each load has a `load_id`, and its states are in `control.ctl_loads`, one row each: the latest is its current state, in `control.ctl_loads__current`.
 _Avoid_: Upload
 
 **Load metadata columns**:
-The columns bronze adds to every row of every dataset, which the source never sends: `row_id` (the row), `load_id` (its load) and `load_record_number` (its place in the load, as the source sent it: a csv's row, a json array's element). They are filled when the load lands, and every bronze table inherits them from `dw_bronze.brnz_load_metadata_columns`. Nothing to do with OpenMetadata.
+The columns bronze adds to every row of every dataset, which the source never sends: `row_id` (the row) and `load_id` (its load). They are filled when the load lands, and every bronze table declares them first. A row's place in what the source sent is not one of them: it is the source's to give, as a column of the dataset's own, and a file placed by hand has none. Nothing to do with OpenMetadata.
 _Avoid_: Generated columns, system columns (Postgres terms for something else), audit columns, load columns
 
 **Refused**:
-What happens to a file that fails a data test: none of it reaches silver, the user is told each failing row, and it is fixed where it came from. One bad row refuses the whole file. Bronze keeps it, as the record of what arrived. A file ingest cannot take (a path that is not a file in the user files folder, sent before, not parsable, a header that does not match bronze) is refused before bronze, state `refused_at_ingest`: it has a `load_id` and the reason, and no rows (`dw_control.ctl_failures__ingest`).
+What happens to a file that fails a data test: none of it reaches silver, the user is told each failing row, and it is fixed where it came from. One bad row refuses the whole file. Bronze keeps it, as the record of what arrived. A file ingest cannot take (a name that is not a file in the dataset's landing volume, sent before, not parsable, a header that does not match bronze) is refused before bronze, state `refused_at_ingest`: it has a `load_id` and the reason, and no rows (`control.ctl_failures__ingest`).
 _Avoid_: Rejected, flagged
 
 **File failure**:
-A failure of the file as a whole, such as too few rows, with no line to point at (`dw_control.ctl_failures__load`).
+A failure of the file as a whole, such as too few rows, with no line to point at (`control.ctl_failures__load`).

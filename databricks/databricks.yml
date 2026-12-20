@@ -1,0 +1,163 @@
+# the workspace objects of the warehouse, as code: the schemas of an environment's catalog, its landing volumes, the
+# jobs, the web apps and their database (resources/).
+# no table: dbt owns the models, and the DDL creates bronze and ctl_loads (src/setup_warehouse/create_tables/)
+# - deployed from the dev container, from this folder: databricks bundle deploy -t dev (or prod)
+# - not the catalog: the api the bundle calls cannot create one on default storage, only sql or the ui can. the owner
+#   creates it in the ui, once per environment, with its grants
+# - the service principal owns what it deploys. the owner owns the catalog: its grants give the owner access inside
+# - a deploy uploads this folder, the dbt project and the web apps' code (sync), never the rest of the repo
+# - the sign-in comes from the environment, the service principal's, and prod's host too. dev's host is written in
+#   its target: the databricks vs code extension reads it from there only
+bundle:
+  name: data_warehouse
+  # the only engine since cli 1.20.0
+  engine: direct
+
+# each deploy is a new read-only folder, which the jobs then run from: a load keeps the code it started with when a
+# deploy comes in the middle. at most 10 MB and 1000 files
+workspace:
+  sync_mode: immutable
+
+# what a deploy uploads: this folder, the dbt project, which the jobs' dbt tasks run, and the web apps
+# - not the setup steps and the tests, nor the dev container's dbt profile: a dbt task makes its own
+sync:
+  paths:
+    - .
+    - ../data_build_tool
+    - ../python
+  exclude:
+    - README.md
+    - uv.lock
+    - tests
+    - ../data_build_tool/profiles.yml
+    - ../python/tests
+
+# the jobs, the web apps and their database, a file each
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: the environment's catalog, dev or prod, created by the owner in the ui
+  schema_prefix:
+    description: the catalog and the start of its schemas' names, as name_prefix makes them, for the jobs' python and sql
+  warehouse_id:
+    description: the sql warehouse the jobs use, the workspace's only one, found by its name
+    lookup:
+      warehouse: Serverless Starter Warehouse
+  release:
+    description: the version the web apps' home page shows, dev in dev. prod's is the git tag, given to each command
+  # prod's objects are kept by a deploy that would drop them (destroy, or a resource removed from this file)
+  prevent_destroy:
+    description: true in prod
+    default: false
+
+# each target's name_prefix puts the environment in front of every schema and job: dev_bronze and [dev] <name>,
+# prod_bronze and [prod] <name>. the volumes keep their names
+# - dev is in development mode, which wants the deployer's name in the prefix: the service principal dev. anyone
+#   else's deploy is refused
+# - the mode would let a job run 4 at a time: one, as every job here
+targets:
+  dev:
+    default: true
+    mode: development
+    presets:
+      name_prefix: "[dev] "
+      jobs_max_concurrent_runs: 1
+    workspace:
+      host: https://dbc-8b830ee2-a067.cloud.databricks.com
+    variables:
+      catalog: dev
+      schema_prefix: dev.dev
+      release: dev
+  # prod is deployed by github, from a release's tag, as prod's own service principal, and its jobs run as it
+  # - run_as names it, so a deploy by anyone else is refused: with another identity a bundle may hold jobs and
+  #   pipelines only
+  prod:
+    mode: production
+    run_as:
+      service_principal_name: aa8818db-1d3c-4c63-bf82-75712d79be23
+    workspace:
+      host: https://dbc-8b830ee2-a067.cloud.databricks.com
+      root_path: /Workspace/Users/aa8818db-1d3c-4c63-bf82-75712d79be23/.bundle/${bundle.name}/${bundle.target}
+    presets:
+      name_prefix: "[prod] "
+    variables:
+      catalog: prod
+      schema_prefix: prod.prod
+      prevent_destroy: true
+
+resources:
+  # dbt's schemas, under dbt's default names: the target's schema, dev or prod, then the model's. dbt creates one
+  # that is missing, but they are declared here so that a deploy alone gives a complete, empty environment
+  schemas:
+    bronze:
+      name: bronze
+      catalog_name: ${var.catalog}
+      comment: the raw data as it arrived, append only, and staging's views
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+    silver:
+      name: silver
+      catalog_name: ${var.catalog}
+      comment: each dataset's rows that passed their data tests, and the ref views
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+    gold:
+      name: gold
+      catalog_name: ${var.catalog}
+      comment: the data model, for the readers
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+    seeds:
+      name: seeds
+      catalog_name: ${var.catalog}
+      comment: reference data kept by hand, as dbt seeds
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+    control:
+      name: control
+      catalog_name: ${var.catalog}
+      comment: the loads and their states (ctl_loads, append only), and what failed in each
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+    elementary:
+      name: elementary
+      catalog_name: ${var.catalog}
+      comment: elementary's tables, every test result of every run
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+    # the bundle's alone: no dbt model. one volume per dataset, named after it
+    landing:
+      name: landing
+      catalog_name: ${var.catalog}
+      comment: the files to load, one volume per dataset. a file stays where it was put, loaded or refused
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+
+  # a new dataset adds its volume here (docs/datasets/ADDING_A_DATASET.md)
+  volumes:
+    plants_batches:
+      name: plants_batches
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.landing.name}
+      volume_type: MANAGED
+      comment: plants_batches' files, /Volumes/<catalog>/<catalog>_landing/plants_batches/<file_name>
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+    journal_entries:
+      name: journal_entries
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.landing.name}
+      volume_type: MANAGED
+      comment: journal_entries' files, /Volumes/<catalog>/<catalog>_landing/journal_entries/<file_name>
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+    grosens_readings:
+      name: grosens_readings
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.landing.name}
+      volume_type: MANAGED
+      comment: grosens_readings' files, /Volumes/<catalog>/<catalog>_landing/grosens_readings/<file_name>
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}

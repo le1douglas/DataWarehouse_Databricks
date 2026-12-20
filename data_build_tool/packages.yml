@@ -8,5 +8,3 @@ packages:
     version: 0.21.0
   - package: elementary-data/elementary
     version: 0.26.1
-  - package: Snowflake-Labs/dbt_constraints
-    version: 1.0.12

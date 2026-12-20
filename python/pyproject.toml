@@ -1,0 +1,33 @@
+# the web apps' packages, edited by hand. their lock, uv.lock, pins every package: after an edit, run "uv lock" in this
+# folder, then build the images, and commit both files
+# - one lock for every place the web apps run: databricks installs it as the app is deployed (uv sync, which wants these
+#   two files next to the code), the images as they are built (docker/Dockerfile)
+# - no requirements.txt in this folder: databricks would install that one instead, on python 3.11
+[project]
+name = "webapps"
+version = "0"
+# the images' python. ==: databricks takes the newest python a >= allows, for which a package may have no wheel
+requires-python = "==3.14.*"
+dependencies = [
+    "nicegui==3.18.0",
+    # the calls to databricks' rest apis (src/_shared/core/warehouse/databricks_api.py)
+    "requests==2.34.2",
+    # databricks' rest apis: the files of the landing volumes, the load job and its runs, the rooms. it renews its token
+    "databricks-sdk==0.176.0",
+    # the web apps' database, lakebase's postgres (src/_shared/core/database/lakebase.py)
+    # - binary: its own libpq, so neither the images nor databricks need one
+    "psycopg[binary,pool]==3.3.10",
+]
+
+[dependency-groups]
+# the tests' (tests/), in the dev container only. not named dev: uv sync installs that group unless told not to, and
+# databricks is told nothing
+test = [
+    "pytest==9.1.1",
+    "pytest-cov==7.1.0",
+]
+
+[tool.uv]
+# the code runs from src, it is not installed
+package = false
+environments = ["sys_platform == 'linux'"]

@@ -1,1 +1,10 @@
-{}
+{
+  "permissions": {
+    "allow": [
+      "mcp__claude-in-chrome__tabs_context_mcp"
+    ]
+  },
+  "enabledPlugins": {
+    "databricks@claude-plugins-official": true
+  }
+}

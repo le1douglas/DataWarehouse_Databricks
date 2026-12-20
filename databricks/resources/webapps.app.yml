@@ -1,0 +1,47 @@
+# the web apps (python/src), one server for all of them, as a databricks app: webapps-dev or webapps-prod
+# - a deploy of the bundle uploads the code but does not run it. this command runs what was uploaded, and starts the app
+#   when it is stopped, from the dev container, in this folder: databricks bundle run -t dev webapps
+# - free edition stops it 24 hours after that. the same command starts it again
+# - its packages: python/pyproject.toml and python/uv.lock, which databricks installs
+# - it signs in as a service principal of its own, made with it: databricks puts its sign-in and the port in the app's
+#   environment. resources is what that principal may use, but for the catalog: its landing volumes and ref_rooms are
+#   granted by the job setup_warehouse (databricks/src/setup_warehouse/grant_webapps/grant_webapps.sql)
+resources:
+  apps:
+    webapps:
+      name: webapps-${var.catalog}
+      description: the web apps the growers enter data in
+      source_code_path: ../../python
+      config:
+        command: ["python", "src/_shared/main.py"]
+        # the rest of what python/src/_shared/settings.py reads. the local container's are in docker/compose.yaml
+        env:
+          - name: PYTHONPATH
+            value: src
+          - name: PYTHONUNBUFFERED
+            value: "1"
+          - name: TZ
+            value: Europe/Amsterdam
+          - name: RELEASE
+            value: ${var.release}
+          - name: DBT_CATALOG
+            value: ${var.catalog}
+          - name: DATABRICKS_SQL_WAREHOUSE_HTTP_PATH
+            value: /sql/1.0/warehouses/${var.warehouse_id}
+      resources:
+        # a submit starts it, then follows its run
+        - name: load-dataset
+          job:
+            id: ${resources.jobs.load_dataset.id}
+            permission: CAN_MANAGE_RUN
+        # the query of the rooms
+        - name: warehouse
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE
+        # the drafts and the settings, in the environment's project (webapps.database.yml)
+        - name: database
+          postgres:
+            branch: ${resources.postgres_projects.webapps_database.name}/branches/main
+            database: ${resources.postgres_projects.webapps_database.name}/branches/main/databases/databricks-postgres
+            permission: CAN_CONNECT_AND_CREATE

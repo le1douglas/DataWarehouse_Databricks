@@ -1,35 +1,42 @@
 models:
   - name: dim_plants_batches
-    description: The plants batches, one row per pp_number, with a key to its room and its planned timeline.
-    # keys, constraints when their tests pass in a build:
-    # - primary key: pp_number
-    # - row_id unique, to trace a row back to silver
-    data_tests:
-      - dbt_constraints.primary_key:
-          arguments:
-            column_names: [pp_number]
+    description: The plants batches, one row per pp_number, with its room and its planned timeline.
+    # keys, declared in the catalog for the readers, not enforced: staging's tests guard them
+    # - primary key: pp_number, silver's unique_key
+    # - no foreign key on room: a star schema, dimensions point at nothing. a key to dim_rooms gave the daily sheet
+    #   two routes to dim_rooms, and power bi turned its relationship to this table off. room stays a column, with
+    #   a relationships test to dim_rooms in the key's place: a room removed from seed_rooms while a batch names it
+    #   fails the build. the model's left join keeps the batch, so the test reports it
+    # - row_id is unique, from bronze, but not declared: databricks' unique constraint is not one dbt declares
+    constraints:
+      - type: primary_key
+        name: dim_plants_batches_pk
+        columns: [pp_number]
     columns:
       - name: row_id
-        data_type: uuid
+        data_type: string
         description: The key assigned by bronze when the plants batch was received, to trace it back to silver.
-        data_tests:
-          - dbt_constraints.unique_key
       - name: pp_number
-        data_type: text
+        data_type: string
         description: What the grower calls the plants batch, PP- and six digits, such as PP-000366.
+        constraints:
+          - type: not_null
       - name: room
-        data_type: text
+        data_type: string
         description: The flowering room the plants batch is grown in.
         data_tests:
-          - dbt_constraints.foreign_key:
+          - elementary.relationships_with_context:
               arguments:
-                pk_table_name: ref('dim_rooms')
-                pk_column_name: room
+                to: ref('dim_rooms')
+                field: room
+              config:
+                meta:
+                  description: room is not in dim_rooms, removed from seed_rooms while a plants batch names it
       - name: room_time
-        data_type: text
+        data_type: string
         description: The part of the day the room is measured in, taken from dim_rooms.
       - name: strain
-        data_type: text
+        data_type: string
         description: The variety of the plants.
       - name: date_veg_start
         data_type: date
@@ -41,5 +48,5 @@ models:
         data_type: date
         description: The planned end of the flowering stage.
       - name: plants_number
-        data_type: integer
+        data_type: int
         description: How many plants the batch has.

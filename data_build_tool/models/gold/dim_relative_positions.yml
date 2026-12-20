@@ -3,20 +3,24 @@ models:
     description: >-
       Where on the bench a journal entry was measured: one row per combination of a depth, a horizontal and a vertical
       value. Published from ref_relative_positions: add or change a value in seed_relative_position_values.csv, not here.
-    # publishes ref_relative_positions: its data tests are there. the key below becomes a constraint
-    # when its test passes in a build
+    # publishes ref_relative_positions: its data tests are there. its primary key is declared
+    # in the catalog for the readers, not enforced
+    constraints:
+      - type: primary_key
+        name: dim_relative_positions_pk
+        columns: [relative_position]
     columns:
       - name: relative_position
-        data_type: text
+        data_type: string
         description: "The key: depth, horizontal and vertical joined by _, such as front_left_up."
-        data_tests:
-          - dbt_constraints.primary_key
+        constraints:
+          - type: not_null
       - name: depth
-        data_type: text
+        data_type: string
         description: front or back.
       - name: horizontal
-        data_type: text
+        data_type: string
         description: left or right.
       - name: vertical
-        data_type: text
+        data_type: string
         description: up or down.

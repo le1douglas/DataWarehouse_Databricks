@@ -5,28 +5,32 @@ models:
       flattened so the attributes of the room and of the relative position are columns here. Published from
       ref_absolute_positions: change a room or its benches_total in seed_rooms.csv, a relative position value in
       seed_relative_position_values.csv, not here.
-    # publishes ref_absolute_positions: its data tests are there. the key below becomes a constraint
-    # when its test passes in a build
+    # publishes ref_absolute_positions: its data tests are there. its primary key is declared
+    # in the catalog for the readers, not enforced
+    constraints:
+      - type: primary_key
+        name: dim_absolute_positions_pk
+        columns: [absolute_position]
     columns:
       - name: absolute_position
-        data_type: text
+        data_type: string
         description: "The key: room, bench and relative position joined by _, such as 1.30_4_front_left_up."
-        data_tests:
-          - dbt_constraints.primary_key
+        constraints:
+          - type: not_null
       - name: room
-        data_type: text
+        data_type: string
         description: The room, as text so 1.30 keeps its zero.
       - name: floor_number
-        data_type: integer
+        data_type: int
       - name: bench
-        data_type: integer
+        data_type: int
         description: The bench in the room, from 1 to the benches_total of the room.
       - name: depth
-        data_type: text
+        data_type: string
         description: front or back.
       - name: horizontal
-        data_type: text
+        data_type: string
         description: left or right.
       - name: vertical
-        data_type: text
+        data_type: string
         description: up or down.

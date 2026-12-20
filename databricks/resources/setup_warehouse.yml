@@ -1,0 +1,160 @@
+# the two jobs that make the warehouse's relations, in one file as the reset ends with setup's own tasks
+# - both start with a guard: they fail while a run of load_dataset is queued or running. nothing stops a load started
+#   after it, or the two jobs from meeting: one at a time, by hand
+# - started by hand from the dev container, in this folder: databricks bundle run -t dev setup_warehouse
+resources:
+  jobs:
+    # every relation of the warehouse: run after a new catalog's first deploy, and after a seed or a model changes
+    # - silver and gold are created empty, or keep what they hold. it also brings the daily sheet up to today
+    setup_warehouse:
+      name: setup_warehouse
+      max_concurrent_runs: 1
+      queue:
+        enabled: true
+      # a person waits for the result
+      performance_target: PERFORMANCE_OPTIMIZED
+
+      # the versions are load_dataset.job.yml's: they move together
+      environments: &environments
+        - environment_key: python
+          spec:
+            environment_version: "6"
+            dependencies:
+              - databricks-sdk==0.178.0
+              - psycopg[binary]==3.3.10
+        - environment_key: dbt
+          spec:
+            environment_version: "6"
+            dependencies:
+              - dbt==2.0.20
+
+      tasks:
+        - &refuse_during_load
+          task_key: refuse_during_load
+          environment_key: python
+          max_retries: 0
+          disable_auto_optimization: true
+          spark_python_task:
+            python_file: ../src/setup_warehouse/refuse_during_load/refuse_during_load.py
+            parameters:
+              - --load-job-id
+              - ${resources.jobs.load_dataset.id}
+
+        # the web apps' tables, in their own database, not the warehouse. not in the reset, which
+        # only empties them
+        - task_key: create_webapps_tables
+          depends_on:
+            - task_key: refuse_during_load
+          environment_key: python
+          max_retries: 0
+          disable_auto_optimization: true
+          spark_python_task:
+            python_file: ../src/setup_warehouse/create_webapps_tables/create_webapps_tables.py
+            parameters:
+              - --database-branch
+              - ${resources.postgres_projects.webapps_database.name}/branches/main
+              - --webapps-principal
+              - ${resources.apps.webapps.service_principal_client_id}
+
+        # the tables python writes and dbt does not create, bronze's and ctl_loads, if they do not exist
+        - &create_tables
+          task_key: create_tables
+          depends_on:
+            - task_key: refuse_during_load
+          max_retries: 0
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/setup_warehouse/create_tables/create_tables.sql
+            parameters:
+              schema_prefix: ${var.schema_prefix}
+
+        # the seeds, every model and elementary's tables, without the data tests of a load (data_build_tool/selectors.yml)
+        - &setup_build
+          task_key: setup_build
+          depends_on:
+            - task_key: create_tables
+          environment_key: dbt
+          max_retries: 0
+          disable_auto_optimization: true
+          dbt_task:
+            project_directory: ../../data_build_tool
+            warehouse_id: ${var.warehouse_id}
+            catalog: ${var.catalog}
+            # the start of every schema's name, the environment's, as the catalog is
+            schema: ${var.catalog}
+            commands:
+              - dbt deps
+              - dbt build --selector setup
+
+        # the web apps' part of the catalog: the landing volumes they write, and the rooms
+        - &grant_webapps
+          task_key: grant_webapps
+          depends_on:
+            - task_key: setup_build
+          max_retries: 0
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/setup_warehouse/grant_webapps/grant_webapps.sql
+            parameters:
+              catalog: ${var.catalog}
+              schema_prefix: ${var.schema_prefix}
+              webapps_principal: ${resources.apps.webapps.service_principal_client_id}
+
+# dev's alone: prod has no such job
+targets:
+  dev:
+    resources:
+      jobs:
+        # the warehouse back to new, empty and set up
+        # - everything in dev's tables is lost, bronze and ctl_loads too, every file of the landing volumes, and the
+        #   web apps' drafts. their settings stay
+        reset_database:
+          name: reset_database
+          max_concurrent_runs: 1
+          queue:
+            enabled: true
+          performance_target: PERFORMANCE_OPTIMIZED
+          environments: *environments
+          tasks:
+            - *refuse_during_load
+            # before the drops: a failure here leaves the tables as they were
+            - task_key: delete_landing_files
+              depends_on:
+                - task_key: refuse_during_load
+              environment_key: python
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../src/reset_database/delete_landing_files/delete_landing_files.py
+                parameters:
+                  - --schema-prefix
+                  - ${var.schema_prefix}
+            # after the landing files: an open page makes a missing draft again from today's file
+            - task_key: empty_webapps_tables
+              depends_on:
+                - task_key: delete_landing_files
+              environment_key: python
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../src/reset_database/empty_webapps_tables/empty_webapps_tables.py
+                parameters:
+                  - --database-branch
+                  - ${resources.postgres_projects.webapps_database.name}/branches/main
+            - task_key: drop_relations
+              depends_on:
+                - task_key: empty_webapps_tables
+              max_retries: 0
+              sql_task:
+                warehouse_id: ${var.warehouse_id}
+                file:
+                  path: ../src/reset_database/drop_relations/drop_relations.sql
+                parameters:
+                  schema_prefix: ${var.schema_prefix}
+            - <<: *create_tables
+              depends_on:
+                - task_key: drop_relations
+            - *setup_build
+            - *grant_webapps

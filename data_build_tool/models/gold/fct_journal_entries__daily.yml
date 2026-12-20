@@ -3,152 +3,181 @@ models:
     description: >-
       The journal entries as the growers' daily sheet, one row per flowering room per day from the first measured day
       to the day of the build, empty when the room was not measured that day: the drip (up) and the drain (down) of the left and the right side, and
-      the drain per plant and as a percentage of the drip.
-    # keys, constraints when their tests pass in a build:
-    # - the primary key also fails the build when a room has two batches on one day
-    # - two readings of one position on one local day are refused in staging
-    data_tests:
-      - dbt_constraints.primary_key:
-          arguments:
-            column_names: [room, local_date]
+      the drain per plant and as a percentage of the drip, and the GroSens readings of each side.
+    # keys, declared in the catalog for the readers, not enforced: staging's tests guard them, and a relationships
+    # test on each foreign key catches a seed row removed after the load (docs/CODING_STANDARDS.md)
+    # - primary key: room and local_date. two readings of one position on one local day are refused in staging. a
+    #   room with two batches on one day would repeat the row: nothing catches it, as the key is not enforced
+    # - foreign keys: room and pp_number, to their dims. a day without a flowering batch has no pp_number
+    constraints:
+      - type: primary_key
+        name: fct_journal_entries__daily_pk
+        columns: [room, local_date]
+      - type: foreign_key
+        name: fct_journal_entries__daily_room_fk
+        columns: [room]
+        to: ref('dim_rooms')
+        to_columns: [room]
+      - type: foreign_key
+        name: fct_journal_entries__daily_pp_number_fk
+        columns: [pp_number]
+        to: ref('dim_plants_batches')
+        to_columns: [pp_number]
     columns:
       - name: room
-        data_type: text
+        data_type: string
         description: The room.
+        constraints:
+          - type: not_null
         data_tests:
-          - dbt_constraints.foreign_key:
+          - elementary.relationships_with_context:
               arguments:
-                pk_table_name: ref('dim_rooms')
-                pk_column_name: room
+                to: ref('dim_rooms')
+                field: room
+              config:
+                meta:
+                  description: room is not in dim_rooms
       - name: room_time
-        data_type: text
+        data_type: string
         description: The part of the day the room is measured in, morning, afternoon or all_day.
       - name: strain
-        data_type: text
+        data_type: string
         description: The variety of the plants of the batch, null when there is none.
       - name: pp_number
-        data_type: text
+        data_type: string
         description: The plants batch flowering in the room on that day, null when there is none.
         data_tests:
-          # null when no batch is flowering: only the rows that have one are checked
-          - dbt_constraints.foreign_key:
+          - elementary.relationships_with_context:
               arguments:
-                pk_table_name: ref('dim_plants_batches')
-                pk_column_name: pp_number
+                to: ref('dim_plants_batches')
+                field: pp_number
+              config:
+                meta:
+                  description: pp_number is not in dim_plants_batches
       - name: local_date
         data_type: date
         description: The day of the measurements, in Europe/Amsterdam.
+        constraints:
+          - type: not_null
       - name: iso_year
-        data_type: integer
+        data_type: int
         description: The ISO year of the day's week, the year of its Thursday, so 29 December 2025 is in 2026.
       - name: iso_week
-        data_type: integer
+        data_type: int
         description: The ISO week of the day, Monday to Sunday, 1 to 53.
-      - name: left_grosens_ec_low
-        data_type: text
-        description: The lowest ec of the GroSens sensor, left side. WIP until its data arrives.
-      - name: left_grosens_ec_high
-        data_type: text
-        description: The highest ec of the GroSens sensor, left side. WIP until its data arrives.
-      - name: left_grosens_wc_low
-        data_type: text
-        description: The lowest water content of the GroSens sensor, left side. WIP until its data arrives.
-      - name: left_grosens_wc_high
-        data_type: text
-        description: The highest water content of the GroSens sensor, left side. WIP until its data arrives.
+      - name: left_grosens_ec_min
+        data_type: decimal(4,2)
+        description: The day's lowest EC in mS/cm of the GroSens sensors, left side (fct_grosens_readings). Null when not
+                    typed.
+      - name: left_grosens_ec_max
+        data_type: decimal(4,2)
+        description: The day's highest EC in mS/cm of the GroSens sensors, left side (fct_grosens_readings). Null when not
+                    typed.
+      - name: left_grosens_wc_min
+        data_type: decimal(4,2)
+        description: The day's lowest water content in % of the GroSens sensors, left side (fct_grosens_readings). Null when not
+                    typed.
+      - name: left_grosens_wc_max
+        data_type: decimal(4,2)
+        description: The day's highest water content in % of the GroSens sensors, left side (fct_grosens_readings). Null when not
+                    typed.
       - name: left_drip_ph
-        data_type: numeric(4,2)
+        data_type: decimal(4,2)
         description: The ph of the drip of one plant, left side.
       - name: left_drip_ec
-        data_type: numeric(4,2)
+        data_type: decimal(4,2)
         description: The ec of the drip of one plant, left side.
       - name: left_drip_ml
-        data_type: integer
+        data_type: int
         description: The drip of one plant, left side.
       - name: left_drip_remarks
-        data_type: text
+        data_type: string
         description: The user's own comment on the reading of the drip, left side, such as no runoff. Usually null.
       - name: left_drip_reading_status
-        data_type: text
+        data_type: string
         description: >-
           The status of the reading of the drip, left side: measured, unreliable, skipped, or missing when there is no
           reading that day.
       - name: left_drain_ph
-        data_type: numeric(4,2)
+        data_type: decimal(4,2)
         description: The ph of the drain of 3 plants, left side.
       - name: left_drain_ec
-        data_type: numeric(4,2)
+        data_type: decimal(4,2)
         description: The ec of the drain of 3 plants, left side.
       - name: left_drain_ml
-        data_type: integer
+        data_type: int
         description: The drain of 3 plants, left side.
       - name: left_drain_remarks
-        data_type: text
+        data_type: string
         description: The user's own comment on the reading of the drain, left side, such as no runoff. Usually null.
       - name: left_drain_reading_status
-        data_type: text
+        data_type: string
         description: >-
           The status of the reading of the drain, left side: measured, unreliable, skipped, or missing when there is no
           reading that day.
       - name: left_drain_ml_per_plant
-        data_type: integer
+        data_type: int
         description: left_drain_ml / 3, rounded to whole ml.
       - name: left_drain_percentage
-        data_type: numeric(12,3)
+        data_type: decimal(12,3)
         description: >-
           The drain per plant as a percentage of the drip, as a fraction (0.174 is 17.4 %), rounded to 0.1 %. Null when
           the drip is missing or 0.
-      - name: right_grosens_ec_low
-        data_type: text
-        description: The lowest ec of the GroSens sensor, right side. WIP until its data arrives.
-      - name: right_grosens_ec_high
-        data_type: text
-        description: The highest ec of the GroSens sensor, right side. WIP until its data arrives.
-      - name: right_grosens_wc_low
-        data_type: text
-        description: The lowest water content of the GroSens sensor, right side. WIP until its data arrives.
-      - name: right_grosens_wc_high
-        data_type: text
-        description: The highest water content of the GroSens sensor, right side. WIP until its data arrives.
+      - name: right_grosens_ec_min
+        data_type: decimal(4,2)
+        description: The day's lowest EC in mS/cm of the GroSens sensors, right side (fct_grosens_readings). Null when not
+                    typed.
+      - name: right_grosens_ec_max
+        data_type: decimal(4,2)
+        description: The day's highest EC in mS/cm of the GroSens sensors, right side (fct_grosens_readings). Null when not
+                    typed.
+      - name: right_grosens_wc_min
+        data_type: decimal(4,2)
+        description: The day's lowest water content in % of the GroSens sensors, right side (fct_grosens_readings). Null when not
+                    typed.
+      - name: right_grosens_wc_max
+        data_type: decimal(4,2)
+        description: The day's highest water content in % of the GroSens sensors, right side (fct_grosens_readings). Null when not
+                    typed.
       - name: right_drip_ph
-        data_type: numeric(4,2)
+        data_type: decimal(4,2)
         description: The ph of the drip of one plant, right side.
       - name: right_drip_ec
-        data_type: numeric(4,2)
+        data_type: decimal(4,2)
         description: The ec of the drip of one plant, right side.
       - name: right_drip_ml
-        data_type: integer
+        data_type: int
         description: The drip of one plant, right side.
       - name: right_drip_remarks
-        data_type: text
+        data_type: string
         description: The user's own comment on the reading of the drip, right side, such as no runoff. Usually null.
       - name: right_drip_reading_status
-        data_type: text
+        data_type: string
         description: >-
           The status of the reading of the drip, right side: measured, unreliable, skipped, or missing when there is no
           reading that day.
       - name: right_drain_ph
-        data_type: numeric(4,2)
+        data_type: decimal(4,2)
         description: The ph of the drain of 3 plants, right side.
       - name: right_drain_ec
-        data_type: numeric(4,2)
+        data_type: decimal(4,2)
         description: The ec of the drain of 3 plants, right side.
       - name: right_drain_ml
-        data_type: integer
+        data_type: int
         description: The drain of 3 plants, right side.
       - name: right_drain_remarks
-        data_type: text
+        data_type: string
         description: The user's own comment on the reading of the drain, right side, such as no runoff. Usually null.
       - name: right_drain_reading_status
-        data_type: text
+        data_type: string
         description: >-
           The status of the reading of the drain, right side: measured, unreliable, skipped, or missing when there is no
           reading that day.
       - name: right_drain_ml_per_plant
-        data_type: integer
+        data_type: int
         description: right_drain_ml / 3, rounded to whole ml.
       - name: right_drain_percentage
-        data_type: numeric(12,3)
+        data_type: decimal(12,3)
         description: >-
           The drain per plant as a percentage of the drip, as a fraction (0.174 is 17.4 %), rounded to 0.1 %. Null when
           the drip is missing or 0.

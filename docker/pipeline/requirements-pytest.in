@@ -1,6 +1,0 @@
-# edited by hand. one lock per venv it goes into, each compiled by uv against that venv's lock, the command in its
-# header: requirements-pytest-airflow.txt, requirements-pytest-webapps.txt
-# installed into the webapps and airflow venvs, not the tools one: pytest imports the code it tests
-# - dev stage only: the runtime image has no pytest
-pytest==9.1.1
-pytest-cov==7.1.0

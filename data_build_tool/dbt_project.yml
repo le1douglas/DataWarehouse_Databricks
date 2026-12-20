@@ -4,25 +4,19 @@ version: '1.0.0'
 profile: 'data_build_tool'
 
 vars:
-  # appended in staging to a datetime sent without a zone
-  # - TZ is set once, in docker/compose.yaml
-  # - no default: without TZ dbt stops instead of guessing
-  timezone: "{{ env_var('TZ') }}"
+  # the data's zone: gold's today is its day (fct_journal_entries__daily). never appended to a datetime: one sent
+  # without a zone is refused (macros/cast_select.sql)
+  # - TZ is set in docker/compose.yaml. the default is for a job, where nothing sets it
+  timezone: "{{ env_var('TZ', 'Europe/Amsterdam') }}"
   # failing rows elementary stores per data test: all of them, not the default 5
   test_sample_row_count: -1
-  # on in every dbt run, the package's default, set here so it shows
-  # - before a build: drops the keys of each gold table it rebuilds, and the foreign keys pointing at it
-  # - after it: adds the key of each test that ran in that build, passed and is missing
-  # - a failed publish leaves keys missing: load_dataset's restore_keys adds them back
-  # - nothing in the pipeline relies on the keys: they exist for OpenMetadata, Excel and Power BI
-  dbt_constraints_enabled: true
-  # a value the source did not take on purpose. the same as NOT_AVAILABLE in
-  # python/src/webapps/core/journal_entry/journal_entry_csv.py
+  # a value the source did not take on purpose: null from staging on (cast_select). the same as NOT_AVAILABLE in
+  # python/src/_shared/core/work_in_progress_csv.py
   not_available: "n.a"
-  # the load metadata columns (docs/GLOSSARY.md): every bronze table inherits them, the source never sends them
-  # - the same list as dw_bronze.brnz_load_metadata_columns (postgres/01_create_schemas_and_tables.sql) and
-  #   LOAD_METADATA_COLUMNS (airflow/dags/utils/database.py)
-  load_metadata_columns: ["row_id", "load_id", "load_record_number"]
+  # the load metadata columns (docs/GLOSSARY.md): every bronze table declares them, the source never sends them
+  # - the same list as bronze's ddl (databricks/src/setup_warehouse/create_tables/create_tables.sql) and
+  #   LOAD_METADATA_COLUMNS (databricks/src/load_dataset/ingest/ingest_file.py)
+  load_metadata_columns: ["row_id", "load_id"]
   # below this many ml the probe can be dry: a journal entry may then have no ec, ph and temperature
   # (reading_status unreliable)
   unreliable_reading_max_ml: 300
@@ -33,14 +27,14 @@ test-paths: ["tests"]
 seed-paths: ["seeds"]
 macro-paths: ["macros"]
 
-# every image has the packages at DBT_PACKAGES_INSTALL_PATH (docker/Dockerfile), dev's too: a change to
-# packages.yml needs an image build
+# the dev image has the packages at DBT_PACKAGES_INSTALL_PATH (docker/Dockerfile): a change to packages.yml needs an
+# image build
 packages-install-path: "{{ env_var('DBT_PACKAGES_INSTALL_PATH', 'dbt_packages') }}"
 
-# the interactive target only, never another role's folder, nor the image's packages
+# dbt's target only, never the image's packages
 # - outside the project, so dbt clean needs --no-clean-project-files-only
 clean-targets:
-  - "{{ env_var('DBT_TARGET_PATH', 'target') }}"
+  - "{{ env_var('DBT_ENGINE_TARGET_PATH', 'target') }}"
 
 models:
   data_build_tool:
@@ -54,13 +48,14 @@ models:
       # - full_refresh off: staging holds one load at most, so a rebuild would lose every published one. only a
       #   --full-refresh by hand would do it, unsupported: kept as a cheap guard against an irreversible loss
       # - no contract: the types come from staging, and on_schema_change fails the build when they change
+      # - merge on unique_key: databricks' default. each key of the load matches at most one row of silver, as audit's
+      #   tests make the keys unique within a load
+      # - no index: databricks has none. liquid clustering on the key only if a merge turns out slow
       +materialized: incremental
-      +incremental_strategy: delete+insert
+      +incremental_strategy: merge
       +on_schema_change: fail
       +full_refresh: false
       # no constraints: every rule is a data test on staging, and nothing writes to silver outside dbt build
-      +post-hook:
-        - "{{ unique_key_index() }}"
       +schema: silver
     ref:
       +materialized: view  # always equal to the seeds
@@ -81,14 +76,14 @@ models:
     +schema: elementary
 
 # reference data kept by hand, with no yml: dbt infers every type
-# - room is text: 1.30 inferred as a number would become 1.3
+# - room is a string: 1.30 inferred as a number would become 1.3
 # - a seed without room logs a warning that the override is ignored
 # - full_refresh on: every build drops and creates each seed, so a changed type needs nothing by hand
 #   - only the setup build builds seeds. the drop cascades to the ref_ views, which it builds again right after
 seeds:
   data_build_tool:
     +schema: seeds
-    +column_types: {room: text}
+    +column_types: {room: string}
     +full_refresh: true
 
 # a data test that only warns sets severity: warn in its own config, with a comment saying why

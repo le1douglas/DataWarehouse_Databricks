@@ -1,14 +1,31 @@
-# config of the dev tools only: every version is in docker/<image>/requirements-<venv>.txt
+# config of the dev tools only: every version is in docker/pipeline/requirements-<venv>.txt, the web apps' in python/uv.lock
 
 [tool.pytest.ini_options]
 testpaths = ["python/tests"]
+# the databricks jobs' tests run in their own venv: /opt/venvs/databricks/bin/python -m pytest databricks/tests
+# - a job's script imports the modules of its own folder by name
+pythonpath = [
+    "databricks/src/load_dataset/ingest",
+    "databricks/src/load_dataset/report_failures",
+    "databricks/src/reset_database/delete_landing_files",
+    "databricks/src/reset_database/empty_webapps_tables",
+    "databricks/src/setup_warehouse/create_webapps_tables",
+]
 
-# the dbt sql is linted and formatted by sqlfluff, configured in .sqlfluff
+# the dbt sql is linted and formatted by dbt lint and dbt format, configured in data_build_tool/.sqlfluff
 
 # lint:   ruff check        (add --fix to apply the safe fixes)
 # format: ruff format       (add --diff to only see what would change)
 [tool.ruff]
-src = ["python/src", "python/tests"]
+src = [
+    "python/src",
+    "python/tests",
+    "databricks/src/load_dataset/ingest",
+    "databricks/src/load_dataset/report_failures",
+    "databricks/src/reset_database/delete_landing_files",
+    "databricks/src/reset_database/empty_webapps_tables",
+    "databricks/src/setup_warehouse/create_webapps_tables",
+]
 line-length = 120
 
 [tool.ruff.lint]
@@ -17,10 +34,11 @@ line-length = 120
 select = ["E", "W", "F", "I", "TID251"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-# the web apps' behaviour, in core/, is kept apart from how it is shown: NiceGUI anywhere but core/
+# the web apps' behaviour, in _shared/core/ and each app's core/, is kept apart from how it is shown: NiceGUI
+# anywhere but those
 # (per-file-ignores)
 "nicegui".msg = "no NiceGUI in the web apps' core/: keep it free of the UI"
 
 [tool.ruff.lint.per-file-ignores]
 # !: every file but these
-"!python/src/webapps/core/**" = ["TID251"]
+"!python/src/*/core/**" = ["TID251"]
