@@ -27,7 +27,7 @@ class WalkSettings:
     assigned_stage: str
     room_time: str
     benches: tuple[str, ...]
-    # as the csv writes them
+    # as the draft writes them
     spots: tuple[str, ...]
 
 

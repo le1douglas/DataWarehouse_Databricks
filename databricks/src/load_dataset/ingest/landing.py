@@ -1,8 +1,8 @@
 # the landing volumes: where a file to load is put, one volume per dataset, in the environment's catalog
 # - /Volumes/<catalog>/<catalog>_landing/<dataset>/<file_name>, declared by the bundle (databricks/databricks.yml)
-# - a file is put there by a person, or by a webapp's Submit, which overwrites the file of the same name: a draft
-#   submitted again the same day. a load never moves or deletes one, loaded or refused: only dev's
-#   reset_database does
+# - a file is put there by a person, such as the plants batches': a web app's Submit sends its walk from the web apps'
+#   database instead (ingest_lakebase). a load never moves or deletes one, loaded or refused: only dev's reset_database
+#   does
 import re
 
 from databricks.sdk import WorkspaceClient

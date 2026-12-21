@@ -1,5 +1,5 @@
 """The web apps' own database, Lakebase's Postgres: the one place a statement is sent from. What is kept there is
-drafts.py's and saved_settings.py's; the warehouse is another database (core/warehouse/databricks_api.py).
+walk_rows.py's and saved_settings.py's; the warehouse is another database (core/warehouse/databricks_api.py).
 
 - sync: a call blocks the event loop until its answer, a few ms from an app in Databricks, about 30 ms from a local one.
   So never on a timer or in a binding, which would also keep the database awake
@@ -13,6 +13,7 @@ from functools import cache
 from typing import Any
 
 import psycopg
+from psycopg import sql
 from psycopg_pool import ConnectionPool
 
 from _shared.core.warehouse.databricks_api import DatabricksApiError, make_database_login
@@ -24,11 +25,15 @@ IDLE_SECONDS = 120
 CONNECT_TIMEOUT = 15
 
 
+# a statement: text with %s for each parameter, or composed with psycopg's sql, for names that cannot be parameters
+type Statement = str | sql.Composable
+
+
 class DatabaseError(RuntimeError):
     """The database could not be reached, or refused the statement: its message says why."""
 
 
-def execute(statement: str, parameters: tuple[Any, ...] = ()) -> list[tuple[Any, ...]]:
+def execute(statement: Statement, parameters: tuple[Any, ...] = ()) -> list[tuple[Any, ...]]:
     """Runs one statement, committed as it ends, and returns its rows, none for one that returns none.
 
     - run again once when the connection is lost, such as one the database closed as it went to sleep. It may have run
@@ -43,10 +48,30 @@ def execute(statement: str, parameters: tuple[Any, ...] = ()) -> list[tuple[Any,
         raise DatabaseError(str(error)) from error
 
 
-def _run(statement: str, parameters: tuple[Any, ...]) -> list[tuple[Any, ...]]:
+def execute_together(statements: list[tuple[Statement, tuple[Any, ...]]]) -> None:
+    """Runs the statements in one transaction, committed as the last ends: all of them or none.
+
+    - run again once, from the first, when the connection is lost: so only statements that may run twice
+    """
+    try:
+        try:
+            _run_together(statements)
+        except psycopg.OperationalError:
+            _run_together(statements)
+    except (psycopg.Error, DatabricksApiError) as error:
+        raise DatabaseError(str(error)) from error
+
+
+def _run(statement: Statement, parameters: tuple[Any, ...]) -> list[tuple[Any, ...]]:
     with _get_pool().connection() as connection:
         cursor = connection.execute(statement, parameters)
         return cursor.fetchall() if cursor.description else []
+
+
+def _run_together(statements: list[tuple[Statement, tuple[Any, ...]]]) -> None:
+    with _get_pool().connection() as connection, connection.transaction():
+        for statement, parameters in statements:
+            connection.execute(statement, parameters)
 
 
 @cache

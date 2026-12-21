@@ -12,7 +12,7 @@
 -- the data as the source sent it:
 -- - all strings and nullable: every rule is a dbt data test, which reports the row instead of failing the insert
 -- - first the load metadata columns (docs/GLOSSARY.md), which every bronze table declares and the source never sends:
---   the same list as LOAD_METADATA_COLUMNS (databricks/src/load_dataset/ingest/ingest_file.py) and the
+--   the same list as LOAD_METADATA_COLUMNS (databricks/src/load_dataset/ingest/ingest_delivery.py) and the
 --   load_metadata_columns var (data_build_tool/dbt_project.yml). ctl_failures__rows reads them from every brnz_
 --   table, found by its name
 -- - then the dataset's columns, the ones its source sends. a dataset a web app writes: reading_status the first of

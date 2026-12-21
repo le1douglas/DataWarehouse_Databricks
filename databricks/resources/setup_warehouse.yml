@@ -87,7 +87,7 @@ resources:
               - dbt deps
               - dbt build --selector setup
 
-        # the web apps' part of the catalog: the landing volumes they write, and the rooms
+        # the web apps' part of the catalog: the rooms
         - &grant_webapps
           task_key: grant_webapps
           depends_on:
@@ -109,7 +109,7 @@ targets:
       jobs:
         # the warehouse back to new, empty and set up
         # - everything in dev's tables is lost, bronze and ctl_loads too, every file of the landing volumes, and the
-        #   web apps' drafts. their settings stay
+        #   web apps' walks. their settings stay
         reset_database:
           name: reset_database
           max_concurrent_runs: 1
@@ -131,7 +131,7 @@ targets:
                 parameters:
                   - --schema-prefix
                   - ${var.schema_prefix}
-            # after the landing files: an open page makes a missing draft again from today's file
+            # the walks' rows: an open page makes its walk new, today's
             - task_key: empty_webapps_tables
               depends_on:
                 - task_key: delete_landing_files

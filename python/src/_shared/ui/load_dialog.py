@@ -1,6 +1,6 @@
-"""The load dialog of a page that submits a file: over the page from the click on Submit, while Databricks is asked
-whether today's file is there, the question when it is, then each step of the load as it goes, and, when the load is
-published, its end."""
+"""The load dialog of a page that submits a draft: over the page from the click on Submit, while Databricks is asked
+for the draft's latest load, the question whether to overwrite, then each step of the load as it goes, and, when the
+load is published, its end."""
 
 import asyncio
 from collections.abc import Callable
@@ -22,12 +22,12 @@ _STATUS_ICONS = {
 
 
 class LoadDialog(ui.dialog):
-    """The file being submitted, then the steps of its load, open from the click on Submit, opened by the page.
+    """The draft being submitted, then the steps of its load, open from the click on Submit, opened by the page.
 
     - persistent: Escape and a click outside do not close it, so nothing is edited or submitted while it is open
-    - one for the page, opened again with another file each time
-    - first a spinner while Databricks is asked (show_checking), then, when today's file is there, the question with
-      Cancel and the answer (ask). Submit stopped, by Cancel or an error: closed by the page
+    - one for the page, opened again each time, with what is submitted in words, such as morning of 21 December 2026
+    - first a spinner while Databricks is asked (show_checking), then the question with Cancel and its two answers
+      (ask). Submit stopped, by Cancel or an error: closed by the page
     - the steps given by the page's SubmitFlow at each look at the run, drawn again only when they changed
     - a load not published: closed by the page, which shows why
     - a published one: stays open with Upload successful, its replaced rows when there are any, and Done (on_done):
@@ -37,21 +37,22 @@ class LoadDialog(ui.dialog):
     def __init__(self, on_done: Callable[[], None]) -> None:
         super().__init__()
         self.props("persistent")
-        self._file_name = ""
+        self._submitted = ""
         self._steps: tuple[LoadStep, ...] = ()
-        # the answer to the question asked: a future of its own each time it is asked
-        self._answer: asyncio.Future[bool] | None = None
+        # the answer to the question asked, None for Cancel: a future of its own each time it is asked
+        self._answer: asyncio.Future[bool | None] | None = None
         with self, ui.card():
             self._message = ui.label().classes("text-lg")
             with ui.row().classes("items-center no-wrap") as self._checking_box:
                 ui.spinner(size="1.5em")
-                ui.label("Checking today's submission")
+                ui.label("Checking the latest submission")
             with ui.column().classes("w-full") as self._question_box:
                 self._question = ui.label()
-                ui.label("This action cannot be undone").classes("text-caption text-grey-7")
+                self._note = ui.label().classes("text-caption text-grey-7")
                 with ui.row().classes("w-full justify-end"):
-                    ui.button("Cancel", on_click=lambda: self._give_answer(False)).props("flat")
-                    self._answer_button = ui.button(color="negative", on_click=lambda: self._give_answer(True))
+                    ui.button("Cancel", on_click=lambda: self._give_answer(None)).props("flat")
+                    self._no_button = ui.button(on_click=lambda: self._give_answer(False)).props("outline")
+                    self._yes_button = ui.button(color="negative", on_click=lambda: self._give_answer(True))
             self._wait_note = ui.label("this may take a few minutes").classes("text-grey")
             self._draw_steps()
             with ui.column().classes("w-full") as self._published_box:
@@ -60,22 +61,23 @@ class LoadDialog(ui.dialog):
                 with ui.row().classes("w-full justify-end"):
                     ui.button("Done", icon="done", on_click=on_done).props("autofocus")
 
-    def show_checking(self, file_name: str) -> None:
-        """Opens with the file's name and a spinner, while Submit asks Databricks, before any step of a load."""
-        self._show_file(file_name)
+    def show_checking(self, submitted: str) -> None:
+        """Opens with what is submitted and a spinner, while Submit asks Databricks, before any step of a load."""
+        self._show_submitted(submitted)
         self._checking_box.set_visibility(True)
         self._wait_note.set_visibility(False)
         self.show_steps(())
         self.open()
 
-    async def ask(self, question: str, answer: str, icon: str) -> bool:
-        """The question in place of the spinner, with Cancel and the answer's text and icon. True only when the
-        answer is clicked. Either way the dialog stays open, the spinner back: the page closes it or shows the
-        load."""
+    async def ask(self, question: str, note: str, no: str, yes: str) -> bool | None:
+        """The question in place of the spinner, its note under it, with Cancel and its two answers: no outlined, yes
+        in red. True for yes, False for no, None for Cancel. Either way the dialog stays open, the spinner back: the
+        page closes it or shows the load."""
         self._checking_box.set_visibility(False)
         self._question.set_text(question)
-        self._answer_button.set_text(answer)
-        self._answer_button.props(f"icon={icon}")
+        self._note.set_text(note)
+        self._no_button.set_text(no)
+        self._yes_button.set_text(yes)
         self._question_box.set_visibility(True)
         self._answer = asyncio.get_running_loop().create_future()
         try:
@@ -85,9 +87,9 @@ class LoadDialog(ui.dialog):
             self._question_box.set_visibility(False)
             self._checking_box.set_visibility(True)
 
-    def show(self, file_name: str, steps: tuple[LoadStep, ...]) -> None:
-        """Opens, or stays open, with the file's name and the steps of its load so far."""
-        self._show_file(file_name)
+    def show(self, submitted: str, steps: tuple[LoadStep, ...]) -> None:
+        """Opens, or stays open, with what is submitted and the steps of its load so far."""
+        self._show_submitted(submitted)
         self._checking_box.set_visibility(False)
         self._wait_note.set_visibility(True)
         self.show_steps(steps)
@@ -103,21 +105,21 @@ class LoadDialog(ui.dialog):
     def show_published(self, replaced_rows: int) -> None:
         """The load's end, when published: how many rows it replaced when any, and Done. Its last steps given before
         (show_steps)."""
-        self._message.set_text(f"Submitted {self._file_name}")
+        self._message.set_text(f"Submitted {self._submitted}")
         self._wait_note.set_visibility(False)
         self._replaced.set_text(f"⚠ {replaced_rows} {'row' if replaced_rows == 1 else 'rows'} replaced")
         self._replaced.set_visibility(replaced_rows > 0)
         self._published_box.set_visibility(True)
 
-    def _show_file(self, file_name: str) -> None:
-        """The file's name, the question and the end of a published load hidden."""
-        self._file_name = file_name
-        self._message.set_text(f"Submitting {file_name}")
+    def _show_submitted(self, submitted: str) -> None:
+        """What is submitted, the question and the end of a published load hidden."""
+        self._submitted = submitted
+        self._message.set_text(f"Submitting {submitted}")
         self._question_box.set_visibility(False)
         self._published_box.set_visibility(False)
 
-    def _give_answer(self, answer: bool) -> None:
-        """Cancel or the answer clicked: ask returns it. A second click before it does changes nothing."""
+    def _give_answer(self, answer: bool | None) -> None:
+        """Cancel or an answer clicked: ask returns it. A second click before it does changes nothing."""
         if self._answer is not None and not self._answer.done():
             self._answer.set_result(answer)
 

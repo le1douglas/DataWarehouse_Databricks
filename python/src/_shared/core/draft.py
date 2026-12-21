@@ -1,0 +1,145 @@
+"""A web app's draft: one walk of its dataset, such as the morning walk or the day's GroSens readings, every row of the
+walk from the start, in a table of its own in the web apps' database (core/database/walk_rows.py). The table is the
+source of truth: a row object is a view of a row, read from it, changed and written back to its row by its key.
+
+Here the mechanics, the same for every dataset: the columns, its rows as objects (WorkInProgressRow,
+work_in_progress_row.py), each row read and written, the rows it is made with, and the draft made ready for Submit.
+What a dataset fills its rows with is its subclasses': its row class and its draft class.
+"""
+
+from abc import ABC, abstractmethod
+from dataclasses import asdict, fields
+from datetime import date, datetime
+
+from _shared.core.database import walk_rows
+from _shared.core.work_in_progress_row import NOT_AVAILABLE, WorkInProgressRow
+
+
+class Draft[Row: WorkInProgressRow](ABC):
+    """The draft of the dataset and the name, such as grosens_readings' grosens, each row a ROW.
+
+    - in the web apps' database, one row per position (walk_rows.py): it outlives a refresh and the server, and dev
+      and prod each have their own. its table is <DATASET>.<name>
+    - its day: the day it was started, the same on every row. never sent: a load takes each row's day from its
+      date_time
+    - the walk's latest version: Submit sends it as it is, and leaves it there, what bronze got. a load reads it itself
+      (submission.py)
+    - started new (start), on today, with one row per key of the unit (get_keys), in their order: its key,
+      in_progress, every other value empty (ROW.initial). by the page as it opens (submission.open_draft), and by a
+      read or a write that finds no rows, such as after a reset
+    - today: given by the page as it makes the draft, which reads no clock
+    - meant for one visitor at a time. two on different rows keep both their values, as a write changes its own row
+      only; on the same row the last one stays
+    - read and written in the event loop, a few ms each (lakebase.py). DatabaseError from every call that does: the
+      database not reached, nothing written
+    - each subclass sets DATASET and ROW, and gives the keys of its unit (get_keys): one without them cannot be made
+    - the columns ROW's fields, in their order: the bronze table's columns, but record_index, its place, the table's
+      own, declared once in Python
+    - every field can be set (write_row): which ones a person edits is the page's
+    """
+
+    # the dataset of the draft, its schema and the load's dataset: its bronze table is brnz_<dataset>
+    DATASET: str
+    # the class of its rows
+    ROW: type[Row]
+
+    def __init__(self, name: str, today: date) -> None:
+        self.name = name
+        self._today = today
+
+    @classmethod
+    def get_columns(cls) -> tuple[str, ...]:
+        """The columns of a row, in the table's order: ROW's fields, the ones a grid shows."""
+        return tuple(field.name for field in fields(cls.ROW))
+
+    @abstractmethod
+    def get_keys(self) -> list[tuple[str, ...]]:
+        """Every key of the unit, in the draft's order: the rows it is made with. The subclass's."""
+
+    def read_day(self) -> date | None:
+        """The day the draft was started. None when it has no rows."""
+        day = walk_rows.read_day(self.DATASET, self.name)
+        return None if day is None else date.fromisoformat(day)
+
+    def get_day(self) -> date:
+        """The day the draft was started, made new on today when it has no rows."""
+        while (day := self.read_day()) is None:
+            self.start()
+        return day
+
+    def start(self) -> None:
+        """Starts the draft again, on today: one row per key of the unit, new, in place of every row it had.
+
+        - DatabricksApiError: the rooms not read, nothing made. the page fails with why, and the next read tries again
+        """
+        rows = [asdict(self.ROW.initial(key)) for key in self.get_keys()]
+        walk_rows.start(self.DATASET, self.name, f"{self._today:%Y-%m-%d}", rows)
+
+    def read_rows(self) -> list[Row]:
+        """Every row as it is in the database, in its order, every value as text. Made when it has none."""
+        while not (rows := walk_rows.read(self.DATASET, self.name, self.get_columns())):
+            self.start()
+        return [self.ROW(**row) for row in rows]
+
+    def read_row(self, key: tuple[str, ...]) -> Row:
+        """The row of the key, as it is in the database.
+
+        - ValueError: none, such as a draft started again under a page left open
+        """
+        return self._find_row(self.read_rows(), key)
+
+    def is_complete(self) -> bool:
+        """No row is in_progress: every row is done."""
+        return not any(row.is_in_progress() for row in self.read_rows())
+
+    def write_row(self, row: Row) -> None:
+        """Writes the row in place of the one of its key, as it is: its row alone, the others as they were.
+
+        - every field. nothing else of the row changes: what a value means for its row is the caller's
+        - a draft without rows, such as after a reset, is made first
+        - ValueError: no row of its key
+        """
+        key = dict(zip(self.ROW.KEY_COLUMNS, row.get_key(), strict=True))
+        while not walk_rows.write(self.DATASET, self.name, key, asdict(row)):
+            if self.read_day() is not None:
+                raise ValueError(f"no row for {self._describe_key(row.get_key())}")
+            self.start()
+
+    def reset_row(self, key: tuple[str, ...]) -> None:
+        """Sets the row of the key back to the row it is made with: its key, in_progress, every other value empty."""
+        self.write_row(self.ROW.initial(key))
+
+    def prepare_for_submit(self, moment: datetime) -> None:
+        """Makes the draft ready for Submit, every row written once, together. moment: the Submit's, taken by whoever
+        submits.
+
+        - first the dataset's own changes, given the rows and the moment (_prepare_for_submit_custom_rules)
+        - then every value left empty n.a, in the value columns only (ROW.get_value_columns): not taken
+        - again at each Submit: a value typed after one replaces its n.a, one cleared is n.a again
+        - a write by another page in between is lost: one visitor at a time
+        """
+        rows = self.read_rows()
+        self._prepare_for_submit_custom_rules(rows, moment)
+        for row in rows:
+            for column in self.ROW.get_value_columns():
+                if getattr(row, column) == "":
+                    setattr(row, column, NOT_AVAILABLE)
+        walk_rows.write_all(self.DATASET, self.name, [asdict(row) for row in rows])
+
+    def _prepare_for_submit_custom_rules(self, rows: list[Row], now: datetime) -> None:
+        """The dataset's changes to its rows, in place, as the draft is made ready for Submit, before n.a: none,
+        unless the subclass says so."""
+
+    def _find_row(self, rows: list[Row], key: tuple[str, ...]) -> Row:
+        """The row of the key, among rows.
+
+        - ValueError: none, such as a draft started again under a page left open
+        """
+        for row in rows:
+            if row.get_key() == key:
+                return row
+        raise ValueError(f"no row for {self._describe_key(key)}")
+
+    def _describe_key(self, key: tuple[str, ...]) -> str:
+        """The key in words, such as room 1.30, room_side left."""
+        return ", ".join(f"{column} {value}" for column, value in zip(self.ROW.KEY_COLUMNS, key, strict=True))

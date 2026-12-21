@@ -2,9 +2,9 @@ from datetime import date
 
 import pytest
 
-from _shared.core.database import drafts
-from journal_entries.core.journal_entry import journal_entry_csv
-from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
+from _shared.core.database import walk_rows
+from journal_entries.core.journal_entry import journal_entry_draft
+from journal_entries.core.journal_entry.journal_entry_draft import JournalEntryDraft
 from journal_entries.core.walk.walk import Walk
 
 PEN_VALUES = {"ph": 5.8, "ec": 2.1, "temperature": 21.0}
@@ -12,8 +12,8 @@ PEN_VALUES = {"ph": 5.8, "ec": 2.1, "temperature": 21.0}
 
 @pytest.fixture
 def walk(monkeypatch):
-    monkeypatch.setattr(journal_entry_csv, "get_room_names", lambda *_: ["1.1", "1.2"])
-    return Walk(JournalEntryCsv("morning", date(2026, 12, 20)))
+    monkeypatch.setattr(journal_entry_draft, "get_room_names", lambda *_: ["1.1", "1.2"])
+    return Walk(JournalEntryDraft("morning", date(2026, 12, 20)))
 
 
 def measure(walk):
@@ -33,7 +33,9 @@ def test_confirm_is_allowed_once_the_ml_and_every_live_value_are_there(walk):
 
 def test_what_the_buttons_ask_all_the_time_never_reads_the_database(walk, monkeypatch):
     measure(walk)
-    monkeypatch.setattr(drafts.lakebase, "execute", lambda *_: pytest.fail("the database was read"))
+    monkeypatch.setattr(walk_rows.lakebase, "execute", lambda *_: pytest.fail("the database was read"))
+    for name in ("read_day", "read", "write"):
+        monkeypatch.setattr(walk_rows, name, lambda *_: pytest.fail("the database was read"))
     assert walk.is_confirm_allowed()
     assert walk.has_room(1) and not walk.has_room(-1)
 

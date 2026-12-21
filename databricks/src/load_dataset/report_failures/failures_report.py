@@ -24,7 +24,7 @@ _FAILURES_ROWS = _read_query("failures_rows")
 _STAGING_VIEW = _read_query("staging_view")
 
 # the load metadata columns (docs/GLOSSARY.md): every bronze table declares them, the source never sends them
-# - the same list as ingest's (ingest_file.py) and the load_metadata_columns var (data_build_tool/dbt_project.yml)
+# - the same list as ingest's (ingest_delivery.py) and the load_metadata_columns var (data_build_tool/dbt_project.yml)
 _LOAD_METADATA_COLUMNS = ("row_id", "load_id")
 
 # the test that warns on a row replacing a silver row with the same unique_key

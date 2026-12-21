@@ -15,7 +15,7 @@ vars:
   not_available: "n.a"
   # the load metadata columns (docs/GLOSSARY.md): every bronze table declares them, the source never sends them
   # - the same list as bronze's ddl (databricks/src/setup_warehouse/create_tables/create_tables.sql) and
-  #   LOAD_METADATA_COLUMNS (databricks/src/load_dataset/ingest/ingest_file.py)
+  #   LOAD_METADATA_COLUMNS (databricks/src/load_dataset/ingest/ingest_delivery.py)
   load_metadata_columns: ["row_id", "load_id"]
   # below this many ml the probe can be dry: a journal entry may then have no ec, ph and temperature
   # (reading_status unreliable)

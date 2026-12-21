@@ -8,18 +8,18 @@ from empty_webapps_tables import connect, empty_tables
 def _make_connection(tables: list[str]) -> MagicMock:
     # a connection whose first query, the schema's tables, returns these
     connection = MagicMock()
-    connection.execute.return_value.fetchall.return_value = [(table,) for table in tables]
+    connection.execute.return_value.fetchall.return_value = [tuple(table.split(".")) for table in tables]
     return connection
 
 
 def test_every_table_found_is_truncated_in_one_statement_and_the_settings_are_left_out_of_the_search():
-    connection = _make_connection(["drafts", "new_table"])
+    connection = _make_connection(["journal_entries.morning", "grosens_readings.grosens"])
 
-    assert empty_tables(connection) == ["drafts", "new_table"]
+    assert empty_tables(connection) == ["journal_entries.morning", "grosens_readings.grosens"]
 
     search, truncate = connection.execute.call_args_list
-    assert search.args[1] == ("webapps", ["settings"])
-    assert truncate.args[0].as_string(None) == 'truncate "webapps"."drafts", "webapps"."new_table"'
+    assert search.args[1] == (["webapps.settings"],)
+    assert truncate.args[0].as_string(None) == 'truncate "journal_entries"."morning", "grosens_readings"."grosens"'
 
 
 def test_without_a_table_nothing_is_truncated():

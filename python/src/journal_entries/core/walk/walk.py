@@ -3,7 +3,7 @@
 from _shared.core import clock
 from _shared.core.work_in_progress_row import NOT_AVAILABLE
 from journal_entries.core.journal_entry.journal_entry import DECIMALS, METRICS, AbsolutePosition, JournalEntry
-from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
+from journal_entries.core.journal_entry.journal_entry_draft import JournalEntryDraft
 
 # the step of each direction through the open room, by the grid of two columns: left and right in walk order, up
 # and down in the same column. one column, on a narrow screen, is not followed: a keyboard means a wide one
@@ -15,17 +15,17 @@ def get_walk_title(name: str) -> str:
     return f"{name.capitalize()} walk"
 
 
-def is_review_allowed(draft: JournalEntryCsv, always_allow_review: bool) -> bool:
+def is_review_allowed(draft: JournalEntryDraft, always_allow_review: bool) -> bool:
     """The walk of the draft may be reviewed, and so submitted: once it is complete, but always with always allow
     review set (the settings dialog's, given by the page)."""
     return always_allow_review or draft.is_complete()
 
 
 class Walk:
-    """The journal entries of the walk, the open room, the selected entry, and every read and write of the csv.
+    """The journal entries of the walk, the open room, the selected entry, and every read and write of the draft.
 
     - entries: one per absolute position, in walk order: rooms in their order, in each every spot of a bench, then
-      the next bench, as the draft was made (JournalEntryCsv.get_keys). the draft is their only record: read again
+      the next bench, as the draft was made (JournalEntryDraft.get_keys). the draft is their only record: read again
       each time, never kept. what is typed in one is written at each change (write), each confirm, skip and delete
       writes its own row
     - rooms: the draft's, in the order of its rows (get_rooms), read once as the page opens, as no page adds or
@@ -40,7 +40,7 @@ class Walk:
     - the moment of a confirm or a skip taken here, once, and given to the entry: no entry reads the clock
     """
 
-    def __init__(self, draft: JournalEntryCsv) -> None:
+    def __init__(self, draft: JournalEntryDraft) -> None:
         self.draft = draft
         # by metric, as text with its DECIMALS: empty until the pen sends one, n.a for one it has not got. one dict for
         # the page, changed in place: the selected card shows it (bind_text_from)

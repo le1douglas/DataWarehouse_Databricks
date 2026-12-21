@@ -1,11 +1,11 @@
-"""A journal entry: one reading and its metadata, one row of the walk's csv. No UI and no file, so it is tested without
-a browser.
+"""A journal entry: one reading and its metadata, one row of the walk's draft. No UI and no database, so it is tested
+without a browser.
 
-One per absolute position of the walk, filled in any order: what its card shows and what the csv writes, as it is. It
+One per absolute position of the walk, filled in any order: what its card shows and what the draft writes, as it is. It
 is the same entry before and after it is confirmed, only marked. Every rule of what a journal entry needs, by its
-reading_status, is here. The csv, its file, is journal_entry_csv.py.
+reading_status, is here. The draft, its rows together, is journal_entry_draft.py.
 
-Every field is text, as the csv stores it: none of them is reckoned with, so a value the review set, such as 2x, is
+Every field is text, as the draft stores it: none of them is reckoned with, so a value the review set, such as 2x, is
 shown and written again as it is. Staging judges it. "" is not filled yet, n.a not taken.
 """
 
@@ -33,7 +33,7 @@ class JournalEntry(WorkInProgressRow):
     - live values (ph, ec, temperature): the pen's, set at confirm (with_live_values), n.a when skipped. until then
       the walk's (Walk.live_values), never written while it is unconfirmed
     - ml, remarks: typed by the user, empty for none, written at each change. remarks is optional
-    - read from the csv as it is: an unconfirmed one too, with what is typed in it
+    - read from the draft as it is: an unconfirmed one too, with what is typed in it
     - reading_status: in_progress, until it is confirmed (measured) or skipped
     - date_time, device: set when it is confirmed or skipped, with its reading_status (mark), at the moment given:
       it never reads the clock

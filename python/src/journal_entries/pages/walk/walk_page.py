@@ -1,7 +1,7 @@
 """The page of a walk, /journal_entries/<walk>: the pen, the room selector, and the journal entries of the open
 room, every spot of every bench of the walk (settings.py).
 
-The walk is chosen before the pen is connected and the csv is read: each walk has its rooms and its own csv,
+The walk is chosen before the pen is connected and the draft is read: each walk has its rooms and its own draft,
 and moving to another walk loads another page, so the pen is connected again.
 
 The walk page is used only with a pen connected: without one, a dialog that cannot be closed covers it, with
@@ -9,7 +9,7 @@ Connect pen, and goes once a pen connects. The page under it stays as it is: wha
 values last received, until the pen that connects sends its own.
 
 The walk page (WalkPage) draws and asks; the walk (core/walk/walk.py) decides: which room is open, which entry is
-selected, when a confirm is allowed, and every read and write of the csv. Each card (ui/journal_entry_card.py) is
+selected, when a confirm is allowed, and every read and write of the draft. Each card (ui/journal_entry_card.py) is
 drawn again after a selection, a confirm, a delete, and a move to another room (ui/room_selector.py).
 
 The page knows nothing of the pen's bytes: the pen, a OnePen connected by the browser over Web Bluetooth
@@ -20,13 +20,13 @@ the page (ui/pen_link.py).
 from nicegui import events, ui
 
 from _shared.core import clock
-from _shared.core.warehouse.submission import is_loading
+from _shared.core.warehouse.submission import is_loading, open_draft
 from _shared.ui.confirm_dialog import ConfirmDialog
 from _shared.ui.page_layout import fill_screen_height
 from _shared.ui.status_bar import StatusBar
 from journal_entries import page_urls
 from journal_entries.core.journal_entry.journal_entry import AbsolutePosition, JournalEntry
-from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
+from journal_entries.core.journal_entry.journal_entry_draft import JournalEntryDraft
 from journal_entries.core.walk.walk import Walk, get_walk_title, is_review_allowed
 from journal_entries.pages.walk.ui.connect_dialog import ConnectDialog
 from journal_entries.pages.walk.ui.journal_entry_card import JournalEntryCard, format_bench_spot_label
@@ -55,10 +55,11 @@ async def draw_walk_page(name: str) -> None:
         ui.navigate.to(page_urls.HOME)
         return
     today = clock.today()
-    # today's: made again from today's copy after a Submit, new the next day
-    draft = JournalEntryCsv(name, today)
+    # kept after a Submit, new the next day once it was sent
+    draft = JournalEntryDraft(name, today)
+    await open_draft(draft, today)
     # its review page shows the load until it ends: the draft is not changed while it is loaded
-    if await is_loading(draft, today):
+    if await is_loading(draft):
         ui.navigate.to(page_urls.get_walk_review_url(name))
         return
     # local to the page. one visitor at a time works on the draft

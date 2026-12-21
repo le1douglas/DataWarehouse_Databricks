@@ -1,5 +1,5 @@
-"""One row of a web app's work-in-progress csv as an object, every field text: what every row shares, and the values
-every web app's rows hold. The csv, its file, is work_in_progress_csv.py."""
+"""One row of a web app's draft as an object, every field text: what every row shares, and the values every web app's
+rows hold. The draft, its rows together, is draft.py."""
 
 from abc import ABC
 from dataclasses import dataclass, fields
@@ -25,12 +25,13 @@ def is_set(value: str) -> bool:
 
 @dataclass
 class WorkInProgressRow(ABC):
-    """One row of a work-in-progress csv, every field text, as in the csv: the csv's row is ROW(**row), the object's
-    row asdict(row), nothing converted. What every row shares is here, a dataset's rules are its subclass's methods.
+    """One row of a draft, every field text, as in its table: the table's row is ROW(**row), the object's row
+    asdict(row), nothing converted. What every row shares is here, a dataset's rules are its subclass's methods.
 
     - a subclass per dataset, a dataclass: one field per column of its bronze table, the same names, in its order,
-      every field str. the csv's columns (WorkInProgressCsv.get_columns): a row class that differs from bronze is
-      refused by the load, at ingest
+      but record_index, the table's own, every field str. the draft's columns (Draft.get_columns): its walk's table
+      has the same (databricks/src/setup_warehouse/create_webapps_tables/), and a load refuses one that differs from
+      bronze, at ingest
     - reading_status and date_time its own fields, first, as in the bronze table: every web app's dataset has them,
       the state columns, set by the app, never a value of the row, and always together (mark)
     - "" not filled yet, n.a not taken (NOT_AVAILABLE): no None
@@ -63,7 +64,7 @@ class WorkInProgressRow(ABC):
 
     def mark(self, status: str, timestamp: datetime) -> None:
         """Sets the state columns together, never one alone: reading_status to the status, date_time to the
-        timestamp, as every web app's csv writes it: ISO 8601 to the microsecond, with its offset, such as +01:00,
+        timestamp, as every web app's draft writes it: ISO 8601 to the microsecond, with its offset, such as +01:00,
         TIMEZONE's when it was set, summer time included.
 
         - every row alike: isoformat without timespec drops the microseconds when they are 0

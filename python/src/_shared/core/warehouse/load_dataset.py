@@ -1,9 +1,9 @@
-"""A file into the warehouse: a run of the Databricks job load_dataset (databricks_api.py), and the report it ends with.
+"""A walk into the warehouse: a run of the Databricks job load_dataset (databricks_api.py), and the report it ends with.
 
 What the web apps know of a load, and nothing of the page that shows it:
-- the run started with the dataset and its file's name in the landing volume, where the file is already
-- the run only in Databricks, nothing kept here: a file's latest run of the day found by its parameters
-  (find_latest_run)
+- the run started with the dataset and the walk, whose table in the web apps' database the load reads itself
+  (databricks/src/load_dataset/ingest/ingest_lakebase.py), and whether it may replace silver's rows
+- the run only in Databricks, nothing kept here: a walk's latest run found by its parameters (find_latest_run)
 - one call each, no waiting: whoever shows the run looks at it as often as it likes (get_run), then reads its report
   once it has ended (read_report)
 - its steps (load_step.py), from its tasks' states
@@ -24,16 +24,23 @@ JOB_NAME = "load_dataset"
 REPORT_TASK = "report_failures"
 # the state of a load that reached silver and gold (control.ctl_loads)
 PUBLISHED_STATE = "published"
+# the job's source of a walk: its table in the web apps' database (databricks/resources/load_dataset.job.yml)
+SOURCE = "lakebase"
 
 
-async def start_run(dataset: str, landing_file_name: str) -> int:
-    """Starts a run of load_dataset on the file of the landing volume, and returns its id."""
-    return await asyncio.to_thread(databricks_api.start_job, JOB_NAME, _get_parameters(dataset, landing_file_name))
+async def start_run(dataset: str, walk: str, allow_overwrite: bool) -> int:
+    """Starts a run of load_dataset on the walk, and returns its id.
+
+    - allow_overwrite: its rows replace the ones silver has for the same day and position. False: a row silver has
+      refuses the load
+    """
+    parameters = _get_parameters(dataset, walk) | {"allow_overwrite": str(allow_overwrite).lower()}
+    return await asyncio.to_thread(databricks_api.start_job, JOB_NAME, parameters)
 
 
-async def find_latest_run(dataset: str, landing_file_name: str, since: datetime) -> JobRun | None:
-    """The latest run of the file started since the moment, whatever its state. None when it has none."""
-    parameters = _get_parameters(dataset, landing_file_name)
+async def find_latest_run(dataset: str, walk: str, since: datetime) -> JobRun | None:
+    """The latest run of the walk started since the moment, whatever its state. None when it has none."""
+    parameters = _get_parameters(dataset, walk)
     return await asyncio.to_thread(databricks_api.find_latest_job_run, JOB_NAME, parameters, since)
 
 
@@ -56,6 +63,6 @@ def is_published(report: dict) -> bool:
     return report["state"] == PUBLISHED_STATE
 
 
-def _get_parameters(dataset: str, landing_file_name: str) -> dict[str, str]:
-    """The job's parameters (databricks/resources/load_dataset.job.yml)."""
-    return {"dataset": dataset, "landing_file_name": landing_file_name}
+def _get_parameters(dataset: str, walk: str) -> dict[str, str]:
+    """The job's parameters that name the walk (databricks/resources/load_dataset.job.yml)."""
+    return {"dataset": dataset, "source": SOURCE, "source_name": walk}
