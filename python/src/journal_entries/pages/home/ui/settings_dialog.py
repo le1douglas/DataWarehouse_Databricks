@@ -4,9 +4,9 @@ only, and the mock pen and always allow review."""
 from nicegui import events, ui
 
 from _shared.core.warehouse.rooms import get_room_names
-from _shared.settings import TIMEZONE, get_landing_folder, get_submitted_file_name
+from _shared.settings import TIMEZONE
 from journal_entries import settings
-from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
+from journal_entries.core.journal_entry.journal_entry_draft import JournalEntryDraft
 from journal_entries.core.walk.walk import get_walk_title
 
 
@@ -32,10 +32,8 @@ class SettingsDialog(ui.dialog):
 
 
 def _show_shared_settings() -> None:
-    """The timezone, the landing volume a submission goes to, the mock pen and always allow review."""
+    """The timezone, the mock pen and always allow review."""
     ui.input("Timezone", value=TIMEZONE.key).props("readonly").classes("w-full")
-    landing_folder = get_landing_folder(JournalEntryCsv.DATASET)
-    ui.input("Submission folder", value=landing_folder).props("readonly").classes("w-full")
     ui.switch("Mock pen", value=settings.USE_MOCK_PEN.get(), on_change=_set_use_mock_pen)
     ui.switch("Always allow review", value=settings.ALWAYS_ALLOW_REVIEW.get(), on_change=_set_always_allow_review)
 
@@ -49,12 +47,12 @@ def _set_always_allow_review(event: events.ValueChangeEventArguments) -> None:
 
 
 def _show_walk_settings(name: str, walk_settings: settings.WalkSettings) -> None:
-    """The walk under its name: its rooms as the server read them, benches and spots, and the name of its
-    submission."""
+    """The walk under its name: its rooms as the server read them, benches and spots, and its table in the web apps'
+    database."""
     ui.label(get_walk_title(name)).classes("font-bold")
     rooms = get_room_names(walk_settings.assigned_stage, walk_settings.room_time)
     rooms_label = f"Rooms: {walk_settings.assigned_stage}, {walk_settings.room_time}"
     ui.textarea(rooms_label, value=", ".join(rooms)).props("readonly autogrow").classes("w-full")
     ui.input("Benches", value=", ".join(walk_settings.benches)).props("readonly").classes("w-full")
     ui.textarea("Spots", value=", ".join(walk_settings.spots)).props("readonly autogrow").classes("w-full")
-    ui.input("Submission name", value=get_submitted_file_name(name, "<yyyy-mm-dd>")).props("readonly").classes("w-full")
+    ui.input("Table", value=f"{JournalEntryDraft.DATASET}.{name}").props("readonly").classes("w-full")

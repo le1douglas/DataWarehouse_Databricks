@@ -1,4 +1,4 @@
-"""The grid of a web app's work-in-progress csv: every row of the draft, each value edited in place, and the failures of
+"""The grid of a web app's draft: every row of the draft, each value edited in place, and the failures of
 the load of its submission highlighted. What differs per dataset is an argument, such as what a cell takes
 (read_cell_input), never a subclass."""
 
@@ -7,11 +7,11 @@ from collections.abc import Callable
 from nicegui import events, ui
 
 from _shared.core.database.lakebase import DatabaseError
+from _shared.core.draft import Draft
 from _shared.core.warehouse.databricks_api import DatabricksApiError
 from _shared.core.warehouse.failures_feedback_cell import read_failures_feedback_cells, read_whole_row_statuses
 from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow
 from _shared.core.warehouse.load_outcome import LoadOutcome
-from _shared.core.work_in_progress_csv import WorkInProgressCsv
 from _shared.core.work_in_progress_row import WorkInProgressRow
 from _shared.ui.failure_status_classes import CELL_CLASSES, ROW_CLASSES
 from _shared.ui.failure_tooltip import FailureTooltip
@@ -26,14 +26,14 @@ def keep_as_typed(text: str) -> str:
 
 
 class WorkInProgressGrid(ui.aggrid):
-    """One line per row of the draft, in its order, every column of the csv in its order, every value as text: a
-    faithful picture of the csv. Its rows go to the browser as the row objects they are, rowData.
+    """One line per row of the draft, in its order, every column of the draft in its order, every value as text: a
+    faithful picture of the walk's table. Its rows go to the browser as the row objects they are, rowData.
 
     - not sorted, columns not moved: the draft's order
     - a row's grid row id, AG Grid's name for it, not the warehouse's row_id: its place in the draft, from 0, AG
-      Grid's own when it has no getRowId, the same as the csv's record_index. the draft's rows never added, removed or
+      Grid's own when it has no getRowId, the same as its record_index. the draft's rows never added, removed or
       moved, so the place is enough
-    - the headers the csv's names, not AG Grid's capitalized ones: the names the failure tooltip uses
+    - the headers the columns' names, not AG Grid's capitalized ones: the names the failure tooltip uses
     - every column in the width, sharing it
     - a row's values edited (ROW.get_value_columns), the others greyed out: its key, reading_status and date_time
     - each edit written to the draft at once, object-first: the row of its key read, its field set, the row written
@@ -47,7 +47,7 @@ class WorkInProgressGrid(ui.aggrid):
       getRowClass and FailureTooltip
     """
 
-    def __init__(self, draft: WorkInProgressCsv[WorkInProgressRow], read_cell_input: CellInput = keep_as_typed) -> None:
+    def __init__(self, draft: Draft[WorkInProgressRow], read_cell_input: CellInput = keep_as_typed) -> None:
         self._draft = draft
         self._read_cell_input = read_cell_input
         self._tooltip = FailureTooltip()
@@ -59,7 +59,7 @@ class WorkInProgressGrid(ui.aggrid):
                     "sortable": False,
                     "flex": 1,
                     ":cellClass": "params => params.context.cellClasses[params.node.id]?.[params.colDef.field]",
-                    # a cell emptied, by the Delete key too: an empty string, as in the csv, not AG Grid's null
+                    # a cell emptied, by the Delete key too: an empty string, as in the draft, not AG Grid's null
                     ":valueParser": "params => params.newValue ?? ''",
                 },
                 ":getRowClass": "params => params.context.rowClasses[params.node.id]",
@@ -84,7 +84,7 @@ class WorkInProgressGrid(ui.aggrid):
         draft. None: every highlight gone.
 
         - which cell and which row shows which failures, in which status: FailuresFeedbackCell's
-        - the submission is the draft moved: a failure's record_index is its row in the draft, its grid row id
+        - the submission is the draft as it is: a failure's record_index is its row in the draft, its grid row id
         - cells with the same failures share one tooltip: its key, their place among the tooltips
         - drawn again from the draft, not from rowData: the grid's rowData is the draft as the page was drawn, without
           the edits since
@@ -144,7 +144,7 @@ def _make_context(
 
 
 def _define_column(column: str, value_columns: tuple[str, ...]) -> dict:
-    """The column of the grid, under the csv's name: edited when it holds a row's values, greyed out when not."""
+    """The column of the grid, under its name: edited when it holds a row's values, greyed out when not."""
     if column in value_columns:
         return {"field": column, "headerName": column, "editable": True}
     return {"field": column, "headerName": column, "editable": False, "cellStyle": {"opacity": "0.5"}}

@@ -37,7 +37,7 @@ The place in the real world where a journal entry was measured: its room, its be
 _Avoid_: Spot, position, location
 
 **Walk**:
-One pass through a set of rooms, in a fixed order, to measure the journal entries of each: the room open in the drip and drain web app, and every journal entry confirmed on the way. The walk is chosen before the pen is connected, and each walk has its own csv, which holds one pass. A walk submitted again the same day replaces that day's readings, once the user confirms. There are three:
+One pass through a set of rooms, in a fixed order, to measure the journal entries of each: the room open in the drip and drain web app, and every journal entry confirmed on the way. The walk is chosen before the pen is connected, and each walk has its own table in the web apps' database, which holds one pass, its latest version. A walk submitted again the same day replaces that day's readings when the user answers Overwrite. There are three:
 - the morning walk and the afternoon walk, through the rooms whose room time is morning or afternoon: 4 journal entries per room, all at bench 4, one at each of its relative positions measured
 - the mother walk, through the two mother rooms: 2 journal entries at each of the 10 benches of a room
 
@@ -125,7 +125,7 @@ A check on the content of the data that must pass before silver is published.
 _Avoid_: Test on its own, which can also mean a unit or integration test of the code
 
 **Load**:
-One file of one dataset going into the warehouse: it is landed in bronze, judged, and either accepted or refused. Each load has a `load_id`, and its states are in `control.ctl_loads`, one row each: the latest is its current state, in `control.ctl_loads__current`.
+One delivery of one dataset going into the warehouse, a file in its landing volume or a web app's walk: it is landed in bronze, judged, and either accepted or refused. Each load has a `load_id`, and its states are in `control.ctl_loads`, one row each: the latest is its current state, in `control.ctl_loads__current`.
 _Avoid_: Upload
 
 **Load metadata columns**:
@@ -133,8 +133,8 @@ The columns bronze adds to every row of every dataset, which the source never se
 _Avoid_: Generated columns, system columns (Postgres terms for something else), audit columns, load columns
 
 **Refused**:
-What happens to a file that fails a data test: none of it reaches silver, the user is told each failing row, and it is fixed where it came from. One bad row refuses the whole file. Bronze keeps it, as the record of what arrived. A file ingest cannot take (a name that is not a file in the dataset's landing volume, sent before, not parsable, a header that does not match bronze) is refused before bronze, state `refused_at_ingest`: it has a `load_id` and the reason, and no rows (`control.ctl_failures__ingest`).
+What happens to a delivery that fails a data test: none of it reaches silver, the user is told each failing row, and it is fixed where it came from. One bad row refuses the whole delivery. Bronze keeps it, as the record of what arrived. A delivery ingest cannot take (a name that is not a file in the dataset's landing volume or a walk's table, content sent before, a file not parsable, columns that do not match bronze) is refused before bronze, state `refused_at_ingest`: it has a `load_id` and the reason, and no rows (`control.ctl_failures__ingest`).
 _Avoid_: Rejected, flagged
 
 **File failure**:
-A failure of the file as a whole, such as too few rows, with no line to point at (`control.ctl_failures__load`).
+A failure of the delivery as a whole, such as too few rows, with no line to point at (`control.ctl_failures__load`).

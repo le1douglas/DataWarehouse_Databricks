@@ -54,7 +54,8 @@
 
 {#
     unique_columns_in_load_and_silver on unique_key, read from slvr_<dataset>.yml, so it takes no columns
-    - in practice it checks the load alone: a key already in silver is replaced, and warn_overwritten_rows lists it
+    - in practice it checks the load alone: a key already in silver is warn_overwritten_rows's, which refuses it or
+      lets it be replaced (allow_overwrite)
 #}
 {% test unique_business_key_in_load_and_silver(model) %}
     {# none while dbt parses: the test is a placeholder #}

@@ -1,7 +1,6 @@
-"""Databricks' REST APIs, through its SDK: a file of a landing volume looked up, read or written (the Files API), a
-query on the SQL warehouse (the Statement Execution API), a job's runs started, looked at and read (the Jobs API), and
-the login of the web apps' own database (the Postgres API). The one client of the web apps (landing_files.py, rooms.py,
-load_dataset.py, core/database/lakebase.py).
+"""Databricks' REST APIs, through its SDK: a query on the SQL warehouse (the Statement Execution API), a job's runs
+started, looked at and read (the Jobs API), and the login of the web apps' own database (the Postgres API). The one
+client of the web apps (rooms.py, load_dataset.py, core/database/lakebase.py).
 
 - sync: every call blocks until its answer. an async caller runs it in a thread (asyncio.to_thread); a sync one in the
   event loop holds it meanwhile
@@ -17,12 +16,10 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from functools import cache
-from io import BytesIO
 
 import requests
 from databricks.sdk import WorkspaceClient
 from databricks.sdk.config import Config
-from databricks.sdk.errors import NotFound
 from databricks.sdk.service import jobs
 from databricks.sdk.service.sql import ExecuteStatementRequestOnWaitTimeout, StatementState
 
@@ -65,34 +62,6 @@ class DatabaseLogin:
     host: str
     user: str
     password: str
-
-
-def is_file_there(path: str) -> bool:
-    """Whether a file is at the path of a volume, /Volumes/…. A volume that does not exist has none either."""
-    with _raising_one_error():
-        try:
-            _get_client().files.get_metadata(path)
-        except NotFound:
-            return False
-        return True
-
-
-def read_file(path: str) -> bytes | None:
-    """The bytes of the file at the path of a volume, /Volumes/…. None when there is none, the volume's absence
-    included."""
-    with _raising_one_error():
-        try:
-            contents = _get_client().files.download(path).contents
-        except NotFound:
-            return None
-        with contents:
-            return contents.read()
-
-
-def write_file(path: str, content: bytes) -> None:
-    """The bytes written as the file at the path of a volume, /Volumes/…, in place of one that is there."""
-    with _raising_one_error():
-        _get_client().files.upload(path, BytesIO(content), overwrite=True)
 
 
 def start_job(name: str, parameters: dict[str, str]) -> int:

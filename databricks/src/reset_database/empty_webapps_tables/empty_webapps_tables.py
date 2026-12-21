@@ -1,9 +1,8 @@
 # a task of the job reset_database (databricks/resources/setup_warehouse.yml): every table of dev's web apps' database
-# emptied, such as their drafts, but the settings
-# - the tables stay, with their grants: they are made by setup_warehouse (create_webapps_tables.sql). found in the
-#   schema, so a new table is emptied too
+# emptied, the walks' rows, but the settings
+# - the tables stay, with their grants: they are made by setup_warehouse (create_webapps_tables.sql). found by their
+#   owner, the pipeline's service principal, in any schema, so a new web app's or walk's table is emptied too
 # - for good: postgres keeps nothing of a truncated table
-# - after the landing files are deleted: a page open meanwhile would make its draft again from today's file
 # - in python: a sql task runs on the sql warehouse, which does not reach that database
 # - signs in as whoever runs the job, the pipeline's service principal, which owns the tables
 import argparse
@@ -12,13 +11,12 @@ import psycopg
 from databricks.sdk import WorkspaceClient
 from psycopg import sql
 
-SCHEMA = "webapps"
-# what a person chose in the settings dialog, not data
-KEPT_TABLES = ["settings"]
+# what a person chose in the settings dialog, not data: schema.table
+KEPT_TABLES = ["webapps.settings"]
 
 
 def connect(client: WorkspaceClient, database_branch: str) -> psycopg.Connection:
-    # to dev's project, its only branch. refused for any other: webapps-prod has prod's drafts
+    # to dev's project, its only branch. refused for any other: webapps-prod has prod's walks
     if database_branch != "projects/webapps-dev/branches/main":
         raise ValueError(f"database_branch {database_branch}: only dev is reset")
     # primary: the compute that comes with the branch
@@ -35,16 +33,18 @@ def connect(client: WorkspaceClient, database_branch: str) -> psycopg.Connection
 
 
 def empty_tables(connection: psycopg.Connection) -> list[str]:
-    # every table of the schema but the kept ones, in one statement: all of them or none. returns their names
+    # every table the signed-in role owns but the kept ones, in one statement: all of them or none. returns their
+    # names, schema.table
     rows = connection.execute(
-        "select tablename from pg_tables where schemaname = %s and tablename <> all(%s) order by tablename",
-        (SCHEMA, KEPT_TABLES),
+        "select schemaname, tablename from pg_tables "
+        "where tableowner = current_user and schemaname || '.' || tablename <> all(%s) "
+        "order by schemaname, tablename",
+        (KEPT_TABLES,),
     ).fetchall()
-    tables = [name for (name,) in rows]
-    if tables:
-        names = sql.SQL(", ").join(sql.Identifier(SCHEMA, table) for table in tables)
+    if rows:
+        names = sql.SQL(", ").join(sql.Identifier(schema, table) for schema, table in rows)
         connection.execute(sql.SQL("truncate {}").format(names))
-    return tables
+    return [f"{schema}.{table}" for schema, table in rows]
 
 
 def main() -> None:

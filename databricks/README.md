@@ -10,6 +10,7 @@ How a catalog, `dev` or `prod`, is made ready for the pipeline: once per environ
 | 4. Check the connection | the dev container | `dbt debug` | none: the first `setup_warehouse` shows it |
 | 5. Make the tables | | the dev container, the job `setup_warehouse` | GitHub, after its deploy |
 | 6. Start the web apps | | the dev container, `databricks bundle run webapps` | GitHub, after `setup_warehouse` |
+| 7. Connect the readers | the owner | the UI, the grants from the dev container, then Windows | the UI, the SQL editor, then Windows |
 
 Prod is never deployed or run from the dev container: the dev container signs in as `dev`, which has no right on `prod`, and the bundle refuses its deploy (step 3). The owner's part is steps 1 and 2, the approval of each release, and prod's sign-in in GitHub (Prod's deploy, below).
 
@@ -76,6 +77,39 @@ Prod's schemas and volumes have `prevent_destroy`: a deploy that would drop one,
 
 A new dataset adds its volume to `databricks.yml`, then a deploy.
 
+### The web apps' catalog (the owner, the UI, after the first deploy)
+
+`ingest` reads a web app's rows from the web apps' Lakebase database, registered in Unity Catalog as a read-only catalog (`docs/DATABRICKS_DECISIONS.md`, D42): `webapps_dev` or `webapps_prod`. The owner registers it once per environment, after the deploy that made the Lakebase project (`resources/webapps.database.yml`), as registering creates a catalog, which only the owner can (step 1).
+
+1. In the left sidebar, click **Catalog**, then **+** and **Create a catalog**.
+2. **Catalog name:** `webapps_dev` (or `webapps_prod`).
+3. Type: **Lakebase Postgres**, then **Autoscaling**.
+4. **Project:** `webapps-dev` (or `webapps-prod`), **branch:** `main`, **database:** `databricks_postgres`.
+5. Click **Create**.
+
+Then, in the SQL editor, the environment's service principal reads it, and the last statement lists the web apps' tables:
+
+```sql
+-- dev
+GRANT USE CATALOG, USE SCHEMA, SELECT ON CATALOG webapps_dev TO `fd6e9cac-141a-43f7-bf1f-8fca7bd0e81b`;
+SHOW TABLES IN webapps_dev.webapps;
+
+-- prod
+GRANT USE CATALOG, USE SCHEMA, SELECT ON CATALOG webapps_prod TO `aa8818db-1d3c-4c63-bf82-75712d79be23`;
+SHOW TABLES IN webapps_prod.webapps;
+```
+
+`SHOW TABLES` lists `settings`, and `drafts` in a prod still on a release before the walks' tables; the walks' own schemas, such as `journal_entries`, come with the `setup_warehouse` of the release that makes them.
+
+**A disabled compute.** Registering, or the web apps, may fail with "Endpoint … is disabled" or "The endpoint has been disabled. Enable it using the API and retry": each project's compute was found disabled after about a day without a connection (`webapps-dev` and `webapps-prod`, 2026-12-21), cause unknown. The UI has no switch for it: the owner enables it with the CLI, signed in as themselves (`databricks auth login --host https://dbc-8b830ee2-a067.cloud.databricks.com --profile owner`, once), here in PowerShell on Windows (in bash, `--json '{"spec": {"disabled": false}}'`):
+
+```powershell
+databricks postgres update-endpoint projects/webapps-prod/branches/main/endpoints/primary spec.disabled --json '{\"spec\": {\"disabled\": false}}' --profile owner
+databricks postgres get-endpoint projects/webapps-prod/branches/main/endpoints/primary --profile owner
+```
+
+`webapps-dev` for dev's. `get-endpoint` then shows `"disabled": false`; `IDLE` is a compute asleep, woken by the next connection.
+
 ## Prod's deploy (GitHub)
 
 Steps 3, 5 and 6 of `prod`, in that order, are one run of `.github/workflows/deploy.yml`, started by a pushed `v*` tag (`docs/GIT_STANDARDS.md`, release-to-prod and merge-hotfix):
@@ -132,3 +166,88 @@ It needs the tables of step 5. An app deleted and made again has a new service p
 Never take the database out of the app's `resources` to change something else: Databricks then drops the app's role in it, and its rights with it, until `setup_warehouse` runs again.
 
 Its log: `databricks apps logs webapps-dev`.
+
+## 7. Connect the readers (the owner)
+
+Excel, through the Databricks ODBC driver, and Power BI Desktop read gold, and nothing else, as a service principal of their own, `analytics`, the same on `dev` and `prod`. Not as the owner: the owner owns the catalogs, and no grant narrows an owner's rights. One for both, not one per environment: Power BI Desktop keeps one sign-in per SQL warehouse, by its hostname and HTTP path, and both catalogs are on the same warehouse, so a file of `dev` and one of `prod` cannot sign in as two identities (owner, 2026-12-21). So each report is one file, in `analytics/` (`report.xlsx`, `report.pbix`), reading either catalog: its Power Query parameter `Environment`, `dev` or `prod`, names the catalog, and a query `Gold` builds the schema from it, which every table's query reads. Nothing else names an environment.
+
+1. **The service principal** (the UI): Settings > Identity and access > Service principals > **Manage** > **Add service principal** > **Add new**, named `analytics`. Its entitlements: **Databricks SQL access** only, **Workspace access** off. Copy its **Application ID**: `8409257b-661e-4fdc-a7f7-9db3ea72d341`, kept in `docker/.env` as `ANALYTICS_DATABRICKS_CLIENT_ID`. It needs no right of its own on the SQL warehouse: the group `users` can use it.
+2. **Its secret** (the same page): the service principal > **Secrets** > **Generate secret**, a lifetime of 730 days (the most until 2027-03-15; 365 from then), the scope `sql` at the access level **Full access**. One secret, for the DSN and for Power BI. Power BI asks for the scope `sql` and cannot be told otherwise, so a secret at **Restricted query** (`sql:restricted-query`) is refused there ("Scopes 'sql' are not assigned to the client … the client has scope(s) [sql:restricted-query]"), though the DSN works with it. Full access still reads gold only: the grants allow nothing else. Scopes cannot be changed once a secret is made.
+   - Copy the secret: it is shown only once. The owner keeps it in `docker/.env`, as `ANALYTICS_DATABRICKS_CLIENT_SECRET`, which no container reads.
+   - Databricks deletes a secret that goes unused for 90 days, so readers left that long without a refresh lose their sign-in. Before its lifetime ends, generate a new one with the same scope, put it in the DSN, in Power BI and in `docker/.env`, then delete the old one.
+3. **Its grants**, with its application ID in backticks. `dev`'s from the dev container (`databricks api post /api/2.0/sql/statements`), as `dev`'s service principal has `MANAGE` on it; `prod`'s in the SQL editor, by the owner, as nothing else can grant on it. `reset_database` keeps the schemas, so their grants too:
+
+   ```sql
+   -- dev
+   GRANT USE CATALOG ON CATALOG dev TO `8409257b-661e-4fdc-a7f7-9db3ea72d341`;
+   GRANT USE SCHEMA, SELECT ON SCHEMA dev.dev_gold TO `8409257b-661e-4fdc-a7f7-9db3ea72d341`;
+
+   -- prod
+   GRANT USE CATALOG ON CATALOG prod TO `8409257b-661e-4fdc-a7f7-9db3ea72d341`;
+   GRANT USE SCHEMA, SELECT ON SCHEMA prod.prod_gold TO `8409257b-661e-4fdc-a7f7-9db3ea72d341`;
+   ```
+
+   Select both before **Run selected**: **Run** runs only the statement the cursor is in. A `SELECT` on the schema covers its tables of now and later, so the tables every build makes again stay readable. To check: **Catalog**, `prod`, its **Permissions** tab (`USE CATALOG`), then `prod_gold`'s (`USE SCHEMA` and `SELECT`). Without the second statement, the navigator lists gold's tables but reading one fails with "PERMISSION_DENIED: User does not have USE SCHEMA on Schema 'prod.prod_gold'".
+4. **The DSN** (Windows, *ODBC Data Sources (64-bit)*, driver 2.14.0): a User DSN, **Add**, the Databricks ODBC driver. One for both catalogs: every query names its catalog in full.
+   - **Data Source Name:** `databricks_analytics`.
+   - **Host(s):** `dbc-8b830ee2-a067.cloud.databricks.com`. **Port:** `443`. **Database:** empty: every query names its catalog and schema in full.
+   - **Thrift Transport:** HTTP, which turns on **HTTP Options**: HTTP Path `/sql/1.0/warehouses/9990abb5ee1aace1`, the SQL warehouse's. **SSL Options:** **Enable SSL**.
+   - **Mechanism:** OAuth 2.0. **OAuth Options:** the client credentials flow (`Auth_Flow` 1), Client ID the application ID, Client Secret the secret (step 2), and the scope `sql`, the secret's own. A scope the secret does not have is refused ("Scopes '…' are not assigned to the client").
+   - No catalog: the dialog has no field for it, and every query names `dev.dev_gold` or `prod.prod_gold` in full.
+   - Click **Test**, then **OK**.
+5. **The parameter `Environment`**, in Excel and in Power BI alike: the Power Query Editor > Home > **Manage Parameters** > **New Parameter**, named `Environment`, type **Text**, **Suggested Values** a list of `dev` and `prod`, **Default Value** `prod`. To switch: its **Current Value**, then **Close & Load** in Excel, **Refresh** in Power BI (Home > **Transform data** > **Edit parameters**). The file keeps the value it was saved with: check it before a file is shared.
+6. **Excel** (`analytics/report.xlsx`): SQL sent as written, through the DSN.
+   - **`Gold`**, the schema's name, a blank query (Home > **New Source** > **Other Sources** > **Blank Query**), loaded as **Only Create Connection** (**Close & Load To…**), as it is not a table:
+
+     ```powerquery
+     let
+         Gold = Environment & "." & Environment & "_gold"
+     in
+         Gold
+     ```
+
+   - **Each table's query** names its table after `Gold`, its rows ordered, as a table has no order of its own. The daily sheet's:
+
+     ```powerquery
+     let
+         Source = Odbc.Query(
+             "dsn=databricks_analytics",
+             "select * from " & Gold & ".fct_journal_entries__daily order by local_date desc, room"
+         )
+     in
+         Source
+     ```
+
+   - The first refresh, and the first after each switch, asks to approve the native query: its text changed. `Gold` being text, not a source, mixing it with the DSN raises no privacy-level error (`Formula.Firewall`).
+   - Refresh, and check the sheet against the web apps' last loads.
+7. **Power BI Desktop** (2.143.878.0 or later, `analytics/report.pbix`). The sign-in is saved by Power BI on the PC, for the hostname and HTTP path, not in the file: one for both catalogs.
+   - **Get data** > **More…** > **Databricks** (not Azure Databricks). The warehouse's Connection details offer a `.pbids` file for Power BI: it fills in only the hostname and the HTTP path, so it is not needed.
+   - **Server Hostname:** `dbc-8b830ee2-a067.cloud.databricks.com`, no `https://`, no `/` at the end. **HTTP Path:** `/sql/1.0/warehouses/9990abb5ee1aace1`.
+   - **Advanced Options:** **Default catalog** and **Database** left empty. Filled in (`prod`, `prod_gold`), the navigator starts inside the schema, and a fact, which Power BI follows to its dims through its foreign keys, fails with "The key didn't match any rows in the table. Key= Name=prod"; a dim, which has none, loads. **Native query** empty: only tables picked in the navigator come with their relationships. **Implementation** `2.0 - ADBC`, the rest as it is.
+   - **Data Connectivity mode:** **Import**: gold is read once per refresh. DirectQuery would wake the SQL warehouse at each click.
+   - **Client credentials:** the application ID and the secret (step 2). When Power BI does not ask, it reuses a saved sign-in: File > Options and settings > Data source settings > Global permissions > the hostname > **Clear Permissions**, then connect again.
+   - **Navigator:** `prod` > `prod_gold`, then the tables. Then, in **Transform data**, each query made to read `Gold` in place of the catalog and the schema the navigator wrote in:
+     - **`Gold`**, a blank query (Home > **New Source** > **Blank Query**), its **Enable load** off (right-click):
+
+       ```powerquery
+       let
+           Source = DatabricksMultiCloud.Catalogs("dbc-8b830ee2-a067.cloud.databricks.com", "/sql/1.0/warehouses/9990abb5ee1aace1", null),
+           Catalog = Source{[Name=Environment,Kind="Database"]}[Data],
+           Gold_Schema = Catalog{[Name=Environment & "_gold",Kind="Schema"]}[Data]
+       in
+           Gold_Schema
+       ```
+
+     - **Each table's query**, its table only:
+
+       ```powerquery
+       let
+           dim_absolute_positions_Table = Gold{[Name="dim_absolute_positions",Kind="Table"]}[Data]
+       in
+           dim_absolute_positions_Table
+       ```
+
+   - The relationships come with the navigator's first load, and stay through a switch: both catalogs have the same tables and columns. **Update or delete relationships when refreshing data** stays off (File > Options and settings > Options > Current file > Data Load).
+   - To check: View > **Query Dependencies** shows every table under `Gold`, and **Data source settings** > **Data sources in current file** one source, the hostname.
+
+To check that it reads gold only: a query on `prod.prod_silver` through `databricks_analytics` is refused.

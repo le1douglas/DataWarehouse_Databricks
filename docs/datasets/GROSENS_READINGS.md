@@ -22,10 +22,10 @@ Open:
 
 ## The file
 
-- **Samples**: none from a source: the web app writes the file. The test files of 2026-12-09 were in the old user files folder (`test_*.csv`, never in git), described in the log; a new test file goes into `dev`'s landing volume, `/Volumes/dev/dev_landing/grosens_readings/`.
+- **Samples**: none from a source: the web app writes the rows. The test files of 2026-12-09 were in the old user files folder (`test_*.csv`, never in git), described in the log; a new test file goes into `dev`'s landing volume, `/Volumes/dev/dev_landing/grosens_readings/`.
 - **Who writes it**: a program of ours, the grosens_readings web app. A person reads the values off GroSens and types them in, the same kind of user as the drip and drain web app's. Anything off is an upstream fault, refused.
-- **Format**: a csv with a header row, `,`, UTF-8, `"` as quote.
-- **How it arrives**: Submit writes the draft to the landing volume as `grosens_readings/<yyyy-mm-dd>-grosens.csv`, overwriting the day's file, then starts the load.
+- **Format**: a walk's table in the web apps' database, every column text (a csv with a header row, `,`, UTF-8, `"` as quote, until 2026-12-21).
+- **How it arrives**: the day's draft is the table `grosens_readings.grosens` in the web apps' database; Submit starts the load, which reads it (`source=lakebase`, `source_name=grosens`).
 - **How often and how big**: one file a day, sent again whole when changed; 40 rows. A day can have every room, some, or none; a day skipped has no file.
 
 ## The content
@@ -38,7 +38,7 @@ One row is a flowering room side. Only `fct_journal_entries__daily` pivots the s
 
 | layer | one row per | |
 |---|---|---|
-| csv, bronze | room side, per submission | append only: a day sent twice is there twice |
+| the walk's table, bronze | room side, per submission | append only: a day sent twice is there twice |
 | staging | room side, of one load | `local_date` derived, values cast |
 | silver | room side, local date | the day's latest submission |
 | gold, `fct_grosens_readings` | room side, local date | every row, skipped included, rounded |
@@ -116,13 +116,13 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 - **What the app sets itself**, in the draft, values of the row like any other (the grid above: after a Submit; before the first, every row `in_progress`, `date_time` empty):
   - `reading_status`: `in_progress` when the day's draft is made, and until Submit, whatever is typed. Submit sets it on every row from its values: `measured` with a value, `skipped` without (empty or `n.a`). Set again at each Submit, so a row typed after one is `measured` at the next
   - `date_time`, to the microsecond: set by Submit, the same moment on every row. Empty until the first Submit
-- **Which day a submission belongs to**: the day of the Submit, which names the file and stamps every row with the same moment. A second Submit of the day replaces the day, with no question: the grid shows what it replaces.
-- **Past midnight** (2026-12-10): a file is always one day, as above. A draft typed before midnight and submitted after is the day of the Submit: the user's to check, as the values are.
+- **Which day a submission belongs to**: the day of the Submit, which stamps every row with the same moment. A second Submit of the day replaces the day when the user answers Overwrite, and is refused when they answer Don't overwrite (2026-12-21: before, it replaced the day with no question).
+- **Past midnight** (2026-12-10): a submission is always one day, as above. A draft typed before midnight and submitted after is the day of the Submit: the user's to check, as the values are.
 
 ### One page, `/grosens_readings`
 
 - The status bar: Back to the home page at its left, `GroSens readings` and the day in its center, Submit at its right.
-- A grid (AG Grid, as the review grid of journal entries): every column of the csv, in its order, the values as the csv holds them, the headers as the csv's names, the columns sharing the width. Only `ec_min`, `ec_max`, `wc_min` and `wc_max` editable; the others greyed out. The flowering rooms in the order of `seed_rooms.csv` (the morning rooms, then the afternoon ones), each `left` then `right`.
+- A grid (AG Grid, as the review grid of journal entries): every column of the walk, in its order, the values as the table holds them, the headers as the columns' names, the columns sharing the width. Only `ec_min`, `ec_max`, `wc_min` and `wc_max` editable; the others greyed out. The flowering rooms in the order of `seed_rooms.csv` (the morning rooms, then the afternoon ones), each `left` then `right`.
 
   ```
   reading_status  date_time                  room  room_side  ec_min  ec_max  wc_min  wc_max
@@ -137,29 +137,28 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 
 ### The day's draft
 
-- One row of `webapps.drafts`, dataset `grosens_readings`, name `grosens`, as each walk's (`journal_entries`, `<walk>`), its csv as text, the shared `WorkInProgressCsv` (`_shared/core/work_in_progress_csv.py`): it outlives a refresh and a restart. One tab at a time (`docs/CODING_STANDARDS.md`, One tab per draft).
-- Submit writes it to the landing volume, and deletes it here once the load has started. Made again when missing, by the page or an edit: copied back from today's file in the landing volume when there is one, its rows as Submit made them ready; else 2 rows per flowering room, `in_progress`, their values empty.
-- A new day starts empty: the next day there is no file of the day, so new rows. Nothing compared.
-- Never submitted, such as left past midnight: the draft is there, so kept, and its next Submit is that day's file. A file is always one day, as Submit gives every row its moment.
-- Its format is the submitted file's: bronze's columns, `reading_status` and `date_time` set as above, then `record_index`, each row's place, which the grid does not show. A line of the grid is a row, its grid row id its `record_index`.
-- After a load, published or refused: the grid shows the whole day, made again from the day's file, and what is typed since.
+- The table `grosens_readings.grosens` in the web apps' database, one row per room side, the shared `Draft` (`_shared/core/draft.py`): `day`, the day it was started, `record_index`, then bronze's columns. It outlives a refresh and a restart. One tab at a time (`docs/CODING_STANDARDS.md`, One tab per draft).
+- Made new with 2 rows per flowering room, `in_progress`, their values empty: when it has no rows, and as the page opens on a later day, once a load of it has ended since its day. Never submitted, such as left past midnight: kept, and its next Submit is that day's.
+- Submit leaves the rows as they were sent: after a load, published or refused, the grid shows them, with what is typed since.
+- A line of the grid is a row, its grid row id its `record_index`, which the grid does not show.
 
 ### Submit
 
-- Takes the moment once, which names the file and is every row's `date_time`.
-- Asks the landing volume whether the day's file is there: then the question first (Replace or Cancel).
-- Makes the draft ready (`prepare_for_submit(moment)`): every row `measured` or `skipped` from its values, `date_time` the moment on every row, every value left empty `n.a`.
-- Writes the draft as it is to `/Volumes/<catalog>/<catalog>_landing/grosens_readings/<yyyy-mm-dd>-grosens.csv`, overwriting the day's file, starts the job `load_dataset` with `{dataset, landing_file_name}`, then deletes the draft. A failed write or start keeps it. The shared rule, `<yyyy-mm-dd>-<draft name>.csv` (`get_submitted_file_name`).
-- What Submit does is the shared `SubmitFlow` (`_shared/ui/submit_flow.py`), the same for every web app. The load in the load dialog, read from Databricks by the page every second until it ends. A page that opens reads the latest load of today's file: running, it follows it; refused, its failures shown again. A Submit while a load of the file runs follows it, nothing started.
+- Takes the moment once: every row's `date_time`.
+- Asks Databricks for the draft's latest run: one that has not ended is followed, nothing started.
+- Asks, every time, whether to overwrite what was already submitted for the day: Cancel, Don't overwrite, Overwrite.
+- Makes the draft ready (`prepare_for_submit(moment)`): every row `measured` or `skipped` from its values, `date_time` the moment on every row, every value left empty `n.a`, all rows written in one transaction.
+- Starts the job `load_dataset` with `{dataset: grosens_readings, source: lakebase, source_name: grosens, allow_overwrite}`. A failed start keeps the rows as they were made ready, and says why.
+- What Submit does is the shared `SubmitFlow` (`_shared/ui/submit_flow.py`), the same for every web app. The load in the load dialog, read from Databricks by the page every second until it ends. A page that opens reads the latest load of the draft since its day: running, it follows it; refused, its failures shown again.
 - Published: the dialog says so, with the rows replaced, and Done closes it.
-- Refused: the load's failures of the file above the grid, its failures of rows on the grid's cells, each row found by its `record_index`. Fixed in place, then submitted again.
+- Refused: the load's failures of the whole submission above the grid, its failures of rows on the grid's cells, each row found by its `record_index`. Fixed in place, then submitted again.
 
 ### Code
 
-- `grosens_readings/core/`: the day's csv, `grosens_readings_csv.py` (`DATASET`, the keys, the rows), its row class, `grosens_reading.py`; its submission is the shared `Submission`. No UI, so tested without a browser.
+- `grosens_readings/core/`: the day's draft, `grosens_readings_draft.py` (`DATASET`, the keys, the rules of Submit), its row class, `grosens_reading.py`; its submission is the shared `submission.py`. No UI, so tested without a browser.
 - `grosens_readings/pages/home/`: the page, `home_page.py`, the shared submit page (`_shared/ui/submit_page.py`) with what a cell takes, `read_cell_input`: a number, its `,` made `.` (`core/decimal_input.py`).
-- Shared with journal entries: in `_shared/core/warehouse/`, `submission.py`, `load_dataset.py` and `landing_files.py` (the calls to Databricks, through `databricks_api.py`), the file's name in `_shared/settings.py`, and in `_shared/ui/` the submit flow with its load dialog and report box, and the failure tooltip.
-- The csv's columns are `GrosensReading`'s fields, in bronze's order, then `record_index` (`WorkInProgressCsv.get_file_columns`): a row class that drifts from bronze is refused by the load, at ingest.
+- Shared with journal entries: in `_shared/core/`, `draft.py` and `database/walk_rows.py` (the walk's table), in `_shared/core/warehouse/`, `submission.py` and `load_dataset.py` (the calls to Databricks, through `databricks_api.py`), and in `_shared/ui/` the submit flow with its load dialog and report box, and the failure tooltip.
+- The walk's columns are `GrosensReading`'s fields, in bronze's order (`Draft.get_columns`), its table's in `create_webapps_tables.sql`: columns that drift from bronze are refused by the load, at ingest.
 
 ## The output
 

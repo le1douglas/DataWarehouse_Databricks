@@ -14,7 +14,7 @@ from _shared.core.warehouse.failures_feedback_lineage import FailuresFeedbackLin
 class FailuresFeedbackRow:
     """A test that failed or warned on one row of the file.
 
-    - record_index: the row's place in the draft, 0 for the first row after the header, as the csv sent it
+    - record_index: the row's place in the draft, 0 for the first, as the draft sent it
     - status: fail or warn
     - description: the test's message, meta.description
     - fields: each staging column the test names → its lineage, its value and the file's cells it comes from

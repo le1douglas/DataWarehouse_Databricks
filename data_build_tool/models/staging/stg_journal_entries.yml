@@ -22,7 +22,8 @@ models:
       # the business key, read from slvr_journal_entries.yml: one reading per position per day
       # - its fields named in the description too, as the failure names none: change both together
       # - whatever its reading_status: a skipped position is that day's entry
-      # - within the load only: the day's rows in silver are replaced, and warn_overwritten_rows lists them
+      # - within the load only: the day's rows in silver are replaced when the load allows it, which
+      #   warn_overwritten_rows judges (allow_overwrite)
       - unique_business_key_in_load_and_silver:
           config:
             meta:

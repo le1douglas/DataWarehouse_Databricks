@@ -4,8 +4,8 @@
 # - free edition stops it 24 hours after that. the same command starts it again
 # - its packages: python/pyproject.toml and python/uv.lock, which databricks installs
 # - it signs in as a service principal of its own, made with it: databricks puts its sign-in and the port in the app's
-#   environment. resources is what that principal may use, but for the catalog: its landing volumes and ref_rooms are
-#   granted by the job setup_warehouse (databricks/src/setup_warehouse/grant_webapps/grant_webapps.sql)
+#   environment. resources is what that principal may use, but for the catalog: ref_rooms is granted by the job
+#   setup_warehouse (databricks/src/setup_warehouse/grant_webapps/grant_webapps.sql)
 resources:
   apps:
     webapps:
@@ -39,7 +39,7 @@ resources:
           sql_warehouse:
             id: ${var.warehouse_id}
             permission: CAN_USE
-        # the drafts and the settings, in the environment's project (webapps.database.yml)
+        # the walks' rows and the settings, in the environment's project (webapps.database.yml)
         - name: database
           postgres:
             branch: ${resources.postgres_projects.webapps_database.name}/branches/main

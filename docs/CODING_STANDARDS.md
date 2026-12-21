@@ -48,7 +48,7 @@ How code in this repository is named and written. Domain terms are defined in `d
 - Before writing SQL or Jinja for a common pattern (pivot, unpivot, date spine, surrogate key, union of relations, deduplication, a column list from a relation), check the installed packages (`packages.yml`) for a macro that does it, dbt_utils first, and use it, with a short comment when an argument is not obvious. Write it by hand only when no macro fits, and say why in a comment (such as `pivot` writing its own alias, so nothing can wrap it). Example: `fct_journal_entries__daily` pivots with `dbt_utils.pivot`. The same holds for data tests (dbt_expectations, dbt_utils, Elementary, above) before a test in `tests/generic/`.
 - Repeated column lists go in a Jinja `{% set %}` list and a loop.
 - Hand-written DDL (`databricks/src/setup_warehouse/create_tables/create_tables.sql`): uppercase keywords, `CREATE TABLE IF NOT EXISTS`, never `CREATE OR REPLACE` (append-only tables refuse it). It is not formatted by any tool.
-- A bronze table declares the load metadata columns first (`docs/GLOSSARY.md`), then only the columns the source sends, every one `STRING`, with `TBLPROPERTIES ('delta.appendOnly' = 'true')`. Databricks has no table inheritance and enforces no key. The list of the load metadata columns is declared three times, once per language, each naming the other two: bronze's DDL, `LOAD_METADATA_COLUMNS` in `databricks/src/load_dataset/ingest/ingest_file.py` and the `load_metadata_columns` var in `data_build_tool/dbt_project.yml`.
+- A bronze table declares the load metadata columns first (`docs/GLOSSARY.md`), then only the columns the source sends, every one `STRING`, with `TBLPROPERTIES ('delta.appendOnly' = 'true')`. Databricks has no table inheritance and enforces no key. The list of the load metadata columns is declared three times, once per language, each naming the other two: bronze's DDL, `LOAD_METADATA_COLUMNS` in `databricks/src/load_dataset/ingest/ingest_delivery.py` and the `load_metadata_columns` var in `data_build_tool/dbt_project.yml`.
 - `dbt format` (layout) and `dbt lint` (every rule, reported) are the only SQL tools, run from `data_build_tool/`: do not add another formatter next to them. They read `data_build_tool/.sqlfluff`, SQLFluff's format and rule codes, as SQLFluff does not run on dbt v2 (D21). A cast is `::`, not `cast()`; `group by` and `order by` name their columns, never a number. The hand-written DDL is not formatted by any tool.
 
 
@@ -91,15 +91,15 @@ python/src/
     _shared/              what more than one web app uses
         main.py           the server: every web app's web_app.py imported, ui.run
         settings.py       what every web app shares: TIMEZONE, VERSION, CATALOG, SQL_WAREHOUSE_ID,
-                          DATABASE_ENDPOINT, DATABRICKS_APP_PORT, and a submitted file's name and landing folder
+                          DATABASE_ENDPOINT, DATABRICKS_APP_PORT
         persistent_setting.py  a setting a person changes while the app runs (PersistentSetting), declared in
                           settings.py with its default, kept in the web apps' database
         core/             the shared behaviour: the clock (clock.py), the web apps found by their folders and what
-                          each declares (web_apps.py, WebApp), the draft (work_in_progress_csv.py and _row.py), the
-                          warehouse (warehouse/: databricks_api.py, the one client of Databricks; the landing volume,
-                          landing_files.py; the rooms; a load, its steps, its outcome and failures; a draft's
-                          submission; the queries in sql/), the web apps' own database (database/: lakebase.py, the
-                          one place a statement is sent from; drafts.py; saved_settings.py)
+                          each declares (web_apps.py, WebApp), the draft (draft.py, Draft, and its row,
+                          work_in_progress_row.py), the warehouse (warehouse/: databricks_api.py, the one client of
+                          Databricks; the rooms; a load, its steps, its outcome and failures; a draft's submission,
+                          submission.py; the queries in sql/), the web apps' own database (database/: lakebase.py,
+                          the one place a statement is sent from; walk_rows.py, the walks' tables; saved_settings.py)
         pages/home/       the page at /: every web app, a link to its start under its title
         ui/               the shared elements: status bar (title, Back), page layout, confirm dialog, the grid of a
                           draft, the submit flow with the load dialog and load report box, the failure tooltip, and
@@ -108,14 +108,14 @@ python/src/
         web_app.py        its pages imported, WEB_APP: its title and its start
         page_urls.py      every url of the app, once: the patterns of @ui.page and the functions that fill them
         settings.py       its own settings, its TITLE included. no NiceGUI: core/ reads it
-        core/             its behaviour: its row class and csv class at least
+        core/             its behaviour: its row class and draft class at least
         pages/<page>/     one folder per page: <page>_page.py, its route, and ui/, the elements only it uses
 ```
 
-- A new web app: a folder with `web_app.py` (`WEB_APP`), `page_urls.py`, `settings.py` (`TITLE`), a row class and a csv class in `core/`, and a page that calls `draw_submit_page` (`_shared/ui/submit_page.py`) with what differs: its title, where Back goes, what a cell takes. The grid, Submit, the load, its failures and the status bar come with it.
-- What differs per dataset is an argument of the shared code (a page's, the grid's `read_cell_input`), not a subclass that overrides a method; a dataset subclasses only the draft's row and csv.
+- A new web app: a folder with `web_app.py` (`WEB_APP`), `page_urls.py`, `settings.py` (`TITLE`), a row class and a draft class in `core/`, its walks' tables (`create_webapps_tables.sql`), and a page that calls `draw_submit_page` (`_shared/ui/submit_page.py`) with what differs: its title, where Back goes, what a cell takes. The grid, Submit, the load, its failures and the status bar come with it.
+- What differs per dataset is an argument of the shared code (a page's, the grid's `read_cell_input`), not a subclass that overrides a method; a dataset subclasses only the draft's row and the draft.
 - The clock is read only through `_shared/core/clock.py` (`now`, `today`), urls only through the app's `page_urls.py`, Databricks only through `databricks_api.py`.
-- A draft's columns are its row class's fields, one per column of the bronze table, in its order, then `record_index`, which `WorkInProgressCsv` writes (each row's place in the draft, 0 for the first): declared once in Python, checked by the load's ingest. `record_index` is no row's field, so the grid does not show it; the load sends it back with each failing row, and the grid finds the row by it, its grid row id.
+- A draft's columns are its row class's fields, one per column of the bronze table, in its order, then `record_index`, the walk's table's key (each row's place in the draft, 0 for the first): declared once in Python, checked by the load's ingest against bronze's columns. `record_index` is no row's field, so the grid does not show it; the load sends it back with each failing row, and the grid finds the row by it, its grid row id.
 - Reference data is read from the warehouse, with a query on the SQL warehouse (`databricks_api.query`), the first time a page needs it, once per process, such as the rooms (`_shared/core/warehouse/rooms.py`): never a copy of a seed kept by hand. Nothing is read as the server starts.
 - Everything of one web app lives in its folder, and `_shared/` names no web app. A new web app is a new folder with its `web_app.py`, which `_shared/core/web_apps.py` finds: nothing in `_shared/` changes, and `/` lists it.
 - Every route of a web app is under `/<web app>`, its folder's name: its start at `/<web app>`, the rest below it (`/journal_entries/<walk>`). `/` is `_shared`'s.
@@ -126,25 +126,28 @@ python/src/
 - Imports are from `python/src`, on `PYTHONPATH` in every image: `from _shared.core.warehouse import load_dataset`, `from journal_entries.core.walk.walk import Walk`.
 - No `__init__.py`: a folder imports as a package without one. The exception is `python/tests`, where two test files of the same name need one each.
 
-## Drafts and the landing volume
+## Drafts and the web apps' database
 
-A file to load lives in its dataset's landing volume, `/Volumes/<catalog>/<catalog>_landing/<dataset>/` (D8): put there by a person, through the Databricks UI or `databricks fs cp`, or by a web app's Submit. There is no local folder of files to load.
+A web app's draft is a walk, the latest version of its rows, in a table of its own in the web apps' database, Lakebase's Postgres, a project per environment (D42). Its load reads the table itself, through Unity Catalog. A file to load by hand lives in its dataset's landing volume, `/Volumes/<catalog>/<catalog>_landing/<dataset>/` (D8), put there through the Databricks UI or `databricks fs cp`; the web apps write none. There is no local folder of files to load.
 
 ```
-the web apps' database (Lakebase, a project per environment)
-    webapps.drafts                     a web app's drafts, one row each: its dataset, its name, its csv as text
+the web apps' database (Lakebase, a project per environment: webapps-dev, webapps-prod)
     webapps.settings                   the persistent settings that were set
+    <dataset>.<walk>                   a walk's rows, such as journal_entries.morning, grosens_readings.grosens:
+                                       day, record_index (the key), then bronze's columns, every one text
+the same database in Unity Catalog (webapps_<catalog>, read-only, registered by the owner)
+    <dataset>.<walk>                   what a load reads: load_dataset with source=lakebase, source_name=<walk>
 landing volume (/Volumes/<catalog>/<catalog>_landing)
-    <dataset>/<yyyy-mm-dd>-<draft>.csv  a submission, such as journal_entries/2026-12-16-morning.csv
-    <dataset>/<any name>.csv           a file put there by hand
+    <dataset>/<any name>.csv           a file put there by hand: load_dataset with source=file, source_name=<file>
 ```
 
-- The web apps read and write the landing volume themselves, through the Files API, and start and follow their loads through the Jobs API. The job never sees a draft: it gets a dataset and a file's name.
+- The web apps read and write their walks' rows in Postgres, and start and follow their loads through the Jobs API. The job gets a dataset and a walk's name, and reads the rows through Unity Catalog: never through the app.
 - The sign-in: the Databricks App's is a service principal of its own, which Databricks puts in its environment; the local server's is the pipeline's, `DATABRICKS_*` in the env file.
-- The two tables are made by the job `setup_warehouse` (`databricks/src/setup_warehouse/create_webapps_tables/`), whose service principal owns them. The app only reads and writes rows; a server makes no table.
+- The tables are made by the job `setup_warehouse` (`databricks/src/setup_warehouse/create_webapps_tables/`), whose service principal owns them. The app only reads and writes rows; a server makes no table. A new walk is a new table there, with its grant.
 - The database is never read on a timer or in a binding (`lakebase.py`): that would hold the page at each read, and keep the database from going to sleep. What such a place needs is kept in memory.
-- Each draft is one row, and each submission one file in the landing volume. Submit writes the draft's bytes unchanged to the landing volume, overwriting a file of that name, starts the job `load_dataset` with `{dataset, landing_file_name}`, and deletes the draft once the run has started. A start that fails keeps the draft; its file may be in the volume already, so the next Submit asks before it replaces it.
-- A missing draft is asked of the landing volume: the web app copies today's file back as the draft when there is one. Otherwise the draft is made new, as on a new day. While Databricks is not reached a draft cannot be made again: the page says why.
-- "Already submitted today?" is asked of the landing volume itself (`landing_files.is_there`), never of the job's runs: a file can be there without a run, and one can be removed by hand.
-- The pipeline never moves or deletes a file of the landing volume, loaded or refused. A draft submitted again the same day overwrites its file: the source's doing. Bronze and `ctl_loads.content_hash` keep every load.
-- **One tab per draft.** Two tabs on different rows of a draft keep both their values: a write changes its own row of the csv as it is then, and starts again if another came in between (`drafts.change`). On the same row the last one stays, and no tab shows the other's values until it is loaded again. The tab that submits cannot edit until its load ends: its load dialog stays open, and a reload follows the run again. A second tab already open on the same draft follows no run and stays editable: an edit before Submit reads the draft goes into the submission unseen; one between that and the delete, about a second, is lost, as the draft comes back from the landing volume without it. Keep a draft open in one tab.
+- A save writes its own row, by its key (`walk_rows.py`). Making the walk new and making it ready for Submit write every row in one transaction.
+- Submit asks, every time, whether the rows may replace what was already submitted (Cancel, Don't overwrite, Overwrite): only the warehouse knows what was sent, by whom or by hand. The answer is the load's `allow_overwrite`. Then the rows are made ready and `load_dataset` started with `{dataset, source: lakebase, source_name: <walk>, allow_overwrite}`.
+- Nothing deletes a walk's rows after Submit: they are what bronze got. A walk is made new only when it has none, or when its day is over and a run of it has ended since (`submission.open_draft`); one never sent goes on. If Postgres loses its rows, the walk starts new: what was sent is in bronze and silver.
+- A draft's state is not stored: it is read from its rows and its walk's latest run since its day, found by the run's parameters (`submission.find_latest_run`). Databricks not reached keeps the rows as they are.
+- The pipeline never moves or deletes a file of the landing volume, loaded or refused. Bronze and `ctl_loads.content_hash` keep every load.
+- **One tab per draft.** Two tabs on different rows of a draft keep both their values: a write changes its own row only. On the same row the last one stays, and no tab shows the other's values until it is loaded again. The tab that submits cannot edit until its load ends: its load dialog stays open, and a page that opens follows the run. A second tab already open on the same draft follows no run and stays editable: an edit before `ingest` reads the table goes into the load unseen; one after it is in the rows but not in bronze. Keep a draft open in one tab.

@@ -60,7 +60,7 @@ class JournalEntryCard(ui.card):
     - selected: its ml and remarks bound to the entry, its live values to the walk's (live_values), so the pen and
       the typing show by themselves, the live values blinking. Confirm (confirm), enabled while is_confirm_allowed
       says so, and Skip (skip). every key in the ml is passed on (press)
-    - unconfirmed: its ml and remarks bound to the entry too, its live values the entry's, as the csv has them.
+    - unconfirmed: its ml and remarks bound to the entry too, its live values the entry's, as the draft has them.
       Confirm and Skip disabled. a tap anywhere on it selects it (select)
     """
 
@@ -111,7 +111,7 @@ class JournalEntryCard(ui.card):
         """The parts every card has, empty: its room and spot, the live values, the ml, the remarks."""
         ui.label(_format_card_title(entry)).classes("text-lg font-bold")
         # side by side, the ml first: the labels in a row, the values in a row under them
-        # - each labelled by its name in the entry, as it is written in the csv
+        # - each labelled by its name in the entry, as it is written in the draft
         self._live_grid = ui.grid(columns=len(METRICS) + 1).classes("w-full text-center gap-y-0 items-center")
         with self._live_grid:
             for label in ("ml", *METRICS):
@@ -131,7 +131,7 @@ class JournalEntryCard(ui.card):
         """Its values, read only, and Delete."""
         self.classes(CONFIRMED_LOOK)
         self._show_live_values(entry)
-        # no mask: the ml as the csv has it, such as 2x set by the review, not cut to its digits
+        # no mask: the ml as the draft has it, such as 2x set by the review, not cut to its digits
         self._ml.props(remove="mask")
         self._ml.value = entry.ml
         self._remarks.value = entry.remarks
@@ -147,7 +147,7 @@ class JournalEntryCard(ui.card):
         - on_value_change after bind_value: the binding sets the field first, which is no change
         - the binding sets the entry before on_value_change is called (NiceGUI's BindableProperty)
         """
-        # a field emptied is empty text, as in the csv
+        # a field emptied is empty text, as in the draft
         self._ml.bind_value(entry, "ml", forward=lambda text: text or "")
         self._remarks.bind_value(entry, "remarks")
         for field in self._fields:

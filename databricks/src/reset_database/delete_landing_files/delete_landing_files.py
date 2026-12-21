@@ -4,7 +4,7 @@
 #   is emptied too
 # - for good: a deleted file cannot be brought back, as a dropped table can for 7 days
 # - before the drops: a failure here leaves the tables as they were, and the next reset deletes the files that are left
-# - the web apps' drafts are the next task's (empty_webapps_tables)
+# - the web apps' walks are the next task's (empty_webapps_tables)
 import argparse
 
 from databricks.sdk import WorkspaceClient

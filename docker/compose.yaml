@@ -8,9 +8,9 @@ name: dw-dev
 
 services:
   # the web apps: the NiceGUI pages a grower enters data in, one server for every web app (python/src/_shared/main.py)
-  # - they reach only databricks, with the sign-in below: its rest apis, for the rooms, the landing volumes and the job
-  #   load_dataset (python/src/_shared/core/warehouse/databricks_api.py), and lakebase, their own database, for the
-  #   drafts (python/src/_shared/core/database/). nothing of theirs is kept on this machine
+  # - they reach only databricks, with the sign-in below: its rest apis, for the rooms and the job load_dataset
+  #   (python/src/_shared/core/warehouse/databricks_api.py), and lakebase, their own database, for the drafts, a table
+  #   per walk (python/src/_shared/core/database/). nothing of theirs is kept on this machine
   webapps:
     build:
       context: .. # the repo root. Dockerfile.dockerignore keeps only what the images need
@@ -24,9 +24,9 @@ services:
     environment:
       TZ: *timezone
       RELEASE: ${RELEASE} # the version the home page shows: dev
-      # the catalog of the rooms and of the landing volumes, and the job's environment
+      # the catalog of the rooms, and the job's environment
       DBT_CATALOG: ${DBT_CATALOG:?set DBT_CATALOG in the env file}
-      # the sign-in to databricks, the dev container's: the service principal that owns the drafts' tables
+      # the sign-in to databricks, the dev container's: the service principal that owns the walks' tables
       DATABRICKS_HOST: ${DATABRICKS_HOST:?set DATABRICKS_HOST in the env file}
       DATABRICKS_CLIENT_ID: ${DATABRICKS_CLIENT_ID:?set DATABRICKS_CLIENT_ID in the env file}
       DATABRICKS_CLIENT_SECRET: ${DATABRICKS_CLIENT_SECRET:?set DATABRICKS_CLIENT_SECRET in the env file}

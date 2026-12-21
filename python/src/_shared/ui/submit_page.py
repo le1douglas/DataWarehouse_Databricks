@@ -13,7 +13,7 @@ from collections.abc import Callable
 
 from nicegui import ui
 
-from _shared.core.work_in_progress_csv import WorkInProgressCsv
+from _shared.core.draft import Draft
 from _shared.ui.page_layout import fill_screen_height
 from _shared.ui.status_bar import StatusBar
 from _shared.ui.submit_flow import SubmitFlow, do_nothing
@@ -21,7 +21,7 @@ from _shared.ui.work_in_progress_grid import CellInput, WorkInProgressGrid, keep
 
 
 def draw_submit_page(
-    draft: WorkInProgressCsv,
+    draft: Draft,
     *,
     title: str,
     back_url: str,

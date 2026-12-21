@@ -1,7 +1,6 @@
-"""What Submit starts, the same for every web app: the question, the draft made ready, written to the landing
-volume and its load started, then the load shown in the page, which reads it from Databricks itself. A page that opens
-reads the latest load of its draft's file of today the same way: a refresh, a second tab and a restart of the web app
-are one case.
+"""What Submit starts, the same for every web app: the question, the draft made ready and its load started, then the
+load shown in the page, which reads it from Databricks itself. A page that opens reads the latest load of its draft's
+walk the same way: a refresh, a second tab or phone and a restart of the web app are one case.
 
 What it asks of the draft and the submission is core (_shared/core/warehouse/submission.py, load_dataset.py): here how
 it is shown.
@@ -14,19 +13,21 @@ from nicegui import ui
 
 from _shared.core import clock
 from _shared.core.database.lakebase import DatabaseError
+from _shared.core.draft import Draft
 from _shared.core.warehouse import load_dataset
 from _shared.core.warehouse.databricks_api import DatabricksApiError, JobRun
 from _shared.core.warehouse.load_outcome import LoadOutcome, read_run_outcome
 from _shared.core.warehouse.load_step import FIRST_LOAD_STEPS, read_load_steps
-from _shared.core.warehouse.submission import Submission, find_todays_run
-from _shared.core.work_in_progress_csv import WorkInProgressCsv
+from _shared.core.warehouse.submission import find_latest_run, start_load
 from _shared.ui.load_dialog import LoadDialog
 from _shared.ui.load_report_box import LoadReportBox
 
 # seconds between two looks at a run
 POLL_INTERVAL = 1.0
 # one set of texts for every dataset: they name no part of one, such as a walk
-_REPLACE_QUESTION = "Today's submission is there already. Replace its readings with these?"
+# - asked at every Submit, as only the warehouse knows what was sent, by whom or by hand: the answer is the load's
+_OVERWRITE_QUESTION = "If readings of these days and places were submitted already, overwrite them?"
+_OVERWRITE_NOTE = "Overwritten readings cannot be brought back. Don't overwrite: such a submission is refused"
 
 logger = logging.getLogger(__name__)
 
@@ -40,17 +41,17 @@ class SubmitFlow:
     drawn where the flow is made, above the page's grid.
 
     - Submit: the page's own button, wherever it likes, calls submit. whether it is allowed is the page's
-    - one dialog from the click: the load dialog, its spinner while Databricks is asked, its question when today's file
-      is there, then the load's steps. Submit stopped, by Cancel or an error: the dialog closed
-    - as the page opens: the latest run of the draft's file of today read once. Not ended, followed; ended, its
+    - one dialog from the click: the load dialog, its spinner while Databricks is asked, its question, then the load's
+      steps. Submit stopped, by Cancel or an error: the dialog closed
+    - as the page opens: the latest run of the draft's walk since its day read once. Not ended, followed; ended, its
       outcome shown, but for a published one, which shows nothing
     - a run followed: Databricks asked every POLL_INTERVAL, its steps in the load dialog, until it ends, however long.
       A run stuck, or Databricks not reached: the user reloads the page. Nothing asked while no run is followed: a
       load started in another tab is seen on a reload, or at Submit, which follows it
     - published: the load dialog stays open with the rows replaced, the report box hidden. Done closes it, then calls
       the page's on_user_done, such as back to the home page
-    - not published: the dialog closed, the load's state and its failures of the file in the report box; no report,
-      the box says why
+    - not published: the dialog closed, the load's state and its failures of the walk as a whole in the report box; no
+      report, the box says why
     - knows no grid: on_load_ended gives the page the outcome, to highlight its rows
     - the page's callbacks, each optional:
       - on_user_done: Done of a published load clicked
@@ -59,7 +60,7 @@ class SubmitFlow:
 
     def __init__(
         self,
-        draft: WorkInProgressCsv,
+        draft: Draft,
         on_user_done: Callable[[], None] = do_nothing,
         on_load_ended: Callable[[LoadOutcome], None] = do_nothing,
     ) -> None:
@@ -83,14 +84,14 @@ class SubmitFlow:
     async def submit(self) -> None:
         """Submits the draft, in one order for every dataset:
 
-        1. the moment taken, the submission made from it: its file named
-        2. Databricks asked for the file's latest run: one not ended, followed, nothing done. Not reached, not submitted
-        3. the file of the day looked up in the landing volume: the question first. Cancel, nothing written.
+        1. the moment taken
+        2. Databricks asked for the walk's latest run: one not ended, followed, nothing done. Not reached, not submitted
+        3. the question: overwrite or not. Cancel, nothing written
         4. the draft made ready with the moment
-        5. the draft written to the landing volume and its load started, then followed. Not started: why, in the
-           report box, the draft as it was made ready
+        5. its load started with the answer, then followed. Not started: why, in the report box, the draft as it was
+           made ready
 
-        - the draft not read or written at 4, or at 5 before its load is started: not submitted, why
+        - the draft not read or written at 2 or 4: not submitted, why
         - the load dialog open from the click, its spinner until the question or the load's steps. Closed when
           Submit stops before a load is followed
         """
@@ -106,22 +107,23 @@ class SubmitFlow:
 
     async def _submit(self) -> None:
         moment = clock.now()
-        submission = Submission(self._draft, moment)
-        self._load_dialog.show_checking(submission.file_name)
         try:
-            run = await find_todays_run(self._draft, moment.date())
+            submitted = self._describe_draft()
+            self._load_dialog.show_checking(submitted)
+            run = await find_latest_run(self._draft)
+        except DatabaseError as error:
+            ui.notify(f"Not submitted, the draft not read: {error}", type="negative")
+            return
         except DatabricksApiError as error:
             ui.notify(f"Not submitted, Databricks not reached: {error}", type="negative")
             return
         if run is not None and not run.has_ended():
-            self._follow(run.run_id, submission.file_name)
+            self._follow(run.run_id, submitted)
             return
-        try:
-            is_overwriting = await submission.is_overwriting()
-        except DatabricksApiError as error:
-            ui.notify(f"Not submitted, today's submission not looked up: {error}", type="negative")
-            return
-        if is_overwriting and not await self._load_dialog.ask(_REPLACE_QUESTION, "Replace", "save"):
+        allow_overwrite = await self._load_dialog.ask(
+            _OVERWRITE_QUESTION, _OVERWRITE_NOTE, "Don't overwrite", "Overwrite"
+        )
+        if allow_overwrite is None:
             return
         try:
             self._draft.prepare_for_submit(moment)
@@ -129,37 +131,37 @@ class SubmitFlow:
             ui.notify(f"Not submitted: {error}", type="negative")
             return
         try:
-            run_id = await submission.start_load()
-        except (DatabaseError, DatabricksApiError) as error:
-            logger.warning("%s: not loaded: %r", submission.file_name, error)
+            run_id = await start_load(self._draft, allow_overwrite)
+        except DatabricksApiError as error:
+            logger.warning("%s: not loaded: %r", submitted, error)
             self._show_outcome(LoadOutcome.unreported(f"Not loaded: {error}"))
             return
-        self._follow(run_id, submission.file_name)
+        self._follow(run_id, submitted)
 
     async def _read_latest_run(self) -> None:
-        """As the page opens: the latest run of the draft's file of today. Not ended, followed; ended, its outcome,
-        but for a published one, which shows nothing. Databricks not reached: the page as it is, a warning logged."""
-        today = clock.today()
+        """As the page opens: the latest run of the draft's walk since its day. Not ended, followed; ended, its
+        outcome, but for a published one, which shows nothing. Databricks or the database not reached: the page as it
+        is, a warning logged."""
         try:
-            run = await find_todays_run(self._draft, today)
-        except DatabricksApiError as error:
+            run = await find_latest_run(self._draft)
+        except (DatabaseError, DatabricksApiError) as error:
             logger.warning("%s: its latest load not read: %r", self._draft.name, error)
             return
         if run is None:
             return
         if not run.has_ended():
-            self._follow(run.run_id, self._draft.get_landing_file_name(today))
+            self._follow(run.run_id, self._describe_draft())
             return
         outcome = await read_run_outcome(run)
         self._on_load_ended(outcome)
         if not outcome.is_published:
             self._show_outcome(outcome)
 
-    def _follow(self, run_id: int, file_name: str) -> None:
+    def _follow(self, run_id: int, submitted: str) -> None:
         """The run followed: the load dialog open, waiting for its turn until the run is first looked at, then looked
         at every POLL_INTERVAL."""
         self._run_id = run_id
-        self._load_dialog.show(file_name, FIRST_LOAD_STEPS)
+        self._load_dialog.show(submitted, FIRST_LOAD_STEPS)
         self._poll_timer.activate()
 
     async def _look_at_run(self) -> None:
@@ -183,8 +185,8 @@ class SubmitFlow:
 
     def _show_outcome(self, outcome: LoadOutcome) -> None:
         """Published: the dialog stays open with the rows replaced and Done, the report of an earlier load hidden.
-        Not published: the dialog closed, why in the report box: the load's state and its failures of the file, or
-        why there is no report."""
+        Not published: the dialog closed, why in the report box: the load's state and its failures of the walk as a
+        whole, or why there is no report."""
         if outcome.is_published:
             self._load_dialog.show_published(outcome.replaced_rows)
             self._report_box.set_visibility(False)
@@ -194,6 +196,13 @@ class SubmitFlow:
             self._report_box.show_failures(outcome.headline, outcome.failures_load)
         else:
             self._report_box.show_problem(outcome.headline)
+
+    def _describe_draft(self) -> str:
+        """What is submitted, in words: the draft's name and day, such as morning of 21 December 2026.
+
+        - DatabaseError: the draft's day not read
+        """
+        return f"{self._draft.name} of {self._draft.get_day():%d %B %Y}"
 
     def _finish(self) -> None:
         """Done, after a published load: the dialog closed, then the page's on_user_done."""

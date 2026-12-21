@@ -25,7 +25,8 @@ models:
       # the business key, read from slvr_grosens_readings.yml: one row per room side per day
       # - its fields named in the description too, as the failure names none: change both together
       # - an empty room side too: it is that day's row
-      # - within the load only: the day's rows in silver are replaced, and warn_overwritten_rows lists them
+      # - within the load only: the day's rows in silver are replaced when the load allows it, which
+      #   warn_overwritten_rows judges (allow_overwrite)
       - unique_business_key_in_load_and_silver:
           config:
             meta:
