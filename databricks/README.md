@@ -27,7 +27,7 @@ The bundle cannot do this: on Free Edition's default storage, only the UI or SQL
 ## 2. Grant the catalog (the SQL editor)
 
 Two identities on each catalog, by name:
-- **The owner, all privileges on `dev`:** uploading files to the landing volumes and querying every layer. On `prod` the owner has no grant of their own and needs none: the owner made the catalog, so owns it, and an owner has every right on what it owns. Day to day the owner only reads `prod`, and uploads a file to a landing volume only for a load by hand: a convention, which nothing enforces (owner, 2026-12-20).
+- **The owner, all privileges on `dev`:** uploading files to the landing volumes and querying every layer. On `prod`, reading and uploading only: `USE SCHEMA`, `SELECT`, `READ VOLUME` and `WRITE VOLUME`, on the catalog, so on every schema, table and volume in it, those a later release makes too. Owning the catalog is not enough: its owner may grant on what is in it, but has no right on a schema prod's service principal owns, and every schema is its ("Requires permission USE_SCHEMA on SCHEMA 'prod.prod_bronze'", 2026-12-22; [ownership](https://docs.databricks.com/aws/en/data-governance/unity-catalog/manage-privileges/ownership), updated 2026-12-01). Day to day the owner only reads `prod`, and uploads a file to a landing volume only for a load by hand: a convention, which nothing enforces (owner, 2026-12-20).
 - **The environment's service principal, all privileges and `MANAGE`:** the pipeline's. `MANAGE`, which `ALL PRIVILEGES` does not include, lets `setup_warehouse` give the web apps' identity its part of the catalog. Each environment has its own: `dev`'s is named `dev`, `prod`'s `prod`. The UI's grant dialog does not offer a service principal by name: in SQL it is named by its application ID, in backticks.
 
 `account users` gets nothing: it covers the web apps' identity and anyone added later. A new catalog may come with it, so the statements take it off.
@@ -44,6 +44,7 @@ GRANT MANAGE ON CATALOG dev TO `fd6e9cac-141a-43f7-bf1f-8fca7bd0e81b`;
 REVOKE ALL PRIVILEGES ON CATALOG dev FROM `account users`;
 
 -- prod
+GRANT USE SCHEMA, SELECT, READ VOLUME, WRITE VOLUME ON CATALOG prod TO `<the owner's email>`;
 GRANT ALL PRIVILEGES ON CATALOG prod TO `aa8818db-1d3c-4c63-bf82-75712d79be23`;
 GRANT MANAGE ON CATALOG prod TO `aa8818db-1d3c-4c63-bf82-75712d79be23`;
 REVOKE ALL PRIVILEGES ON CATALOG prod FROM `account users`;
