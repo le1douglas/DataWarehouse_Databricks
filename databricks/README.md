@@ -99,6 +99,17 @@ GRANT USE CATALOG, USE SCHEMA, SELECT ON CATALOG webapps_prod TO `aa8818db-1d3c-
 SHOW TABLES IN webapps_prod.webapps;
 ```
 
+`SHOW TABLES` lists `settings`, and `drafts` in a prod still on a release before the walks' tables; the walks' own schemas, such as `journal_entries`, come with the `setup_warehouse` of the release that makes them.
+
+**A disabled compute.** Registering, or the web apps, may fail with "Endpoint … is disabled" or "The endpoint has been disabled. Enable it using the API and retry": each project's compute was found disabled after about a day without a connection (`webapps-dev` and `webapps-prod`, 2026-12-21), cause unknown. The UI has no switch for it: the owner enables it with the CLI, signed in as themselves (`databricks auth login --host https://dbc-8b830ee2-a067.cloud.databricks.com --profile owner`, once), here in PowerShell on Windows (in bash, `--json '{"spec": {"disabled": false}}'`):
+
+```powershell
+databricks postgres update-endpoint projects/webapps-prod/branches/main/endpoints/primary spec.disabled --json '{\"spec\": {\"disabled\": false}}' --profile owner
+databricks postgres get-endpoint projects/webapps-prod/branches/main/endpoints/primary --profile owner
+```
+
+`webapps-dev` for dev's. `get-endpoint` then shows `"disabled": false`; `IDLE` is a compute asleep, woken by the next connection.
+
 ## Prod's deploy (GitHub)
 
 Steps 3, 5 and 6 of `prod`, in that order, are one run of `.github/workflows/deploy.yml`, started by a pushed `v*` tag (`docs/GIT_STANDARDS.md`, release-to-prod and merge-hotfix):
