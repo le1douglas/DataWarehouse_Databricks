@@ -11,7 +11,7 @@ vars:
   # failing rows elementary stores per data test: all of them, not the default 5
   test_sample_row_count: -1
   # a value the source did not take on purpose: null from staging on (cast_select). the same as NOT_AVAILABLE in
-  # python/src/_shared/core/work_in_progress_csv.py
+  # python/src/_shared/core/work_in_progress_row.py
   not_available: "n.a"
   # the load metadata columns (docs/GLOSSARY.md): every bronze table declares them, the source never sends them
   # - the same list as bronze's ddl (databricks/src/setup_warehouse/create_tables/create_tables.sql) and

@@ -60,8 +60,8 @@ Claude copies the form to `docs/datasets/<DATASET>.md`, fills in what the sample
   - a program of ours (`journal_entries`, the web app): anything off is an upstream fault, refused. Only what our own format needs is mapped (`spot` to relative position).
   - a person (`plants_batches`): only what is unambiguous is mapped (`PP000366` to `PP-000366`, `dd/mm/yyyy` to ISO), anything else refused and fixed in the file.
   - a program that is not ours and cannot be fixed at its end: fixed in staging with code instead of refused. Not built yet (see [Not covered yet](#not-covered-yet)).
-- **Format**: a csv with a header row, `,` as delimiter, UTF-8, `"` as quote (`databricks/src/load_dataset/ingest/`). Anything else is not covered yet.
-- **How it arrives**: a person drops it in the dataset's landing volume and starts `load_dataset` by hand (`plants_batches`), or a web app's Submit writes it there and starts the load (`journal_entries`).
+- **Format** (a file): a csv with a header row, `,` as delimiter, UTF-8, `"` as quote (`databricks/src/load_dataset/ingest/`). Anything else is not covered yet.
+- **How it arrives**: a person drops it in the dataset's landing volume and starts `load_dataset` by hand (`plants_batches`), or a web app keeps it as a walk in its own database and its Submit starts the load, which reads the walk's table (`journal_entries`).
 - **How often and how big**: files per day or month, rows per file.
 
 #### The content
@@ -82,7 +82,7 @@ Claude copies the form to `docs/datasets/<DATASET>.md`, fills in what the sample
 
 - What one screen shows, and what one Submit sends (a walk, a day).
 - What the app maps without a word (GroSens: `,` to `.`), and what it does with a keystroke it refuses.
-- **The row's status, `reading_status`**: every dataset a web app writes has one, the first column of its own bronze table, so the first of the file's (CLAUDE.md, Data rules). The draft holds every row of what one Submit sends from the start, each `in_progress` until it is done, and Submit sends no `in_progress` row (`.scratch/webapps-shared-code/01_csv_base_class.md`). Decided per dataset, with you:
+- **The row's status, `reading_status`**: every dataset a web app writes has one, the first column of its own bronze table, so the first of its walk's values (CLAUDE.md, Data rules). The draft holds every row of what one Submit sends from the start, each `in_progress` until it is done, and Submit sends no `in_progress` row (`.scratch/webapps-shared-code/01_csv_base_class.md`). Decided per dataset, with you:
   - its values besides `in_progress`, `measured` and `skipped` (journal entries: `unreliable`), and what makes a row each.
   - what each requires of the other columns (skipped: no values), each a rule of the rules table, with `reading_status` `measured` or `skipped` and the others.
   - what the app does before Submit with a row still `in_progress` (GroSens: skipped), or whether Submit waits for none (journal entries: Review waits for a complete walk).
@@ -127,11 +127,11 @@ No list names the datasets: `ingest` refuses one without a bronze table, so `loa
 
 ### 2.2 Landing volume
 
-Where the files are dropped: a volume named after the dataset, `/Volumes/<catalog>/<catalog>_landing/<dataset>/`, in each environment's catalog. A file stays there, loaded or refused. A web app's Submit puts its file there too (3.2).
+Where the files are dropped: a volume named after the dataset, `/Volumes/<catalog>/<catalog>_landing/<dataset>/`, in each environment's catalog. A file stays there, loaded or refused. A web app writes no file there: its Submit loads the walk's table (3.2). Its volume still takes the step's test files and files put there by hand.
 
 - `databricks/databricks.yml`: the volume, under `volumes`, as `plants_batches`' is. Then a deploy from the dev container (`databricks/README.md`, step 3): `dev` now, `prod` with the release.
 - A file gets there through the workspace's UI (Catalog, the volume, Upload to this volume) or from the dev container: `databricks fs cp <file> dbfs:/Volumes/dev/dev_landing/<dataset>/<file>`.
-- The `landing_file_name` of a load is the file's name alone. `ingest` refuses a name with a `/`, a `\`, a glob character (`* ? [ ] { }`), or one that starts with `_` or `.`, which Databricks reads as an empty file.
+- A file's load has `source=file`, and its `source_name` is the file's name alone. `ingest` refuses a name with a `/`, a `\`, a glob character (`* ? [ ] { }`), or one that starts with `_` or `.`, which Databricks reads as an empty file.
 
 ### 2.3 Reference data
 
@@ -199,7 +199,7 @@ One load at a time, each a file in `/Volumes/dev/dev_landing/<dataset>/`. The fi
 
 ```bash
 cd /usr/app/databricks
-databricks bundle run -t dev load_dataset --params dataset=<dataset>,landing_file_name=<file>.csv
+databricks bundle run -t dev load_dataset --params dataset=<dataset>,source=file,source_name=<file>.csv,allow_overwrite=false
 ```
 
 | File | Expected | Where to look |
@@ -209,7 +209,8 @@ databricks bundle run -t dev load_dataset --params dataset=<dataset>,landing_fil
 | a header with a column missing, extra or misspelled | `refused_at_ingest`, the header | `ctl_failures__ingest` |
 | the header only | `refused`, the row count | `ctl_failures__load` |
 | one bad value per row of the form's rules table | `refused`, one row per bad value, with its message | `ctl_failures__rows` |
-| a row whose business key is already in silver | `published`, with a warning | `ctl_failures__rows`, `test_status = 'warn'` |
+| a row whose business key is already in silver, `allow_overwrite=false` | `refused`, `warn_overwritten_rows` | `ctl_failures__rows` |
+| the same, `allow_overwrite=true` | `published`, the row replaced, with a warning | `ctl_failures__rows`, `test_status = 'warn'` |
 | the real bad files from intake | `refused`, for the reasons expected | all three |
 
 ```sql
@@ -245,15 +246,15 @@ Anything of an existing app the new one needs moves to `_shared/` first, as a st
 ### 3.2 The app against bronze
 
 - the web app's own folder, `<dataset>/`, named after its dataset: a new web app is a new folder with its `web_app.py`, which the server finds (`_shared/main.py`).
-- the module that writes the file names its dataset, `DATASET` (`journal_entries/core/journal_entry/journal_entry_csv.py`), and its row class (`journal_entries/core/journal_entry/journal_entry.py`) declares the file's columns, one field per column of the bronze table, in its order: the csv's columns are the row class's fields, then `record_index` (`WorkInProgressCsv.get_file_columns`). A row class that drifts from bronze is caught by the load: ingest refuses a header that is not bronze's columns, and the page shows why.
-- its bronze table (2.1) has `reading_status` first and `record_index` last, as every web app's dataset (`create_tables.sql`): `record_index` is the row's place in the draft, which `ctl_failures__rows` and the report send back, so the grid finds the failing row. Staging leaves it out.
-- one draft, a row of the web apps' own database, written on every edit. Submit writes it to the dataset's landing volume (2.2) as `<yyyy-mm-dd>-<draft>.csv` (`get_submitted_file_name`, `_shared/settings.py`), starts the load, then deletes the draft. A missing draft is made again from today's file there, else new (`WorkInProgressCsv._create`). A new dataset needs no table there. The web apps' identity needs its landing volume: one more grant in `databricks/src/setup_warehouse/grant_webapps/grant_webapps.sql`, as the other datasets', then a deploy and `setup_warehouse` (`docs/CODING_STANDARDS.md`, Drafts and the landing volume).
+- the draft class names its dataset, `DATASET` (`journal_entries/core/journal_entry/journal_entry_draft.py`), and its row class (`journal_entries/core/journal_entry/journal_entry.py`) declares the walk's columns, one field per column of the bronze table, in its order (`Draft.get_columns`). A row class that drifts from bronze is caught by the load: ingest refuses columns that are not bronze's, and the page shows why.
+- its bronze table (2.1) has `reading_status` first and `record_index` last, as every web app's dataset (`create_tables.sql`): `record_index` is the row's place in the walk, which `ctl_failures__rows` and the report send back, so the grid finds the failing row. Staging leaves it out.
+- one table per walk in the web apps' database, its latest version, a row written on every edit (`_shared/core/draft.py`, `_shared/core/database/walk_rows.py`): a schema named after the dataset, a table per walk, named after it, `day`, `record_index` (the key), then bronze's columns, every one text, and the app's grants, all in `databricks/src/setup_warehouse/create_webapps_tables/create_webapps_tables.sql`; then a deploy and `setup_warehouse`. Unity Catalog sees the new table in the catalog `webapps_<catalog>` at once, nothing to grant there. Submit asks whether to overwrite, makes the rows ready (`prepare_for_submit`), and starts the load with `source=lakebase` and the walk's name; the rows stay (`docs/CODING_STANDARDS.md`, Drafts and the web apps' database).
 - the load is a run of the job `load_dataset`, started through the Jobs API (`_shared/core/warehouse/load_dataset.py`), and the failures it reports shown row by row and field by field (`_shared/core/warehouse/failures_feedback_*.py`).
 - what the app reuses:
-  - `Submission` (`_shared/core/warehouse/submission.py`): the question before today's file is overwritten, the file written and the load started. The run is only in Databricks: nothing of it is kept on the server.
-  - in `_shared/ui/`: `SubmitFlow` (`submit_flow.py`, the question, the load dialog and the report box of every Submit), `FailureTooltip`, `StatusBar`, `ConfirmDialog`. The flow reads the load from Databricks itself: as the page opens, the latest run of the draft's file of today, found by its parameters; while a run has not ended, every second. A refresh and a restart of the web app are one case; a second tab on the same draft is not guarded (`docs/CODING_STANDARDS.md`, One tab per draft).
+  - `submission.py` (`_shared/core/warehouse/`): the draft made new or kept as a page opens (`open_draft`), its walk's latest run, and the load started with the answer to the question. The run is only in Databricks: nothing of it is kept on the server.
+  - in `_shared/ui/`: `SubmitFlow` (`submit_flow.py`, the question, the load dialog and the report box of every Submit), `FailureTooltip`, `StatusBar`, `ConfirmDialog`. The flow reads the load from Databricks itself: as the page opens, the latest run of the draft's walk since its day, found by its parameters; while a run has not ended, every second. A refresh and a restart of the web app are one case; a second tab on the same draft is not guarded (`docs/CODING_STANDARDS.md`, One tab per draft).
 - what the app writes itself (GroSens' in `grosens_readings/`):
-  - its csv module, `core/<dataset>_csv.py`: `DATASET`, its keys, the rows, the rule of a typed value.
+  - its draft class, `core/<dataset>_draft.py`: `DATASET`, its keys, the rows, how they are made ready for Submit.
   - its grid or form: the shared `WorkInProgressGrid` (`_shared/ui/`), with what a cell takes and how it is written (`read_cell_input`). A row's grid row id is its place in the draft, AG Grid's own, the same as its `record_index`.
 
 ### 3.3 Its tests on dev
@@ -316,13 +317,13 @@ What reads the new gold models from outside the dataset. Gate: your sheets and r
 
 ### 6.3 First load on prod
 
-The first real file in `/Volumes/prod/prod_landing/<dataset>/` (or the first Submit from prod's web app), then a run of prod's `load_dataset`, and its state in `ctl_loads__current`.
+The first real file in `/Volumes/prod/prod_landing/<dataset>/` (or the first Submit from prod's web app, once the owner has registered prod's web apps' database as the catalog `webapps_prod`, `databricks/README.md`), then a run of prod's `load_dataset`, and its state in `ctl_loads__current`.
 
 ## Not covered yet
 
 To work out when a dataset needs it, then added here:
 - **A file that is not a csv**, such as Excel (`docs/REMINDERS.md`, Source 2): another `read_files` format in `databricks/src/load_dataset/ingest/sql/insert_bronze.sql`, and a way for `load_dataset` to pick it: today every dataset is read as csv.
-- **A delivery other than the landing volume**, such as an API or a database: another way to fill bronze next to `databricks/src/load_dataset/ingest/ingest_file.py`. Its rows' order is the source's: a row number, when it has one, is a column it sends.
+- **A delivery other than the landing volume or a walk**, such as an API: another source of `ingest`, a module next to `ingest_file.py` and `ingest_lakebase.py` (`databricks/src/load_dataset/ingest/`), its name in the job's `source`. Its rows' order is the source's: a row number, when it has one, is a column it sends.
 - **A source whose faults are fixed in staging**, not refused (`docs/REMINDERS.md`, Source 3).
 - **Changing a dataset already in prod**: a column added or renamed (bronze is `IF NOT EXISTS`, silver has `on_schema_change: fail` and `full_refresh: false`), a new business key (journal entries' on 2026-12-08). A deleted or renamed model leaves its relation behind (`docs/REMINDERS.md`).
 
@@ -330,6 +331,7 @@ To work out when a dataset needs it, then added here:
 
 What following this guide changed, newest first: the date, the dataset, the step, what was wrong.
 
+- 2026-12-21, no dataset, steps 1.1, 2.2, 2.7, 3.2 and 6.3: a web app's Submit wrote a csv to the landing volume, the load's parameter was `landing_file_name`, and a business key already in silver was replaced with a warning. Now a walk is a table in the web apps' database, read by the load through Unity Catalog (`source`, `source_name`), and a row already in silver refuses the load unless it allows overwrites (`allow_overwrite`).
 - 2026-12-20, no dataset, steps 2.1, 2.4, 2.6, 2.7, 3.2, 6.2 and 6.3: Airflow is gone. The loads and the setup are jobs of the bundle, which run its deployed copy, so a deploy comes before each run that needs a change.
 - 2026-12-14, `journal_entries` and `grosens_readings` on Databricks, steps 1.1, 2.4, 2.5, 2.6 and 4.1: Postgres' types and tools. Staging's types are Databricks' (`string`, `int`, `timestamp`), its decimals `decimal(10,2)`, as a bare `numeric` rounded `1.5` to `2`; silver has no index; `dbt lint` replaces `sqlfluff`; in gold, today in the timezone var and `max` in a pivot, as `any_value` on Databricks gave a daily sheet with readings missing.
 - 2026-12-10, `grosens_readings`, steps 1.1 (The web app, The output): GroSens had no row status, and an empty row stood for a side not read. Now every dataset a web app writes has `reading_status`, decided with you in phase 1, and its skipped rows reach gold.
