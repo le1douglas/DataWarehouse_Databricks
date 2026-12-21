@@ -77,6 +77,28 @@ Prod's schemas and volumes have `prevent_destroy`: a deploy that would drop one,
 
 A new dataset adds its volume to `databricks.yml`, then a deploy.
 
+### The web apps' catalog (the owner, the UI, after the first deploy)
+
+`ingest` reads a web app's rows from the web apps' Lakebase database, registered in Unity Catalog as a read-only catalog (`docs/DATABRICKS_DECISIONS.md`, D42): `webapps_dev` or `webapps_prod`. The owner registers it once per environment, after the deploy that made the Lakebase project (`resources/webapps.database.yml`), as registering creates a catalog, which only the owner can (step 1).
+
+1. In the left sidebar, click **Catalog**, then **+** and **Create a catalog**.
+2. **Catalog name:** `webapps_dev` (or `webapps_prod`).
+3. Type: **Lakebase Postgres**, then **Autoscaling**.
+4. **Project:** `webapps-dev` (or `webapps-prod`), **branch:** `main`, **database:** `databricks_postgres`.
+5. Click **Create**.
+
+Then, in the SQL editor, the environment's service principal reads it, and the last statement lists the web apps' tables:
+
+```sql
+-- dev
+GRANT USE CATALOG, USE SCHEMA, SELECT ON CATALOG webapps_dev TO `fd6e9cac-141a-43f7-bf1f-8fca7bd0e81b`;
+SHOW TABLES IN webapps_dev.webapps;
+
+-- prod
+GRANT USE CATALOG, USE SCHEMA, SELECT ON CATALOG webapps_prod TO `aa8818db-1d3c-4c63-bf82-75712d79be23`;
+SHOW TABLES IN webapps_prod.webapps;
+```
+
 ## Prod's deploy (GitHub)
 
 Steps 3, 5 and 6 of `prod`, in that order, are one run of `.github/workflows/deploy.yml`, started by a pushed `v*` tag (`docs/GIT_STANDARDS.md`, release-to-prod and merge-hotfix):
