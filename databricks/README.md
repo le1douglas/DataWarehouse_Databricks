@@ -10,6 +10,7 @@ How a catalog, `dev` or `prod`, is made ready for the pipeline: once per environ
 | 4. Check the connection | the dev container | `dbt debug` | none: the first `setup_warehouse` shows it |
 | 5. Make the tables | | the dev container, the job `setup_warehouse` | GitHub, after its deploy |
 | 6. Start the web apps | | the dev container, `databricks bundle run webapps` | GitHub, after `setup_warehouse` |
+| 7. Connect the readers | the owner | not yet: they sign in as the owner | the UI, the SQL editor, then Windows |
 
 Prod is never deployed or run from the dev container: the dev container signs in as `dev`, which has no right on `prod`, and the bundle refuses its deploy (step 3). The owner's part is steps 1 and 2, the approval of each release, and prod's sign-in in GitHub (Prod's deploy, below).
 
@@ -132,3 +133,29 @@ It needs the tables of step 5. An app deleted and made again has a new service p
 Never take the database out of the app's `resources` to change something else: Databricks then drops the app's role in it, and its rights with it, until `setup_warehouse` runs again.
 
 Its log: `databricks apps logs webapps-dev`.
+
+## 7. Connect the readers (the owner)
+
+Excel, through the Databricks ODBC driver, and Power BI Desktop read gold, and nothing else, as a service principal of their own: `analytics-prod` on `prod`. Not as the owner: the owner owns the catalog, and no grant narrows an owner's rights. `dev`'s readers still sign in as the owner; `analytics-dev` would be made the same way.
+
+1. **The service principal** (the UI): Settings > Identity and access > Service principals > **Manage** > **Add service principal** > **Add new**, named `analytics-prod`. Its entitlements: **Databricks SQL access** only, **Workspace access** off. Copy its **Application ID**: `3cecec0c-3f41-4394-9645-2da0f9131997`. It needs no right of its own on the SQL warehouse: the group `users` can use it.
+2. **Its secret** (the same page): the service principal > **Secrets** > **Generate secret**, a lifetime of 730 days (the most until 2027-03-15; 365 from then), its scope `sql` at the access level **Restricted query**: read-only queries, a second guard after the grants. The DSN works with it (step 4). Scopes cannot be changed once the secret is made: if Power BI is refused with it, generate a second one with `sql` at **Full access**, still SQL only and still read-only through the grants, and delete the first. Copy the secret: it is shown only once. Databricks deletes a secret that goes unused for 90 days, so a reader left that long without a refresh loses its sign-in. Before the lifetime ends, generate a new one and put it in the DSN and in Power BI.
+3. **Its grants** (the SQL editor), with its application ID in backticks:
+
+   ```sql
+   GRANT USE CATALOG ON CATALOG prod TO `3cecec0c-3f41-4394-9645-2da0f9131997`;
+   GRANT USE SCHEMA, SELECT ON SCHEMA prod.prod_gold TO `3cecec0c-3f41-4394-9645-2da0f9131997`;
+   ```
+
+   A `SELECT` on the schema covers its tables of now and later, so the tables every build makes again stay readable. To check: **Catalog**, `prod`, `prod_gold`, the **Permissions** tab.
+4. **The DSN** (Windows, *ODBC Data Sources (64-bit)*, driver 2.14.0): a User DSN, **Add**, the Databricks ODBC driver.
+   - **Data Source Name:** `databricks_prod`.
+   - **Host(s):** `dbc-8b830ee2-a067.cloud.databricks.com`. **Port:** `443`. **Database:** `prod_gold`.
+   - **Thrift Transport:** HTTP, which turns on **HTTP Options**: HTTP Path `/sql/1.0/warehouses/9990abb5ee1aace1`, the same as `databricks_dev`'s. **SSL Options:** **Enable SSL**.
+   - **Mechanism:** OAuth 2.0. **OAuth Options:** the client credentials flow (`Auth_Flow` 1), Client ID the application ID, Client Secret the secret, and the scope `sql:restricted-query`, the secret's own: the scope `sql` is refused ("Scopes 'sql' are not assigned to the client").
+   - No catalog: the dialog has no field for it, and every query names `prod.prod_gold` in full.
+   - Click **Test**, then **OK**.
+5. **Excel:** each query of the daily sheet reads `Odbc.Query("dsn=databricks_prod", …)`, its SQL naming `prod.prod_gold`. Refresh, and check the sheet against the web apps' last loads.
+6. **Power BI Desktop** (2.143.878.0 or later): **Get data** > **Azure Databricks / Databricks**, the same hostname and HTTP path, catalog `prod`, then **Client credentials**: the application ID and the secret. Each file's queries name `prod.prod_gold`. **Update or delete relationships when refreshing data** stays off (File > Options and settings > Options > Current file > Data Load).
+
+To check that it reads gold only: a query on `prod.prod_silver` through `databricks_prod` is refused.
