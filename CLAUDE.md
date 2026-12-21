@@ -1,5 +1,5 @@
 # CLAUDE.md
-A bronze/silver/gold data warehouse on Databricks (Free Edition), loaded by Lakeflow Jobs with dbt v2 (`databricks/`); the web apps and the dev container run locally in Docker. Bad data never reaches silver: a load that fails its data tests is refused, and the file is fixed where it came from. Bronze is append-only, so a refused load stays there as a record of what arrived. Gold is where the data modeling happens. Why it is built this way is in `docs/DATABRICKS_DECISIONS.md` (D0 to D41); what the migration from Postgres did, and what is left, is in `docs/DATABRICKS_ROADMAP.md`.
+A bronze/silver/gold data warehouse on Databricks (Free Edition), loaded by Lakeflow Jobs with dbt v2 (`databricks/`); the web apps and the dev container run locally in Docker. Bad data never reaches silver: a load that fails its data tests is refused, and the file is fixed where it came from. Bronze is append-only, so a refused load stays there as a record of what arrived. Gold is where the data modeling happens. Why it is built this way is in `docs/DATABRICKS_DECISIONS.md` (D0 to D42); what the migration from Postgres did, and what is left, is in `docs/DATABRICKS_ROADMAP.md`.
 
 ## How to work
 - One step at a time: make the change that was asked, report, and wait. Large multi-file changes in one go are not wanted.

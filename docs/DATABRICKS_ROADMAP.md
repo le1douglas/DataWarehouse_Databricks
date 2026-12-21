@@ -9,7 +9,7 @@ This is a portfolio project on Databricks Free Edition: its limits are accepted,
 ## Handoff (for a new session)
 Read this section, then **Progress** below, then the decisions a step names. The owner lets the migration run without a stop after each step (2026-12-14), except: stop when a decided assumption breaks, when only an undocumented workaround is left, and after each phase, for a handoff. Before each handoff, add the phase's risks and what needs the owner's attention to **To review (owner)**, and name them in the closing message (owner, 2026-12-14).
 
-**The migration is done (2026-12-21).** Prod runs on Databricks: its bundle deployed by GitHub from a release's tag, its first loads published from its web apps, its readers on `analytics`. Left, outside the plan, in **To review (owner)**, Open: the integration test with the real pen and the secrets' renewals. Prod's app stops 24 hours after each start: the owner starts it by hand (item 28, accepted). Next: Phase 10, when the owner starts it. Phases 8, 8.1 and 8.2 are done but for the real pen's walks, which the integration test covers.
+**The migration is done (2026-12-21).** Prod runs on Databricks: its bundle deployed by GitHub from a release's tag, its first loads published from its web apps, its readers on `analytics`. Left, outside the plan, in **To review (owner)**, Open: the integration test with the real pen and the secrets' renewals. Prod's app stops 24 hours after each start: the owner starts it by hand (item 28, accepted). Next: Phase 10.1, the web apps' drafts and submissions (D42): step 2, the probe. Phases 8, 8.1 and 8.2 are done but for the real pen's walks, which the integration test covers.
 
 **How to work** (all from the dev container, on `dev`):
 - Docs first, the vendor's page and its date in the docs; a probe in `dev` only to fill a gap. No decision codes or phase numbers in code or comments.
@@ -112,7 +112,7 @@ Updated as each step is done. A phase is done when its "Done when" is met.
 - **Phase 8.2:** step 1, the docs, done (2026-12-20).
 - **Phase 9:** started (2026-12-20): step 1, CI's skeleton and the block on `main`, done. Step 2 written: the prod target, read-only deploys, GitHub's deploy of a tag and its approval; the deploy itself first runs at the release. Step 4 done: `dev`'s catalog is granted by name, and `dev` is out of the admins. The drafts' database split into a Lakebase project per environment (open 10), `dev`'s done. Step 5 done: prod's local setup removed, the docs rewritten but `docs/REMINDERS.md`, left as it is (owner); the owner's walks deferred.
   - *Done (2026-12-21):* steps 7 to 10. Prod's web apps tested end to end with three loads (GroSens refused then published, a morning walk with the mock pen published); the readers on `analytics` (step 9); the old prod stack down (8.1, owner); the roadmap closed (step 10). Left for the integration test: the plants batches' file (7.3), a real walk on the walk device (8), the real pen's walks (5).
-- **Phase 10:** not started.
+- **Phase 10:** split into 10.1 to 10.4 (2026-12-21); 10.1, the web apps' drafts and submissions, planned (2026-12-21); step 1, the docs, done (D42): next, step 2, the probe.
 
 ## To review (owner)
 Risks and consequences of how the migration turned out, for the owner to look at (2026-12-14). Not steps of the plan: each stays until the owner settles it. Grouped by the owner's triage (2026-12-14); an item keeps its number, as other sections name it by number. A new item takes the next number and goes under **Not triaged**.
@@ -147,9 +147,9 @@ Settled in Phase 9, prod (see the phase).
 ### Phase 10
 Improvements, extra features and a code review, after the migration (see the phase).
 
-- **15. `dbt lint` is set up, the code is not yet clean (D21, Phase 5).** *Low priority (owner, 2026-12-14); Phase 10, its code review (owner, 2026-12-15).* `dbt lint` and `dbt format` read SQLFluff's `.sqlfluff`: the old config is back, in `data_build_tool/`, with `dialect = databricks`, names in `group by` and `order by` (`AM06` explicit) and casts with `::` (`CV11` shorthand) (owner, 2026-12-14); the coding standards name them. The root `.sqlfluff`, `.sqlfluffignore` and `airflow/dags/.sqlfluff` are gone: nothing lints the Airflow queries. `dbt fmt` ran on the 10 models that failed `dbt format --check` (the dims, the `ref_` models, staging), whitespace only, as a commit of its own; `dbt format --check` passes (2026-12-14). Left: `dbt lint`'s 29 warnings: `cast()` to `::` (`ref_rooms`, `fct_journal_entries__daily`), 2 numbers in a `group by` (`ctl_failures`), and `RF04` (14, domain words as column names: `ml`, `depth`, `days`, `field`, `state`, `model`) and `ST06` (8, a select's column order), to fix or exclude.
-- **23. A possible feature: seeds with declared types.** *An extra feature, Phase 10 (owner, 2026-12-14).* Every seed column but `room` takes the type dbt infers, and a `ref_` casts it where gold needs another (item 14). Declaring each seed's column types (`+column_types` per seed) would make `dw_seeds` hold the types gold has, and stop a seed value from changing a type, at the cost of the coding standards' "seeds are plain data".
-- **24. Overlapping flowering dates repeat gold's rows (Phase 4).** *An improvement, Phase 10 (owner, 2026-12-15).* `stg_plants_batches` refuses a batch only when its flowering dates equal another's in the same room (`unique_columns_in_load_and_silver`), not when they overlap. `fct_journal_entries` and `fct_journal_entries__daily` find a day's batch by its flowering dates, so an overlap repeats the day's rows, and nothing catches it: gold's keys are not enforced and gold tests only relationships (item 13). The fix is a staging test that refuses a batch whose flowering dates overlap another's in its room, in the load or in silver, leaving out the silver row with the same `pp_number`, which the merge replaces.
+- **15. `dbt lint` is set up, the code is not yet clean (D21, Phase 5).** *Low priority (owner, 2026-12-14); Phase 10.4, the code review (owner, 2026-12-15).* `dbt lint` and `dbt format` read SQLFluff's `.sqlfluff`: the old config is back, in `data_build_tool/`, with `dialect = databricks`, names in `group by` and `order by` (`AM06` explicit) and casts with `::` (`CV11` shorthand) (owner, 2026-12-14); the coding standards name them. The root `.sqlfluff`, `.sqlfluffignore` and `airflow/dags/.sqlfluff` are gone: nothing lints the Airflow queries. `dbt fmt` ran on the 10 models that failed `dbt format --check` (the dims, the `ref_` models, staging), whitespace only, as a commit of its own; `dbt format --check` passes (2026-12-14). Left: `dbt lint`'s 29 warnings: `cast()` to `::` (`ref_rooms`, `fct_journal_entries__daily`), 2 numbers in a `group by` (`ctl_failures`), and `RF04` (14, domain words as column names: `ml`, `depth`, `days`, `field`, `state`, `model`) and `ST06` (8, a select's column order), to fix or exclude.
+- **23. A possible feature: seeds with declared types.** *An extra feature, Phase 10.2 (owner, 2026-12-14).* Every seed column but `room` takes the type dbt infers, and a `ref_` casts it where gold needs another (item 14). Declaring each seed's column types (`+column_types` per seed) would make `dw_seeds` hold the types gold has, and stop a seed value from changing a type, at the cost of the coding standards' "seeds are plain data".
+- **24. Overlapping flowering dates repeat gold's rows (Phase 4).** *An improvement, Phase 10.3 (owner, 2026-12-15).* `stg_plants_batches` refuses a batch only when its flowering dates equal another's in the same room (`unique_columns_in_load_and_silver`), not when they overlap. `fct_journal_entries` and `fct_journal_entries__daily` find a day's batch by its flowering dates, so an overlap repeats the day's rows, and nothing catches it: gold's keys are not enforced and gold tests only relationships (item 13). The fix is a staging test that refuses a batch whose flowering dates overlap another's in its room, in the load or in silver, leaving out the silver row with the same `pp_number`, which the merge replaces.
 
 ### Accepted
 Needs nothing more.
@@ -579,7 +579,7 @@ Goal: in `dev`, the web apps run as a Databricks App, deployed by the bundle, th
 
 ### Decided (owner, 2026-12-20)
 - **The web apps move to a Databricks App,** as the NiceGUI server they are.
-- **A draft is its whole csv,** the text in one row of a Lakebase table. One row per position is Phase 10's.
+- **A draft is its whole csv,** the text in one row of a Lakebase table. One row per position is Phase 10.1's.
 - **Every grower can sign in** to Databricks on the device they walk with: taken as given. They go in a group with `CAN_USE` on the app, so no email is written in the repo.
 - **The app is started and stopped by hand,** by the owner: this is for testing, so nothing keeps it up past the 24 hours.
 - **The quota and the app's availability** are taken as no problem: no fallback is planned.
@@ -766,10 +766,55 @@ Done when: the growers' loads reach `prod` and the readers read them, no identit
 
 ## Phase 10 (after the migration): Improvements, extra features and a code review
 
-Not part of the migration: a code review, and what would make the project better once it runs on Databricks in prod, gathered here so nothing is lost and none of it blocks Phases 8 and 9 (owner, 2026-12-14). Each is planned when the phase starts.
+Not part of the migration: a code review, and what would make the project better once it runs on Databricks in prod, gathered here so nothing is lost and none of it blocks Phases 8 and 9 (owner, 2026-12-14). Split into sub-phases (owner, 2026-12-21), each planned when it starts, one at a time.
+
+### Phase 10.1: The web apps' drafts and submissions
+
+One decision and one rewrite of the web apps (owner, 2026-12-21): Submit fills bronze straight from Lakebase, without the csv in the landing volume, and a draft is one row per position, in a table of its own per walk. Planned (2026-12-21); each step waits for the owner's go.
+
+#### Decided (owner, 2026-12-21)
+
+- **Bronze is filled from Lakebase, through Unity Catalog.** The web apps' Postgres database is registered in Unity Catalog, which makes it a read-only catalog, one per environment (its name, such as `webapps_dev`, chosen at the probe). `ingest` selects a walk's rows from it, in one `INSERT … SELECT` as today. Not the csv (an extra step), not a connection from `ingest` to Postgres (a second sign-in and more code), not Lakebase's Change Data Feed (it refuses a catalog on default storage, which is all Free Edition has).
+- **One Postgres schema per web app, one table per walk**, named after it: `journal_entries.morning`, `journal_entries.afternoon`, `journal_entries.mother`, `grosens_readings.grosens`. A web app may take very different inputs: each gets its own tables. `webapps.settings` stays; `webapps.drafts`, the whole csv in one row, goes.
+- **A walk's table holds the walk's latest version, one row per position**: `day` (the day the draft was started, the draft's own, never sent to bronze), `record_index` (its primary key, the row's place, 0 for the first, sent to bronze as today), then bronze's columns in bronze's order, `reading_status` first. Every column is text, as in bronze: a type there would only help the app's checks, and nothing in the warehouse would rely on it. No `saved_at`: a save writes only its own row, so two people at different positions never meet, and the same position at the same moment is the last save's.
+- **Postgres never deletes and never restores.** Bronze holds every version sent, Postgres the latest; the walk's rows stay after Submit and are what bronze got, as the walk was locked. No restore from bronze or from a landing file: if Postgres loses its rows, the walk starts new, what was sent is safe in bronze and silver.
+- **A draft's state is not stored**: it is read from the rows, the job's runs (Jobs API, `find_latest_job_run`, which matches a run by its `job_parameters`: the API filters on none, read 2026-12-21) and `ctl_loads`. No table of drafts.
+  - *new*: no rows, or rows of an earlier day that were sent (a run of the walk since their day): the page makes today's rows, every one `in_progress`. Rows of an earlier day never sent stay, and the walk goes on, as today.
+  - *open*: rows, no run of the walk that has not ended.
+  - *queued*, *loading*: a run of today's not ended: the walk is read-only and the page follows the run, a reload or another phone included.
+  - *refused at ingest*, *failed*: sent again as it is, or after a fix.
+  - *refused*: its failures on their rows, by `record_index` (`ctl_failures__rows`, on the SQL warehouse, as today), fixed and sent again.
+  - *published*: the walk shows what was sent; a Submit the same day is a correction.
+- **The overwrite question, at every Submit**: "if data for this day was already submitted, overwrite it?". The answer is the new parameter `allow_overwrite` of `load_dataset`, a var of `audit`: `warn_overwritten_rows` takes its severity from it, a warning when true (as today), an error when false, which refuses the load like any other test, its rows listed. The logic stays once, in the test, on silver's real key (staging's `local_date` and `absolute_position`), for every source: a file put in the volume by hand is refused too, and loaded again with the parameter (the costs accepted, owner). The loaded-before check lets identical content through when `allow_overwrite` is true. The landing volume's question, whether the day's file is there (`is_overwriting`), goes.
+- **`ingest` gets one shared part and one module per source**: the shared part matches the columns to bronze's, gives `row_id` and `load_id`, runs the `INSERT … SELECT`, writes `landed` or `refused_at_ingest`, and refuses content loaded before by `content_hash`; a source gives its rows as a view of text, its `uri`, its `content_hash` and its own refusals. `ingest_file` reads the landing volume, as today (the plants batches stay files); `ingest_lakebase` reads a walk's table, its `uri` the table's Unity Catalog name, such as `webapps_dev.journal_entries.morning`, its `content_hash` one of its rows' text in `record_index` order. The job's `landing_file_name` becomes a source and a delivery (names at the step). A later API would write its response to the landing volume as a json file, read by `ingest_file`, which keeps the raw payload and its hash.
+- **A hash names one delivery's content**, not the same data from two sources: each source gives its own (a file's bytes, a walk's rows, an API's request and response). The same data from two sources is silver's to see, on the business key (`warn_overwritten_rows`).
+- **Databricks' Data ingestion page** (uploads, Lakeflow Connect, Auto Loader, Zerobus) fills tables outside a load, with no `load_id`, `ctl_loads` or audit: such a table could be a source a load reads, never a replacement for `load_dataset`. Not read in the docs yet.
+
+#### Read in the docs (2026-12-21)
+
+- Registering a Lakebase database in Unity Catalog (`/oltp/projects/register-uc`): "creates a read-only Unity Catalog catalog", one database per catalog, "require serverless compute" (a serverless SQL warehouse, serverless notebooks and jobs; `ingest` runs on serverless), "Queries … run on your Lakebase compute" (the live rows; a project scaled to zero wakes), `CREATE CATALOG` on the metastore to register. Free Edition: not stated.
+- Lakebase Change Data Feed (`/oltp/projects/lakehouse-sync`), Public Preview: "Destination catalogs configured with default storage are not supported"; Free Edition's catalog is on default storage, and its limits list custom storage locations as unsupported.
+- The Jobs API's List job runs: each run has `job_parameters` ("the value used in this run"), and `life_cycle_state` includes `QUEUED` and `BLOCKED`; no filter on a parameter was found.
+
+#### The steps
+
+1. The docs: this section, and the decisions: D42, amending D8, D27, D28, D32, D40 and D41. *Done (2026-12-21).*
+2. The probe, in `dev`, before any code: register `webapps-dev`'s database as a catalog, read a table from serverless (as `ingest`) and from the SQL warehouse; what Free Edition allows, whether the bundle can declare the catalog, the grants of the pipeline's principal.
+3. The overwrite check: `allow_overwrite` in `load_dataset` and `audit`, `warn_overwritten_rows`' severity, the loaded-before exception; tested in `dev` with a file.
+4. The Lakebase tables: the schemas and the walks' tables in `create_webapps_tables` and `grant_webapps`, `webapps.drafts` dropped, `reset_database` empties the new tables.
+5. `ingest`: the shared part, `ingest_file`, `ingest_lakebase`, the job's new parameters.
+6. The web apps: a save per row, the states from the runs, Submit and its overwrite question, the lock, the landing-file code removed (Submit's csv, the restore, `is_overwriting`).
+7. The docs: `CLAUDE.md`, `CODING_STANDARDS.md`, `NICEGUI_STANDARDS.md` where touched, `ADDING_A_DATASET.md`, the glossary.
+8. End to end in `dev`, in the browser: published, refused and fixed, an overwrite answered yes and no, a reload while loading, the next day. Then the release (owner): every draft open in prod submitted before, as `webapps.drafts` is dropped.
+
+### Phase 10.2: Seeds with declared types
 
 - **Seeds with declared types** (To review 23): every seed column but `room` takes the type dbt infers, and a `ref_` casts it where gold needs another. Declaring each seed's types (`+column_types` per seed) would make `dw_seeds` hold gold's types and stop a seed value from changing a type, against the coding standards' "seeds are plain data".
+
+### Phase 10.3: Overlapping flowering dates refused in staging
+
 - **Overlapping flowering dates refused in staging** (To review 24): a test on `stg_plants_batches` refusing a batch whose flowering dates overlap another's in its room, in the load or in silver (the row with the same `pp_number` left out), so gold's date joins match at most one batch.
-- **The web apps' drafts, one database row per position** (owner, 2026-12-20), in place of Phase 8.2's whole csv in one row. What it gives: a save that touches only its position, and drafts that can be queried, such as how far a walk is. Not needed for two people in different positions of one draft, which the whole csv's save already keeps apart, nor for speed: from an app a save took 2.5 to 4.4 ms for one row, 2.6 to 4.7 ms for the whole csv (Phase 8.2).
-- **To decide: how a web app's submission reaches bronze** (owner, 2026-12-20). Either Submit keeps exporting the draft as a csv to the landing volume, as today, or bronze is filled directly from the drafts' Postgres (Lakebase), without a file. The csv keeps one ingest for every source, and the file is also what a missing draft is restored from and what the loaded-before check hashes: without it, both need another way. The files put in the volume by hand, such as the plants batches', need the csv ingest either way. Decided before the item above, as reading bronze from Postgres would want the drafts as rows, not a csv in one text.
+
+### Phase 10.4: Code review
+
 - **Code review** (To review 15): `dbt lint` clean, its 29 warnings fixed or excluded (`cast()` to `::`, numbers in a `group by`, `RF04`, `ST06`), and a linter again for the Airflow queries, which nothing lints since the root `.sqlfluff` went.
