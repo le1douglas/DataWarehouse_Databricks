@@ -1,0 +1,7 @@
+seeds:
+  - name: seed_devices
+    config:
+      column_types:
+        device: string
+        manufacturer: string
+        is_working: boolean

@@ -1,0 +1,6 @@
+seeds:
+  - name: seed_relative_position_values
+    config:
+      column_types:
+        axis: string
+        value: string

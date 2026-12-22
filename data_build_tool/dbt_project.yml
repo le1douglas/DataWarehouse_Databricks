@@ -75,15 +75,12 @@ models:
   elementary:
     +schema: elementary
 
-# reference data kept by hand, with no yml: dbt infers every type
-# - room is a string: 1.30 inferred as a number would become 1.3
-# - a seed without room logs a warning that the override is ignored
+# reference data kept by hand: each seed's yml declares every column's type, its description and tests are on its ref_
 # - full_refresh on: every build drops and creates each seed, so a changed type needs nothing by hand
 #   - only the setup build builds seeds. the drop cascades to the ref_ views, which it builds again right after
 seeds:
   data_build_tool:
     +schema: seeds
-    +column_types: {room: string}
     +full_refresh: true
 
 # a data test that only warns sets severity: warn in its own config, with a comment saying why

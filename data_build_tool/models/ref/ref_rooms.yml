@@ -1,7 +1,7 @@
 models:
   - name: ref_rooms
     description: >-
-      The growing rooms, cast from seed_rooms. Staging and silver test against it, dim_rooms publishes it. Change a
+      The growing rooms, from seed_rooms. Staging and silver test against it, dim_rooms publishes it. Change a
       room in seed_rooms.csv.
     columns:
       - name: room
