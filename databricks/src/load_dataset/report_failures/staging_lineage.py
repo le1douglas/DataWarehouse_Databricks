@@ -1,6 +1,6 @@
-# column level lineage: each staging column → the file's columns it is made from
+# column level lineage: each staging column → the delivery's columns it is made from
 # - a failure's field is a staging column: absolute_position comes from room, bench and spot, local_date from
-#   date_time. the user fixes the file's columns
+#   date_time. the user fixes the delivery's columns
 # - from the text of the staging view, with sqlglot. not stored in the warehouse
 from sqlglot import exp, parse_one
 from sqlglot.lineage import lineage
@@ -8,8 +8,8 @@ from sqlglot.lineage import lineage
 
 def get_staging_lineage(view_text: str, bronze_columns: list[str], file_columns: list[str]) -> dict[str, list[str]]:
     # view_text: stg_<dataset> as databricks keeps it, selecting from its one bronze table
-    # bronze_columns: every column of the bronze table. file_columns: those a file sends
-    # - each staging column → its file columns, in file_columns' order
+    # bronze_columns: every column of the bronze table. file_columns: those a delivery sends
+    # - each staging column → its delivery's columns, in file_columns' order
     # - a column made only from the load metadata columns, such as row_id, has none
     # - the bronze table's columns come from here: select_load is a select *
     # - unnest: dbt puts the view's select in parentheses

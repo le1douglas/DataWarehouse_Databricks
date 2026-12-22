@@ -7,8 +7,8 @@ The design goal is that bad data never reaches silver: a file that fails its dat
 
 ## How it runs
 - **The warehouse:** two catalogs in one Databricks workspace, `dev` and `prod`, each with its bronze, silver, gold and control schemas and a landing volume per dataset.
-- **The loads:** one file of one dataset in its landing volume is one run of the Lakeflow job `load_dataset`: Python copies the file into bronze, then dbt v2 audits it in staging and publishes it to silver and gold. A load that fails its data tests is refused, and the reasons are in the `control` schema.
-- **The web apps:** NiceGUI pages a grower enters a walk or a sheet in, a Databricks App per environment, their drafts in Lakebase. Submit writes the file to the landing volume and starts its load.
+- **The loads:** one delivery of one dataset, a file in its landing volume or a web app's walk, is one run of the Lakeflow job `load_dataset`: Python copies it into bronze, then dbt v2 audits it in staging and publishes it to silver and gold. A load that fails its data tests is refused, and the reasons are in the `control` schema.
+- **The web apps:** NiceGUI pages a grower enters a walk or a sheet in, a Databricks App per environment, their drafts in Lakebase. Submit starts the walk's load, which reads its rows from Lakebase.
 - **The readers:** Excel through the Databricks ODBC driver, and Power BI Desktop, read gold.
 - **Dev and prod:** dev is deployed from the dev container (`.devcontainer/dev`), any branch. Prod is deployed by GitHub from a release's tag, once the owner approves (`.github/workflows/deploy.yml`).
 

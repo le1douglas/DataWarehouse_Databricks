@@ -14,9 +14,6 @@ create table if not exists webapps.settings (
     saved_at timestamptz not null default now()
 );
 
--- the drafts as one csv each, replaced by a table per walk below
-drop table if exists webapps.drafts;
-
 grant usage on schema webapps to {webapps_principal};
 grant select, insert, update, delete on all tables in schema webapps to {webapps_principal};
 

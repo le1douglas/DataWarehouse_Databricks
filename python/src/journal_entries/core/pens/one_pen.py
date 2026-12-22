@@ -24,7 +24,7 @@ class OnePen(Pen):
     - on_live: a metric (ph, ec, temperature) and its value, None for one the pen has not got
     - on_error: a message, such as a pen that could not be connected
 
-    connected turns false by Disconnect, or with the pen gone, such as out of range.
+    connected turns false with the pen gone, such as out of range.
     """
 
     def __init__(

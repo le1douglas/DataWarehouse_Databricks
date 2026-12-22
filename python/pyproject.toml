@@ -12,7 +12,7 @@ dependencies = [
     "nicegui==3.18.0",
     # the calls to databricks' rest apis (src/_shared/core/warehouse/databricks_api.py)
     "requests==2.34.2",
-    # databricks' rest apis: the files of the landing volumes, the load job and its runs, the rooms. it renews its token
+    # databricks' rest apis: the load job and its runs, the rooms, the web apps' database's login. it renews its token
     "databricks-sdk==0.176.0",
     # the web apps' database, lakebase's postgres (src/_shared/core/database/lakebase.py)
     # - binary: its own libpq, so neither the images nor databricks need one

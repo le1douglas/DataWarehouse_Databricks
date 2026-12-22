@@ -1,4 +1,4 @@
-# what a load sends back to the webapp that sent its file: its state, and what audit found in it
+# what a load sends back to the web app that sent its walk: its state, and what audit found in it
 # - a failing record is named by its row_id, and placed by its record_index: its place in the web app's draft, the
 #   source's to give. none for a file placed by hand, as bronze does not number a file's rows
 # - audit's failures only: the queries keep the tests of stg_<dataset>
@@ -44,8 +44,8 @@ class LoadFailure(TypedDict):
 class FailureField(TypedDict):
     # a staging column a test names, in one record
     # - value: as staging judged it, after the cast
-    # - sent: each file column it comes from (the lineage) → the text the file sent, empty for one made from no file
-    #   column
+    # - sent: each column of the delivery it comes from (the lineage) → the text the delivery sent, empty for one made
+    #   from none
     value: Any
     sent: dict[str, str | None]
 
@@ -60,7 +60,7 @@ class RowFailure(TypedDict):
 
 
 class RecordFailures(TypedDict):
-    # one record of the file and every test that failed or warned on it
+    # one record of the delivery and every test that failed or warned on it
     # - record_index: its place in the web app's draft, 0 for the first: the grid row it shows on. none for a file
     #   placed by hand
     row_id: str
@@ -75,8 +75,6 @@ class FailuresReport(TypedDict):
     state_description: str | None
     # the load's rows that replace a silver row with the same unique_key. 0 when no test ran
     replaced_rows: int
-    # when the state was written to ctl_loads, iso 8601 with its offset: text, as json has no time type
-    recorded_at: str
     failures_load: list[LoadFailure]
     failures_rows: list[RecordFailures]
 
@@ -162,7 +160,6 @@ def make_report(spark: SparkSession, schema_prefix: str, load_id: str) -> Failur
         state=load["state"],
         state_description=load["state_description"],
         replaced_rows=count_replaced_rows(row_failures),
-        recorded_at=load["recorded_at"],
         failures_load=[
             LoadFailure(status=failure["test_status"], description=failure["test_description"])
             for failure in load_failures

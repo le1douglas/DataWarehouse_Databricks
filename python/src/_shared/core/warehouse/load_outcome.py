@@ -1,4 +1,4 @@
-"""What a load of a file ended with, from its report (load_dataset.read_report), or why there is none: what a page shows
+"""What a load of a walk ended with, from its report (load_dataset.read_report), or why there is none: what a page shows
 once its run has ended."""
 
 import logging
@@ -21,7 +21,7 @@ class LoadOutcome:
     - is_reported: false when there is no report, such as Databricks not reached: headline says why, no failures
     - is_published: the load reached silver and gold
     - replaced_rows: the load's rows that replace a row of silver with the same key
-    - failures_load: the failures of the file as a whole
+    - failures_load: the failures of the walk as a whole
     - failures_rows: the failures of its rows
     """
 

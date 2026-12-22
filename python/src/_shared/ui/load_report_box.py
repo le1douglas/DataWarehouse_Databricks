@@ -1,11 +1,11 @@
-"""The load report box of a page that submits a file: above its grid, why the load of the submission was not
+"""The load report box of a page that submits a walk: above its grid, why the load of the submission was not
 published."""
 
 from nicegui import ui
 
 from _shared.core.warehouse.failures_feedback_load import FailuresFeedbackLoad
 
-# each status of a failure of the file: its icon and its color
+# each status of a failure of the walk as a whole: its icon and its color
 _STATUS_ICONS = {
     "error": ("report", "negative"),
     "fail": ("error", "negative"),
@@ -15,7 +15,7 @@ _STATUS_ICONS = {
 
 
 class LoadReportBox(ui.card):
-    """A headline, the load's state in words, and below it each failure of the file as a whole.
+    """A headline, the load's state in words, and below it each failure of the walk as a whole.
 
     - hidden until a load is not published, then each load not published shows its own
     - a published load is the load dialog's: it ends there
@@ -34,7 +34,7 @@ class LoadReportBox(ui.card):
         self.set_visibility(False)
 
     def show_failures(self, headline: str, failures: list[FailuresFeedbackLoad]) -> None:
-        """A load refused or failed: its state in words, and its failures of the file."""
+        """A load refused or failed: its state in words, and its failures of the walk as a whole."""
         self._show("cancel", headline, failures)
 
     def show_problem(self, text: str) -> None:

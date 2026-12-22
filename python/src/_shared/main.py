@@ -37,8 +37,6 @@ app.on_exception(show_not_saved)
 if __name__ in {"__main__", "__mp_main__"}:
     # the apps' own info and warning lines in the container's log too, such as a load whose report was not read
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    # - databricks' sdk warnings only: its info calls a file that is not there a failure, as at every draft made new
-    logging.getLogger("databricks.sdk").setLevel(logging.WARNING)
     # - show=False: there is no browser in the container to open
     # - as a databricks app: the port it gives, and no reload, as its code never changes while it runs
     # - the reload polls python/src only, not the whole repo (the working directory), so a save comes through at once

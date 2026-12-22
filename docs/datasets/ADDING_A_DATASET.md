@@ -4,7 +4,7 @@ How a new dataset gets into the warehouse: from the first sample file to its fir
 
 Written from the two datasets there were, traced through the repo on 2026-12-08:
 - `plants_batches`: a csv a person keeps, one row per plants batch, published as a dimension.
-- `journal_entries`: a csv the drip and drain web app writes, one row per reading, published as a fact.
+- `journal_entries`: a walk the drip and drain web app writes, one row per reading, published as a fact (a csv until 2026-12-21).
 
 Followed once, for `grosens_readings` (2026-12-09, `docs/datasets/GROSENS_READINGS.md`), which gave it its phases. Each time it is followed, it is corrected where it turned out wrong (see [Corrections](#corrections)).
 
@@ -137,7 +137,7 @@ Where the files are dropped: a volume named after the dataset, `/Volumes/<catalo
 
 Only when a column must be one of a list (a room, a device), and only for a list that does not exist yet. Reuse an existing `ref_` when it fits: `plants_batches` checks against `ref_rooms`, `journal_entries` against `ref_devices` and `ref_absolute_positions`.
 
-- `data_build_tool/seeds/seed_<name>.csv`: plain data, no yml, no tests.
+- `data_build_tool/seeds/seed_<name>.csv` and `seed_<name>.yml`: plain data, and every column's type (`column_types`), the types gold has; no data tests, they are on its `ref_` (`docs/CODING_STANDARDS.md`).
 - `models/ref/ref_<name>.sql` and `.yml`: a view of the seed (or of several combined), with every data test of the reference data.
 - `models/gold/dim_<name>.sql` and `.yml`: a table selecting from its `ref_`, with its contract and primary key.
 - Only part of a list (the flowering rooms) is a `relationships_where_with_context` test with a `to_condition` in step 2.4, not a view of its own.
@@ -323,7 +323,7 @@ The first real file in `/Volumes/prod/prod_landing/<dataset>/` (or the first Sub
 ## Not covered yet
 
 To work out when a dataset needs it, then added here:
-- **A file that is not a csv**, such as Excel (`docs/REMINDERS.md`, Source 2): another `read_files` format in `databricks/src/load_dataset/ingest/sql/insert_bronze.sql`, and a way for `load_dataset` to pick it: today every dataset is read as csv.
+- **A file that is not a csv**, such as Excel (`docs/REMINDERS.md`, Source 2): another `read_files` format in `databricks/src/load_dataset/ingest/sql/read_file_rows.sql`, and a way for `load_dataset` to pick it: today every dataset is read as csv.
 - **A delivery other than the landing volume or a walk**, such as an API: another source of `ingest`, a module next to `ingest_file.py` and `ingest_lakebase.py` (`databricks/src/load_dataset/ingest/`), its name in the job's `source`. Its rows' order is the source's: a row number, when it has one, is a column it sends.
 - **A source whose faults are fixed in staging**, not refused (`docs/REMINDERS.md`, Source 3).
 - **Changing a dataset already in prod**: a column added or renamed (bronze is `IF NOT EXISTS`, silver has `on_schema_change: fail` and `full_refresh: false`), a new business key (journal entries' on 2026-12-08). A deleted or renamed model leaves its relation behind (`docs/REMINDERS.md`).

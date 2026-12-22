@@ -32,7 +32,7 @@ Two identities on each catalog, by name:
 
 `account users` gets nothing: it covers the web apps' identity and anyone added later. A new catalog may come with it, so the statements take it off.
 
-The web apps' identity needs no grant by hand: `setup_warehouse` gives it all it has in the catalog, its landing volumes and `ref_rooms` (`src/setup_warehouse/grant_webapps/grant_webapps.sql`), each time it runs. None comes from the app's resources: Databricks gives those only when no wider grant covers them at that moment.
+The web apps' identity needs no grant by hand: `setup_warehouse` gives it all it has in the catalog, `ref_rooms` (`src/setup_warehouse/grant_webapps/grant_webapps.sql`), each time it runs. None comes from the app's resources: Databricks gives those only when no wider grant covers them at that moment.
 
 In the left sidebar, click **SQL Editor**, open a new tab, pick the SQL warehouse, paste the statements for the catalog, select all of them and click **Run selected** (Ctrl+Shift+Enter):
 

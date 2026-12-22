@@ -1,4 +1,4 @@
-"""The steps of a load of a file, from the states of its run of load_dataset and of the run's tasks: what a page shows
+"""The steps of a load of a walk, from the states of its run of load_dataset and of the run's tasks: what a page shows
 while the load runs.
 
 - read from the run's task states, not from control.ctl_loads, which has no state for a step still running or a load

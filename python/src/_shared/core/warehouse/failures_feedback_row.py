@@ -1,4 +1,4 @@
-"""A failure of one row of the file, from a load's report (load_dataset.read_report): what the grid highlights.
+"""A failure of one row of the walk, from a load's report (load_dataset.read_report): what the grid highlights.
 
 - one per test that failed or warned on a record: the report's failures_rows (.scratch/report-failures/spec.md),
   one element per record with its failures inside, flattened, each failure with its record's record_index
@@ -12,12 +12,12 @@ from _shared.core.warehouse.failures_feedback_lineage import FailuresFeedbackLin
 
 @dataclass(frozen=True)
 class FailuresFeedbackRow:
-    """A test that failed or warned on one row of the file.
+    """A test that failed or warned on one row of the walk.
 
     - record_index: the row's place in the draft, 0 for the first, as the draft sent it
     - status: fail or warn
     - description: the test's message, meta.description
-    - fields: each staging column the test names → its lineage, its value and the file's cells it comes from
+    - fields: each staging column the test names → its lineage, its value and the walk's cells it comes from
       (FailuresFeedbackLineage). None: the test names no column, the whole row is highlighted
     """
 
@@ -31,7 +31,7 @@ class FailuresFeedbackRow:
         return self.fields is None
 
     def get_cells(self) -> tuple[str, ...]:
-        """The file columns to highlight: the cells every lineage comes from, each once. empty for a whole row"""
+        """The walk columns to highlight: the cells every lineage comes from, each once. empty for a whole row"""
         cells = {}
         for lineage in (self.fields or {}).values():
             cells.update(dict.fromkeys(lineage.sent))

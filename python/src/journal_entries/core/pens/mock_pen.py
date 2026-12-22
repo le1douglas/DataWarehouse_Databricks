@@ -2,7 +2,7 @@
 
 What the page reads of a OnePen, and nothing of Bluetooth:
 - connected from the start, so the connect dialog stays closed
-- Connect and disconnect only turn connected on and off
+- Connect only turns connected on
 - every SEND_INTERVAL while connected, a live value of each metric, random but plausible: the page calls
   send_live_values (pages/walk/ui/pen_link.py)
 """
@@ -36,9 +36,6 @@ class MockPen(Pen):
 
     def connect(self) -> None:
         self.connected = True
-
-    def disconnect(self) -> None:
-        self.connected = False
 
     def send_live_values(self) -> None:
         """A live value of each metric, while connected."""

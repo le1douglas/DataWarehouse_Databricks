@@ -29,9 +29,9 @@ State: not started, building, at the gate, done.
 
 - **Samples** (in the scratchpad until they are test files, then in `dev`'s landing volume, `/Volumes/dev/dev_landing/<dataset>/`): the good one; the real bad ones, and what is wrong with each.
 - **Who writes it**: a program of ours / a person / a program not ours.
-- **Format**: a csv with a header row, `,`, UTF-8, `"` as quote? If not, what.
-- **How it arrives**: put in the landing volume by hand / submitted by a web app, which writes it there / read by a program that starts the load.
-- **How often and how big**: files per day or month, rows per file.
+- **Format**: a file: a csv with a header row, `,`, UTF-8, `"` as quote? If not, what. A walk: a table in the web apps' database, every column text.
+- **How it arrives**: put in the landing volume by hand / a walk of a web app, whose Submit starts the load / read by a program that starts the load.
+- **How often and how big**: deliveries per day or month, rows per delivery.
 
 ## The content
 
@@ -137,7 +137,7 @@ Each range's ends, rounded to gold's precision, stay inside the range.
 *Claude drafts, you agree.*
 
 - **The dataset**: `<dataset>` (bronze, staging, silver, gold, the job's `dataset` parameter, a web app's folder and url).
-- **The csv header, so bronze's columns, in order**:
+- **The columns sent, so bronze's, in order** (a csv's header, or a walk's columns, `record_index` last, kept in bronze only):
 - **Terms for `docs/GLOSSARY.md`**:
 
   | term | means | not |

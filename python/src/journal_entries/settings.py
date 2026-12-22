@@ -31,9 +31,9 @@ class WalkSettings:
     spots: tuple[str, ...]
 
 
-# the walks, by the name in their url, /journal_entries/<walk>, and of their draft and submitted files
+# the walks, by the name in their url, /journal_entries/<walk>, and of their table in the web apps' database
 # - a name not taken by another page of the app, as its route would be the same
-# - the name is the walk's, not made from its rooms: renaming one renames its url and files
+# - the name is the walk's, not made from its rooms: renaming one renames its url and its table
 WALKS = {
     "morning": WalkSettings(
         assigned_stage="flowering",
@@ -62,5 +62,5 @@ USE_MOCK_PEN = PersistentSetting("use_mock_pen", False)
 
 # Review (walk page) and Submit (review page) allowed only once every journal entry of the walk is confirmed, read at
 # each check: False until the settings dialog sets otherwise. True: allowed always, complete walk or not
-# - set True to try out the load report on a test csv: the walk cannot parse its values, such as ml 3.5
+# - set True to try out the load report on a test walk: the walk cannot parse its values, such as ml 3.5
 ALWAYS_ALLOW_REVIEW = PersistentSetting("always_allow_review", False)

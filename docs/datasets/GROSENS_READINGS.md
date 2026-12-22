@@ -22,11 +22,11 @@ Open:
 
 ## The file
 
-- **Samples**: none from a source: the web app writes the rows. The test files of 2026-12-09 were in the old user files folder (`test_*.csv`, never in git), described in the log; a new test file goes into `dev`'s landing volume, `/Volumes/dev/dev_landing/grosens_readings/`.
+- **Samples**: none from a source: the web app writes the rows. The test files of 2026-12-09 were in the old user files folder (`test_*.csv`, never in git), described in the log; a test load is a walk submitted on `dev`. A file in `dev`'s landing volume, `/Volumes/dev/dev_landing/grosens_readings/`, loads too, if it sends bronze's columns, `record_index` included.
 - **Who writes it**: a program of ours, the grosens_readings web app. A person reads the values off GroSens and types them in, the same kind of user as the drip and drain web app's. Anything off is an upstream fault, refused.
 - **Format**: a walk's table in the web apps' database, every column text (a csv with a header row, `,`, UTF-8, `"` as quote, until 2026-12-21).
 - **How it arrives**: the day's draft is the table `grosens_readings.grosens` in the web apps' database; Submit starts the load, which reads it (`source=lakebase`, `source_name=grosens`).
-- **How often and how big**: one file a day, sent again whole when changed; 40 rows. A day can have every room, some, or none; a day skipped has no file.
+- **How often and how big**: one walk a day, sent again whole when changed; 40 rows. A day can have every room, some, or none; a day skipped has no file.
 
 ## The content
 
@@ -187,7 +187,7 @@ The person at the web app fixes a refused file, as for journal entries: the fail
 ## Names
 
 - **The dataset**: `grosens_readings`, the dataset's and the web app's (folder, url `/grosens_readings`).
-- **The csv header, so bronze's columns, in order**: `reading_status, date_time, room, room_side, ec_min, ec_max, wc_min, wc_max`, all `TEXT`. `reading_status` since 2026-12-10, not built yet.
+- **The walk's columns, so bronze's, in order**: `reading_status, date_time, room, room_side, ec_min, ec_max, wc_min, wc_max, record_index`, all `STRING`. `reading_status` since 2026-12-10, `record_index` since 2026-12-19, kept in bronze only.
 - **Terms for `docs/GLOSSARY.md`**, in its section GroSens readings:
 
   | term | means | not |

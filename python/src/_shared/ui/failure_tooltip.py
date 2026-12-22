@@ -1,5 +1,5 @@
-"""The tooltip of a cell of a submitted file's grid, which the load of the submission failed or warned on: what each
-test said, what the file sent and what staging made of it. One box for every cell, next to the pointer
+"""The tooltip of a cell of a submitted walk's grid, which the load of the submission failed or warned on: what each
+test said, what the walk sent and what staging made of it. One box for every cell, next to the pointer
 (failure_tooltip.vue).
 
 - a tooltip per key, its failures built in Python as NiceGUI elements: tooltip.add_failures(key, failures)
@@ -11,7 +11,7 @@ test said, what the file sent and what staging made of it. One box for every cel
 What a tooltip shows:
 - a block per failure, a line between two: ⚠ and its status in its color, the test's message, then a grid per
   staging column it names
-- the grid: a column per file column the staging column comes from, its name over the text the file sent, then →,
+- the grid: a column per walk column the staging column comes from, its name over the text the walk sent, then →,
   then the staging column over the value staging judged
 - every staging column of a failure, not only the cell's: absolute_position names room, bench and spot together
 - a value no text stands for in italics: null, and an empty text as empty. a text "null" upright, as any text
@@ -26,7 +26,7 @@ from _shared.core.warehouse.failures_feedback_lineage import FailuresFeedbackLin
 from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow
 from _shared.ui.failure_status_classes import TEXT_CLASSES
 
-# the lines of a grid: under its names, and between two file columns. the text's own color, faded, so they show
+# the lines of a grid: under its names, and between two walk columns. the text's own color, faded, so they show
 # on the tooltip's background in light and dark mode
 _LINE = "1px solid color-mix(in srgb, currentColor 40%, transparent)"
 
@@ -69,9 +69,9 @@ def _build_failure(failure: FailuresFeedbackRow) -> None:
 
 
 def _build_lineage(staging_column: str, lineage: FailuresFeedbackLineage) -> None:
-    """spot | room → absolute_position over their values. without file columns, the staging column alone."""
+    """spot | room → absolute_position over their values. without walk columns, the staging column alone."""
     sent = list(lineage.sent.items())
-    # the file columns, →, the staging column
+    # the walk columns, →, the staging column
     columns = len(sent) + 2 if sent else 1
     with ui.grid(columns=" ".join(["auto"] * columns)).classes("gap-0 mt-1"):
         # the names

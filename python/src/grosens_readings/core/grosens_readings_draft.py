@@ -48,6 +48,6 @@ class GrosensReadingsDraft(Draft[GrosensReading]):
 
     def _prepare_for_submit_custom_rules(self, rows: list[GrosensReading], now: datetime) -> None:
         """Every row measured with a value, skipped without one (each empty or n.a), date_time the Submit's moment on
-        every row: one moment, so a file is always one day."""
+        every row: one moment, so a walk sent is always one day."""
         for row in rows:
             row.mark(MEASURED if row.has_value() else SKIPPED, now)

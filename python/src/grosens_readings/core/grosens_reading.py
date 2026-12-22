@@ -1,5 +1,5 @@
 """A GroSens reading: one row of the day's draft, a flowering room side, every field text as in its draft. What the
-file is, its draft and its rules for Submit, is grosens_readings_draft.py."""
+walk is, its draft and its rules for Submit, is grosens_readings_draft.py."""
 
 from dataclasses import dataclass
 from typing import ClassVar
