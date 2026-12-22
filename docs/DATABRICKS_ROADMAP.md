@@ -112,7 +112,7 @@ Updated as each step is done. A phase is done when its "Done when" is met.
 - **Phase 8.2:** step 1, the docs, done (2026-12-20).
 - **Phase 9:** started (2026-12-20): step 1, CI's skeleton and the block on `main`, done. Step 2 written: the prod target, read-only deploys, GitHub's deploy of a tag and its approval; the deploy itself first runs at the release. Step 4 done: `dev`'s catalog is granted by name, and `dev` is out of the admins. The drafts' database split into a Lakebase project per environment (open 10), `dev`'s done. Step 5 done: prod's local setup removed, the docs rewritten but `docs/REMINDERS.md`, left as it is (owner); the owner's walks deferred.
   - *Done (2026-12-21):* steps 7 to 10. Prod's web apps tested end to end with three loads (GroSens refused then published, a morning walk with the mock pen published); the readers on `analytics` (step 9); the old prod stack down (8.1, owner); the roadmap closed (step 10). Left for the integration test: the plants batches' file (7.3), a real walk on the walk device (8), the real pen's walks (5).
-- **Phase 10:** split into 10.1 to 10.4 (2026-12-21); 10.1, the web apps' drafts and submissions, planned (2026-12-21); steps 1, the docs (D42), and 2, the probe, done; steps 3 to 6, the overwrite check, the Lakebase tables, `ingest` and the web apps, done in `dev` (2026-12-21); 10.1 done (2026-12-22), released as `v2.5.0`, its first load in prod published. 10.2, seeds with declared types, done in `dev` (2026-12-22); it reaches prod with the next release. Next: 10.3, overlapping flowering dates refused in staging.
+- **Phase 10:** split into 10.1 to 10.4 (2026-12-21); 10.1, the web apps' drafts and submissions, planned (2026-12-21); steps 1, the docs (D42), and 2, the probe, done; steps 3 to 6, the overwrite check, the Lakebase tables, `ingest` and the web apps, done in `dev` (2026-12-21); 10.1 done (2026-12-22), released as `v2.5.0`, its first load in prod published. 10.2, seeds with declared types, done in `dev` (2026-12-22); it reaches prod with the next release. 10.3, overlapping flowering dates refused in staging, done in `dev` (2026-12-22); left, the owner's check of prod's silver (step 3).
 
 ## To review (owner)
 Risks and consequences of how the migration turned out, for the owner to look at (2026-12-14). Not steps of the plan: each stays until the owner settles it. Grouped by the owner's triage (2026-12-14); an item keeps its number, as other sections name it by number. A new item takes the next number and goes under **Not triaged**.
@@ -833,6 +833,33 @@ One decision and one rewrite of the web apps (owner, 2026-12-21): Submit fills b
 ### Phase 10.3: Overlapping flowering dates refused in staging
 
 - **Overlapping flowering dates refused in staging** (To review 24): a test on `stg_plants_batches` refusing a batch whose flowering dates overlap another's in its room, in the load or in silver (the row with the same `pp_number` left out), so gold's date joins match at most one batch.
+
+#### Decided (owner, 2026-12-22)
+- **Touching dates are an overlap.** A room is emptied and cleaned for a few days between two batches, so one batch never ends the day the next starts: both ends count, as gold's `between` does, and gold is unchanged.
+- **A plan that changes is corrected in the file and sent again,** with `allow_overwrite=true`: the rows the load replaces are left out of the comparison, so batches moved together pass.
+- **Gold keeps its plain date joins,** with no rule picking one batch: the test is what makes them right. Only their comments change.
+- **One macro holds the merge's rule, `hypothetical_silver_after_this_load(model)`:** what silver would hold if the load were published, whole rows, its key read from silver's `unique_key`. Its columns are listed by name in both halves of the union (`dbt_utils.star`): the Databricks SQL reference documents no union by name, only `INSERT … BY NAME` (set operators, query, select and insert pages, read 2026-12-22). `unique_columns_in_load_and_silver` moves onto it, its behaviour unchanged.
+- **The test is `non_overlapping_dates_in_load_and_silver`** (`partition_by`, `start_column`, `end_column`), replacing the equality test on `stg_plants_batches`. `ctl_failures` names its three columns as the failure's field, as it did the equality test's.
+- **Tried on made-up plants batches files** in `dev`, on `feature-improvements`; the owner has no real file at hand. Prod's silver, loaded before the test, is checked by the owner with one query: the test never compares two rows already in silver.
+
+#### The steps
+1. *Done (2026-12-22):* the macro, the test, `unique_columns_in_load_and_silver` on the macro, `stg_plants_batches.yml`, `ctl_failures`' field, gold's comments; `dbt parse` clean, the plants batches tests compiled against `dev`; the coding standards, adding a dataset and the reminders updated.
+2. *Done (2026-12-22):* `dev`'s bundle deployed, `setup_warehouse` run, five made-up files loaded (`2026-12-22-overlap-*.csv`, batches `PP-9910xx` in rooms 1.28 and 1.29, 2030): the base, two batches with a gap, `published`; two overlapping in one file, `refused`, both rows; one overlapping a batch in silver, `refused`, its row only; one starting the day another ends, `refused`; both base batches moved and sent again with `allow_overwrite=true`, `published`, 2 replaced, each a `warn_overwritten_rows` warning. Each refusal in `ctl_failures__rows` with the test's message and the field `room, date_flower_start, date_flower_end`.
+3. *The owner's:* prod's silver checked for batches loaded before the test, in the SQL editor; no row, or each overlap corrected in the file and sent again (`allow_overwrite=true`). Then To review 24 to Done. The query returned no row on `dev`:
+
+   ```sql
+   select
+       a.room,
+       a.pp_number, a.date_flower_start, a.date_flower_end,
+       b.pp_number as other_pp_number, b.date_flower_start as other_start, b.date_flower_end as other_end
+   from prod.prod_silver.slvr_plants_batches as a
+   join prod.prod_silver.slvr_plants_batches as b
+       on a.room = b.room
+       and a.pp_number < b.pp_number
+       and a.date_flower_start <= b.date_flower_end
+       and b.date_flower_start <= a.date_flower_end
+   order by a.room, a.date_flower_start
+   ```
 
 ### Phase 10.4: Code review
 

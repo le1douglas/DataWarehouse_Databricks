@@ -230,7 +230,8 @@ pivot_grosens as (
 -- ADD DIMENSIONS
 
 -- the batch flowering in each room on each day, from its dates, so a day without readings has it too
--- - batches in one room never overlap, so a day has at most one
+-- - a day has at most one: staging refuses flowering dates that overlap another batch's in the room
+--   (non_overlapping_dates_in_load_and_silver)
 assign_plants_batch as (
     select
         spine_date_room.room,

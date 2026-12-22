@@ -27,8 +27,8 @@ assign_dates as (
 
 -- the batch flowering in the room on the local day (silver's, as the source wrote it), both dates included
 -- - null when there is none
--- TODO staging refuses only identical flowering dates: an overlap repeats the row, which the primary key, declared
--- and not enforced, does not catch
+-- - at most one: staging refuses flowering dates that overlap another batch's in the room
+--   (non_overlapping_dates_in_load_and_silver)
 assign_plants_batch as (
     select
         assign_room.row_id,

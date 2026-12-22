@@ -68,6 +68,12 @@ assign_field as (
             get_json_object(elementary_test_results.test_params, '$.column_A')
             || ', '
             || get_json_object(elementary_test_results.test_params, '$.column_B'),
+            -- non_overlapping_dates_in_load_and_silver
+            get_json_object(elementary_test_results.test_params, '$.partition_by')
+            || ', '
+            || get_json_object(elementary_test_results.test_params, '$.start_column')
+            || ', '
+            || get_json_object(elementary_test_results.test_params, '$.end_column'),
             list_test_columns.test_columns
         ) as field
     from elementary_test_results

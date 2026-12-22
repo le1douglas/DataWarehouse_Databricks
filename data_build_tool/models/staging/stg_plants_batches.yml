@@ -20,14 +20,18 @@ models:
             meta:
               description: another plants batch in this file has this pp_number
       - warn_overwritten_rows
-      # a room holds one plants batch at a time. the dates are planned, so only identical flowering dates are
-      # refused, not overlapping ones
-      - unique_columns_in_load_and_silver:
+      # a room holds one plants batch at a time, and is emptied between two: flowering dates that overlap, or touch,
+      # another batch's in the room are refused, so gold finds at most one batch per room and day. a plan that
+      # changes is corrected in the file and sent again (allow_overwrite)
+      - non_overlapping_dates_in_load_and_silver:
           arguments:
-            columns: [room, date_flower_start, date_flower_end]
+            partition_by: room
+            start_column: date_flower_start
+            end_column: date_flower_end
           config:
             meta:
-              description: another plants batch, in this load or in silver, has this room and these flowering dates
+              description: another plants batch in this room, in this load or in silver, flowers on some of these
+                           dates, or ends or starts the same day
       - elementary.expect_column_pair_values_A_to_be_greater_than_B_with_context:
           arguments:
             column_A: date_flower_start

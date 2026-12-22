@@ -73,7 +73,7 @@ Claude copies the form to `docs/datasets/<DATASET>.md`, fills in what the sample
 - **Decimal separator**: `.` is the only one staging reads.
 - **Business key**: the columns that identify one real-world thing, and what happens when it arrives again (the newest replaces the older one, with a warning). It can be columns staging derives (`journal_entries`: `local_date`, `absolute_position`), not only columns the file sends.
 - **Rules across columns**: dates in order (`date_flower_end` after `date_flower_start`), a column required only when another says so (`reading_status`), two values both or neither (GroSens' min and max).
-- **Rules on the file**: how many rows (`journal_entries` exactly 40, `plants_batches` at least one), other columns unique together (one plants batch per room and flowering dates).
+- **Rules on the file**: how many rows (`journal_entries` exactly 40, `plants_batches` at least one), other columns unique together, date ranges that must not overlap (one plants batch per room at a time: flowering dates that overlap or touch are refused).
 - **Links**: to reference data (rooms, devices, positions) or to another dataset.
 - **Mapping or refusing**: which odd values staging maps, and which it refuses.
 - **The rules, one row each**: the rule, its data test, its message, and a bad value that breaks it. Steps 2.4 and 2.7 are written from this table.
@@ -160,6 +160,7 @@ The only code written for one source. `docs/CODING_STANDARDS.md` (Naming) holds 
   - the row count: `dbt_expectations.expect_table_row_count_to_equal` or `_to_be_between`.
   - `unique_business_key_in_load_and_silver` and `warn_overwritten_rows`, which read the key from silver's yml (step 2.5). The key's fields are written in the description too: change both together.
   - other columns unique together: `unique_columns_in_load_and_silver`.
+  - date ranges that must not overlap: `non_overlapping_dates_in_load_and_silver`.
   - rules across columns: `elementary.expression_is_true_with_context` (with a `where:` when the rule holds for some rows only), `elementary.expect_column_pair_values_A_to_be_greater_than_B_with_context`.
 - on each column:
   - `elementary.expect_column_values_to_be_unique_with_context` on `row_id`, as on every staging model: ingest gives it, so a duplicate is the pipeline's bug, never the file's.
