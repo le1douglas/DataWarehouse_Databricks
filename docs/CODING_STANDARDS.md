@@ -79,6 +79,7 @@ databricks/
 - The `.job.yml` holds no logic, only what is around a task. A dbt task is the one without a folder: Databricks takes its commands from the yml only, and its code is the dbt project.
 - A task's Python imports only the modules of its own folder, by their bare name: Databricks puts no other folder on the import path, and a script has no `__file__` there (an imported module has). What two tasks need is kept small enough to write in each.
 - A whole task that more than one job runs is in `src/_shared/<task>/`.
+- A job that ends with what another job does runs that job, with a Run Job task (`run_job_task`, the job's id as `${resources.jobs.<job>.id}`), never a copy of its tasks: `reset_database` ends with `run_setup_warehouse`. A job of one target only is declared under that target in its `.job.yml`.
 - A notebook is a `.py` file with `# Databricks notebook source` as its first line, never an `.ipynb`: it reads in a diff and ruff checks it.
 - The tests run in the jobs' own venv: `/opt/venvs/databricks/bin/python -m pytest databricks/tests`. A task folder with Python is added to `pythonpath` and ruff's `src` in `pyproject.toml`, so a module's name is used once across the tasks.
 

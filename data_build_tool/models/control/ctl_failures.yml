@@ -43,3 +43,6 @@ models:
       - name: is_single_row
         description: True when the rows Elementary stored carry a row_id. Splits the runs between
                     ctl_failures__rows (true) and ctl_failures__load (false). Internal, not in the views.
+      - name: error_message
+        description: Why the test could not run, dbt's error as Elementary keeps it, for an error only. In
+                    ctl_failures__load, not in ctl_failures__rows.

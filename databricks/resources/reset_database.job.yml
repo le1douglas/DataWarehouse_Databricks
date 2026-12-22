@@ -1,0 +1,86 @@
+# dev's warehouse back to new: emptied, then set up again by a run of setup_warehouse (setup_warehouse.job.yml)
+# - everything in dev's tables is lost, bronze and ctl_loads too, every file of the landing volumes, and the web apps'
+#   walks. their settings stay
+# - it starts with the same guard as setup_warehouse: it fails while a run of load_dataset is queued or running.
+#   nothing stops a load started after it, or it and setup_warehouse from meeting: one at a time, by hand
+# - started by hand from the dev container, in this folder: databricks bundle run -t dev reset_database
+# dev's alone, under its target: prod has no such job
+targets:
+  dev:
+    resources:
+      jobs:
+        reset_database:
+          name: reset_database
+          max_concurrent_runs: 1
+          queue:
+            enabled: true
+          # a person waits for the result
+          performance_target: PERFORMANCE_OPTIMIZED
+
+          # the versions are load_dataset.job.yml's: they move together
+          environments:
+            - environment_key: python
+              spec:
+                environment_version: "6"
+                dependencies:
+                  - databricks-sdk==0.178.0
+                  - psycopg[binary]==3.3.10
+
+          tasks:
+            - task_key: refuse_during_load
+              environment_key: python
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../src/_shared/refuse_during_load/refuse_during_load.py
+                parameters:
+                  - --load-job-id
+                  - ${resources.jobs.load_dataset.id}
+
+            # before the drops: a failure here leaves the tables as they were
+            - task_key: delete_landing_files
+              depends_on:
+                - task_key: refuse_during_load
+              environment_key: python
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../src/reset_database/delete_landing_files/delete_landing_files.py
+                parameters:
+                  - --schema-prefix
+                  - ${var.schema_prefix}
+
+            # the walks' rows: an open page makes its walk new, today's
+            - task_key: empty_webapps_tables
+              depends_on:
+                - task_key: delete_landing_files
+              environment_key: python
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../src/reset_database/empty_webapps_tables/empty_webapps_tables.py
+                parameters:
+                  - --database-branch
+                  - ${resources.postgres_projects.webapps_database.name}/branches/main
+
+            - task_key: drop_relations
+              depends_on:
+                - task_key: empty_webapps_tables
+              max_retries: 0
+              sql_task:
+                warehouse_id: ${var.warehouse_id}
+                file:
+                  path: ../src/reset_database/drop_relations/drop_relations.sql
+                parameters:
+                  schema_prefix: ${var.schema_prefix}
+
+            # every relation made again, empty: a run of setup_warehouse, its own run with its own run id
+            # (run_job_output.run_id of this task's output), its tasks setup's, never a copy of them
+            # - its guard runs again, its web apps' tables are there already: create_webapps_tables makes only those
+            #   missing, and gives its grants again
+            - task_key: run_setup_warehouse
+              depends_on:
+                - task_key: drop_relations
+              max_retries: 0
+              run_job_task:
+                job_id: ${resources.jobs.setup_warehouse.id}

@@ -1,25 +1,23 @@
 # one delivery to bronze, whatever its source: brnz_<dataset> gets its rows and ctl_loads its landed row, or ctl_loads
-# gets it refused_at_ingest
-# - the shared part: the dataset and allow_overwrite checked, the delivery found and read by its source (Source), then
-#   the loaded-before check, its columns matched to bronze's, its rows copied with a row_id and the load_id
-# - a source finds its delivery (locate: its uri, or a refusal of a bad name) and reads it (read: a Delivery, or its own
-#   refusals): ingest_file, ingest_lakebase
-# - a refusal (refused_at_ingest) is a delivery that cannot be a load: an unknown dataset, allow_overwrite neither true
-#   nor false, the source's own refusals, content loaded before (unless the load allows overwrites), or columns that do
-#   not match bronze
-from collections.abc import Callable
-from dataclasses import dataclass
-
+# gets it refused_at_ingest, and the task fails
+# - the steps: the job's parameters checked, the delivery read by its source (ingest_file, ingest_lakebase), checked
+#   against what the warehouse has, then copied to bronze
 from pyspark.errors import PySparkException
 from pyspark.sql import SparkSession
 
 import ctl_loads
-from delivery import Delivery
+import ingest_file
+import ingest_lakebase
+from delivery import Delivery, RefusedAtIngest
 from queries import read_query
-from refused_at_ingest import RefusedAtIngest
 
 _BRONZE_COLUMNS = read_query("bronze_columns")
 _INSERT_BRONZE = read_query("insert_bronze")
+
+# the job parameter source: where the delivery is read
+# - file: source_name is a file's bare name in the dataset's landing volume
+# - lakebase: source_name is a walk's name, its table in the web apps' catalog
+SOURCES = ("file", "lakebase")
 
 # the load metadata columns (docs/GLOSSARY.md): every bronze table declares them, the source never sends them
 # - the same list as bronze's ddl (databricks/src/setup_warehouse/create_tables/create_tables.sql) and the
@@ -30,19 +28,61 @@ LOAD_METADATA_COLUMNS = ("row_id", "load_id")
 _ROWS_VIEW = "delivery_rows"
 
 
-@dataclass(frozen=True)
-class Source:
-    # - locate: the delivery's uri, such as a file's path, or RefusedAtIngest for a name that cannot be one
-    # - read: the delivery at the uri, or RefusedAtIngest, such as no file there
-    locate: Callable[[], str]
-    read: Callable[[SparkSession, str], Delivery]
+def ingest(
+    spark: SparkSession,
+    schema_prefix: str,
+    webapps_catalog: str,
+    dataset: str,
+    load_id: str,
+    source: str,
+    source_name: str,
+    allow_overwrite: str,
+) -> None:
+    # - allow_overwrite: true or false as text. true lets the same content through again: a load that replaces the
+    #   rows it had
+    # - any error but a refusal (the compute down, a bug) records nothing and fails the task
+    delivery = None
+    try:
+        bronze, is_overwrite_allowed = check_parameters(spark, schema_prefix, dataset, source, allow_overwrite)
+        delivery = _read_delivery(spark, schema_prefix, webapps_catalog, dataset, source, source_name)
+        _check_delivery(spark, schema_prefix, dataset, bronze, delivery, is_overwrite_allowed)
+        rows = _copy_to_bronze(spark, schema_prefix, dataset, load_id, delivery)
+    except RefusedAtIngest as refusal:
+        # the uri and the hash of what was read, the job's name of the delivery when nothing was found
+        uri = delivery.uri if delivery else refusal.uri or source_name
+        content_hash = delivery.content_hash if delivery else refusal.content_hash
+        ctl_loads.insert_load(
+            spark, schema_prefix, load_id, dataset, "refused_at_ingest", uri, content_hash, str(refusal)
+        )
+        raise RefusedAtIngest(f"{dataset}: {uri} refused: {refusal}") from refusal
+
+    # bronze first, then landed: a landed row never exists without its rows
+    # - should this write fail, the rows stay in bronze under a load_id ctl_loads does not know: nothing reads them, and
+    #   the delivery can be sent again
+    ctl_loads.insert_load(
+        spark,
+        schema_prefix,
+        load_id,
+        dataset,
+        "landed",
+        delivery.uri,
+        delivery.content_hash,
+        f"{rows} rows stored in bronze",
+    )
+    print(f"{dataset}: {delivery.uri} landed as {load_id}, {rows} rows")
 
 
-def parse_allow_overwrite(text: str) -> bool:
-    # the job parameter allow_overwrite, true or false as text, any case. audit's var takes the same text
-    if text.lower() not in ("true", "false"):
-        raise RefusedAtIngest(f"allow_overwrite is {text!r}: give true or false")
-    return text.lower() == "true"
+def check_parameters(
+    spark: SparkSession, schema_prefix: str, dataset: str, source: str, allow_overwrite: str
+) -> tuple[list[str], bool]:
+    # the job's parameters, each any text: bronze's columns and whether the load may overwrite, or a refusal
+    # - the dataset first, before a uri is made of its name
+    bronze = _read_bronze_columns(spark, schema_prefix, dataset)
+    if allow_overwrite.lower() not in ("true", "false"):
+        raise RefusedAtIngest(f"allow_overwrite is {allow_overwrite!r}: give true or false")
+    if source not in SOURCES:
+        raise RefusedAtIngest(f"unknown source {source!r}: give one of {', '.join(SOURCES)}")
+    return bronze, allow_overwrite.lower() == "true"
 
 
 def check_columns(bronze: list[str], dataset: str, columns: list[str]) -> None:
@@ -59,8 +99,7 @@ def check_columns(bronze: list[str], dataset: str, columns: list[str]) -> None:
 
 
 def _read_bronze_columns(spark: SparkSession, schema_prefix: str, dataset: str) -> list[str]:
-    # the columns of brnz_<dataset> a delivery sends: without the load metadata columns
-    # - a job parameter takes any text: a dataset is one with a bronze table, checked before a uri is made of its name
+    # the columns of brnz_<dataset> a delivery sends: a dataset is one with a bronze table
     columns = spark.sql(_BRONZE_COLUMNS, args={"schema_prefix": schema_prefix, "dataset": dataset}).collect()
     bronze = [row["column_name"] for row in columns if row["column_name"] not in LOAD_METADATA_COLUMNS]
     if not bronze:
@@ -68,15 +107,33 @@ def _read_bronze_columns(spark: SparkSession, schema_prefix: str, dataset: str) 
     return bronze
 
 
-def _refuse_seen(spark: SparkSession, schema_prefix: str, content_hash: str) -> None:
-    # the same content twice is one load twice
+def _read_delivery(
+    spark: SparkSession, schema_prefix: str, webapps_catalog: str, dataset: str, source: str, source_name: str
+) -> Delivery:
+    # the source is a known one: check_parameters refused any other
+    if source == "file":
+        return ingest_file.read_delivery(spark, schema_prefix, dataset, source_name)
+    return ingest_lakebase.read_delivery(spark, webapps_catalog, dataset, source_name)
+
+
+def _check_delivery(
+    spark: SparkSession,
+    schema_prefix: str,
+    dataset: str,
+    bronze: list[str],
+    delivery: Delivery,
+    is_overwrite_allowed: bool,
+) -> None:
+    # the same content twice is one load twice, unless the load may overwrite
     # - a failed load is a publish that broke, with good content: it can be sent again. so can a delivery ingest refused
-    if loads := ctl_loads.read_loads_not_failed(spark, schema_prefix, content_hash):
-        listed = ", ".join(f"{load['load_id']} ({load['state']})" for load in loads)
-        raise RefusedAtIngest(f"the same content was loaded before: {listed}")
+    if not is_overwrite_allowed:
+        if loads := ctl_loads.read_loads_not_failed(spark, schema_prefix, delivery.content_hash):
+            listed = ", ".join(f"{load['load_id']} ({load['state']})" for load in loads)
+            raise RefusedAtIngest(f"the same content was loaded before: {listed}")
+    check_columns(bronze, dataset, delivery.columns)
 
 
-def _insert_rows(spark: SparkSession, schema_prefix: str, dataset: str, load_id: str, delivery: Delivery) -> int:
+def _copy_to_bronze(spark: SparkSession, schema_prefix: str, dataset: str, load_id: str, delivery: Delivery) -> int:
     # the delivery's rows into bronze, in one statement, and how many
     # - the names in the sql are bronze's own, quoted, in the delivery's order: they matched them
     # - a failure the source explains, such as a csv row with too many fields, is a refusal: any other fails the task
@@ -90,48 +147,3 @@ def _insert_rows(spark: SparkSession, schema_prefix: str, dataset: str, load_id:
             raise RefusedAtIngest(reason) from error
         raise
     return result["num_inserted_rows"]
-
-
-def ingest(
-    spark: SparkSession,
-    schema_prefix: str,
-    dataset: str,
-    load_id: str,
-    allow_overwrite: str,
-    source: Source,
-    source_name: str,
-) -> None:
-    # - allow_overwrite: the job's parameter, true or false as text. true lets the same content through again: a load
-    #   that replaces the day's rows with the ones it had
-    # - source_name: the job's name of the delivery, a file's or a walk's: its uri in ctl_loads when it has none yet
-    uri = None
-    delivery = None
-
-    # a refusal is recorded, then fails the task
-    # - the reason is in ctl_loads (ctl_failures__ingest) and in the task's log
-    # - uri: the delivery's, or its name when there is none. content_hash: none when nothing was read
-    # - any other error (the compute down, a bug) records nothing
-    try:
-        bronze = _read_bronze_columns(spark, schema_prefix, dataset)
-        is_overwrite_allowed = parse_allow_overwrite(allow_overwrite)
-        uri = source.locate()
-        delivery = source.read(spark, uri)
-        if not is_overwrite_allowed:
-            _refuse_seen(spark, schema_prefix, delivery.content_hash)
-        check_columns(bronze, dataset, delivery.columns)
-        rows = _insert_rows(spark, schema_prefix, dataset, load_id, delivery)
-    except RefusedAtIngest as refusal:
-        content_hash = delivery.content_hash if delivery else refusal.content_hash
-        uri = uri or source_name
-        ctl_loads.insert_load(
-            spark, schema_prefix, load_id, dataset, "refused_at_ingest", uri, content_hash, str(refusal)
-        )
-        raise RefusedAtIngest(f"{dataset}: {uri} refused: {refusal}") from refusal
-
-    # bronze first, then landed: a landed row never exists without its rows
-    # - should this write fail, the rows stay in bronze under a load_id ctl_loads does not know: nothing reads them, and
-    #   the delivery can be sent again
-    ctl_loads.insert_load(
-        spark, schema_prefix, load_id, dataset, "landed", uri, delivery.content_hash, f"{rows} rows stored in bronze"
-    )
-    print(f"{dataset}: {uri} landed as {load_id}, {rows} rows")

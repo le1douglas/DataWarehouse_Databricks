@@ -1,5 +1,6 @@
-# the first task of the jobs setup_warehouse and reset_database (databricks/resources/setup_warehouse.yml): it fails,
-# and the job with it, while a run of load_dataset is queued or running
+# the first task of the jobs setup_warehouse and reset_database (databricks/resources/setup_warehouse.job.yml,
+# reset_database.job.yml), in _shared as both run it: it fails, and the job with it, while a run of load_dataset is
+# queued or running
 # - a setup between a load's audit and publish rebuilds staging without the load, and a reset drops its rows
 # - lakeflow jobs has no lock across jobs, so a load started after this check is not seen: never start one during a
 #   setup or a reset

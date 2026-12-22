@@ -1,5 +1,5 @@
-# a task of the job reset_database (databricks/resources/setup_warehouse.yml): every table of dev's web apps' database
-# emptied, the walks' rows, but the settings
+# a task of the job reset_database (databricks/resources/reset_database.job.yml): every table of dev's web apps'
+# database emptied, the walks' rows, but the settings
 # - the tables stay, with their grants: they are made by setup_warehouse (create_webapps_tables.sql). found by their
 #   owner, the pipeline's service principal, in any schema, so a new web app's or walk's table is emptied too
 # - for good: postgres keeps nothing of a truncated table

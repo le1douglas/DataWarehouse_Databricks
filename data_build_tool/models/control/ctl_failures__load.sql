@@ -5,20 +5,7 @@
 --   same
 -- - a file ingest refused never reached dbt: ctl_failures__ingest
 with
-failures as (select * from {{ ref("ctl_failures") }}),
-
-elementary_test_results as (select * from {{ ref("elementary", "elementary_test_results") }}),
-
--- why the test could not run: dbt's error, as elementary keeps it
--- - for a fail or warn elementary only repeats the count ("Got 1 result"), so it is left out
-assign_error_message as (
-    select
-        failures.elementary_test_results_id,
-        elementary_test_results.test_results_description as error_message
-    from failures
-    inner join elementary_test_results on failures.elementary_test_results_id = elementary_test_results.id
-    where failures.test_status = 'error'
-)
+failures as (select * from {{ ref("ctl_failures") }})
 
 select
     failures.load_id as load_id,
@@ -35,10 +22,9 @@ select
     failures.dataset as dataset,
     failures.model as model,
     failures.field as field,
-    assign_error_message.error_message as error_message
+    failures.error_message as error_message
 
 from failures
-left join assign_error_message using (elementary_test_results_id)
 where not failures.is_single_row
 
 -- newest load first, its rows together

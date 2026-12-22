@@ -170,7 +170,7 @@ resources:
       lifecycle:
         prevent_destroy: ${var.prevent_destroy}
     # dbt's column lineage of staging, which ctl_failures__rows reads: written again by every setup_warehouse
-    # (resources/setup_warehouse.yml). read by the web apps' principal through that view (grant_webapps.sql)
+    # (resources/setup_warehouse.job.yml). read by the web apps' principal through that view (grant_webapps.sql)
     staging_lineage:
       name: staging_lineage
       catalog_name: ${var.catalog}

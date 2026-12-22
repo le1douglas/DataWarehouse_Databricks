@@ -1,11 +1,12 @@
-# the two jobs that make the warehouse's relations, in one file as the reset ends with setup's own tasks
-# - both start with a guard: they fail while a run of load_dataset is queued or running. nothing stops a load started
-#   after it, or the two jobs from meeting: one at a time, by hand
+# the job that makes the warehouse's relations: run after a new catalog's first deploy, and after a seed or a model
+# changes. dev's reset_database ends with a run of it (reset_database.job.yml)
+# - it starts with a guard: it fails while a run of load_dataset is queued or running. nothing stops a load started
+#   after it, or it and the reset from meeting: one at a time, by hand
 # - started by hand from the dev container, in this folder: databricks bundle run -t dev setup_warehouse
 resources:
   jobs:
-    # every relation of the warehouse: run after a new catalog's first deploy, and after a seed or a model changes
-    # - silver and gold are created empty, or keep what they hold. it also brings the daily sheet up to today
+    # every relation of the warehouse: silver and gold are created empty, or keep what they hold. it also brings the
+    # daily sheet up to today
     setup_warehouse:
       name: setup_warehouse
       max_concurrent_runs: 1
@@ -15,7 +16,7 @@ resources:
       performance_target: PERFORMANCE_OPTIMIZED
 
       # the versions are load_dataset.job.yml's: they move together
-      environments: &environments
+      environments:
         - environment_key: python
           spec:
             environment_version: "6"
@@ -29,19 +30,18 @@ resources:
               - dbt==2.0.20
 
       tasks:
-        - &refuse_during_load
-          task_key: refuse_during_load
+        - task_key: refuse_during_load
           environment_key: python
           max_retries: 0
           disable_auto_optimization: true
           spark_python_task:
-            python_file: ../src/setup_warehouse/refuse_during_load/refuse_during_load.py
+            python_file: ../src/_shared/refuse_during_load/refuse_during_load.py
             parameters:
               - --load-job-id
               - ${resources.jobs.load_dataset.id}
 
-        # the web apps' tables, in their own database, not the warehouse. not in the reset, which
-        # only empties them
+        # the web apps' tables, in their own database, not the warehouse, and their app's grants on them. safe to run
+        # again: if not exists throughout, and a grant given again changes nothing
         - task_key: create_webapps_tables
           depends_on:
             - task_key: refuse_during_load
@@ -57,8 +57,7 @@ resources:
               - ${resources.apps.webapps.service_principal_client_id}
 
         # the tables python writes and dbt does not create, bronze's and ctl_loads, if they do not exist
-        - &create_tables
-          task_key: create_tables
+        - task_key: create_tables
           depends_on:
             - task_key: refuse_during_load
           max_retries: 0
@@ -73,8 +72,10 @@ resources:
         # - first, the column lineage of staging into its volume, read by ctl_failures__rows: before the build, so the
         #   view finds the file when it is made. a compile of staging alone: --generate-info-schema breaks elementary's
         #   hook when its models are selected. --static-analysis strict is what makes dbt write the lineage
-        - &setup_build
-          task_key: setup_build
+        # - staging's models alone, on a catalog that may be empty, as a new one or a reset leaves it: none of their
+        #   tests (--indirect-selection empty), which look silver up as they compile, and none of elementary's uploads
+        #   (its vars), which read elementary's own tables. only the build makes either
+        - task_key: setup_build
           depends_on:
             - task_key: create_tables
           environment_key: dbt
@@ -89,13 +90,15 @@ resources:
             commands:
               - dbt deps
               - >-
-                dbt compile --select path:models/staging --static-analysis strict --generate-info-schema
+                dbt compile --select path:models/staging --indirect-selection empty --static-analysis strict
+                --generate-info-schema
                 --info-schema-dir /Volumes/${var.catalog}/${var.catalog}_control/${resources.volumes.staging_lineage.name}/info_schema
+                --vars '{"disable_dbt_artifacts_autoupload": true, "disable_run_results": true,
+                "disable_dbt_invocation_autoupload": true}'
               - dbt build --selector setup
 
         # the web apps' part of the catalog: the rooms, and a load's state and failures
-        - &grant_webapps
-          task_key: grant_webapps
+        - task_key: grant_webapps
           depends_on:
             - task_key: setup_build
           max_retries: 0
@@ -107,60 +110,3 @@ resources:
               catalog: ${var.catalog}
               schema_prefix: ${var.schema_prefix}
               webapps_principal: ${resources.apps.webapps.service_principal_client_id}
-
-# dev's alone: prod has no such job
-targets:
-  dev:
-    resources:
-      jobs:
-        # the warehouse back to new, empty and set up
-        # - everything in dev's tables is lost, bronze and ctl_loads too, every file of the landing volumes, and the
-        #   web apps' walks. their settings stay
-        reset_database:
-          name: reset_database
-          max_concurrent_runs: 1
-          queue:
-            enabled: true
-          performance_target: PERFORMANCE_OPTIMIZED
-          environments: *environments
-          tasks:
-            - *refuse_during_load
-            # before the drops: a failure here leaves the tables as they were
-            - task_key: delete_landing_files
-              depends_on:
-                - task_key: refuse_during_load
-              environment_key: python
-              max_retries: 0
-              disable_auto_optimization: true
-              spark_python_task:
-                python_file: ../src/reset_database/delete_landing_files/delete_landing_files.py
-                parameters:
-                  - --schema-prefix
-                  - ${var.schema_prefix}
-            # the walks' rows: an open page makes its walk new, today's
-            - task_key: empty_webapps_tables
-              depends_on:
-                - task_key: delete_landing_files
-              environment_key: python
-              max_retries: 0
-              disable_auto_optimization: true
-              spark_python_task:
-                python_file: ../src/reset_database/empty_webapps_tables/empty_webapps_tables.py
-                parameters:
-                  - --database-branch
-                  - ${resources.postgres_projects.webapps_database.name}/branches/main
-            - task_key: drop_relations
-              depends_on:
-                - task_key: empty_webapps_tables
-              max_retries: 0
-              sql_task:
-                warehouse_id: ${var.warehouse_id}
-                file:
-                  path: ../src/reset_database/drop_relations/drop_relations.sql
-                parameters:
-                  schema_prefix: ${var.schema_prefix}
-            - <<: *create_tables
-              depends_on:
-                - task_key: drop_relations
-            - *setup_build
-            - *grant_webapps

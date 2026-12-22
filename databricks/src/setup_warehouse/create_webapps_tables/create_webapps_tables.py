@@ -1,4 +1,4 @@
-# a task of the job setup_warehouse (databricks/resources/setup_warehouse.yml): the web apps' tables in their own
+# a task of the job setup_warehouse (databricks/resources/setup_warehouse.job.yml): the web apps' tables in their own
 # database, and their app's grants on them (webapps_tables.py)
 # - in python: a sql task runs on the sql warehouse, which does not reach that database
 # - signs in as whoever runs the job, the pipeline's service principal: the tables are its own

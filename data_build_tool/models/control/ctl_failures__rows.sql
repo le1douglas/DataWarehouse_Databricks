@@ -2,7 +2,7 @@
 -- - only the runs whose stored rows carry a row_id (is_single_row): ctl_failures__load has the others
 -- - failing_value and source_value are null when field names more than one column, or none
 -- - field_sources: each column field names, traced back to the delivery's columns it is made from and their text,
---   by dbt's column lineage of staging, which setup_warehouse writes into a volume (resources/setup_warehouse.yml)
+--   by dbt's column lineage of staging, which setup_warehouse writes into a volume (resources/setup_warehouse.job.yml)
 {#
     the bronze tables: every brnz_ relation of the bronze schema, read when the model is compiled
     - a new dataset is in at the next build, nothing to add here
@@ -26,33 +26,28 @@ failures as (select * from {{ ref("ctl_failures") }}),
 
 test_result_rows as (select * from {{ ref("elementary", "test_result_rows") }}),
 
--- the rows elementary stored for each single row run, one per failing row
+-- the rows elementary stored for each single row run, one per failing row, with the run's columns
 -- - result_row: the row as a json object, stored as text. as a map, each value is its json text: a number's digits
+-- - the chain is read twice below, by the final select and by the field's sources: what each copy does is kept to
+--   the load's rows, as the reader's load_id reaches both (ctl_failures)
 list_failing_rows as (
     select
-        failures.elementary_test_results_id,
+        failures.*,
         test_result_rows.result_row as failing_row,
-        from_json(test_result_rows.result_row, 'map<string,string>') as failing_row_values
+        from_json(test_result_rows.result_row, 'map<string,string>') as failing_row_values,
+        from_json(test_result_rows.result_row, 'map<string,string>')['row_id'] as row_id
     from failures
     inner join test_result_rows using (elementary_test_results_id)
     where failures.is_single_row
 ),
 
-assign_row_id as (
-    select
-        list_failing_rows.*,
-        list_failing_rows.failing_row_values['row_id'] as row_id
-    from list_failing_rows
-),
-
--- the row as the file sent it, without the load metadata columns: one select per bronze table
+-- every row of bronze as the delivery sent it, without the load metadata columns: one select per bronze table
 -- - a json object as text, every column kept, a null too, but record_index, a column of its own
 -- - record_index: the row's place in the web app's draft, from the bronze tables of the datasets a web app writes.
 --   null for any other, a file placed by hand
--- - only the failing rows, found by row_id before the json is built: the rest of bronze is read for its row_id alone
 -- - every bronze table, not the load's dataset's: a test on gold can fail on a row of another dataset, such as
---   fct_journal_entries' rows in a plants_batches load
-collect_source_rows as (
+--   fct_journal_entries' rows in a plants_batches load. the failing rows are found by the join below
+read_bronze_rows as (
     {%- for bronze_table in bronze_tables %}
         {%- set column_names = adapter.get_columns_in_relation(bronze_table) | map(attribute="name") | list %}
         {%- set has_record_index = "record_index" in column_names %}
@@ -69,11 +64,26 @@ collect_source_rows as (
                 map('ignoreNullFields', 'false')
             ) as source_row
         from {{ bronze_table }} as bronze_row
-        where bronze_row.row_id in (select assign_row_id.row_id from assign_row_id)
         {%- if not loop.last %}
             union all
         {%- endif %}
     {%- endfor %}
+),
+
+-- each failing row with the row the delivery sent, and the field's value both ways
+-- - failing_value: as staging judged it. source_value: as the delivery sent it, null for a field bronze does not
+--   have, such as absolute_position. both null when field names more than one column, or none
+-- - sent_values: the sent row, each column → its text, in bronze's order
+attach_source_rows as (
+    select
+        list_failing_rows.*,
+        read_bronze_rows.record_index,
+        read_bronze_rows.source_row,
+        from_json(read_bronze_rows.source_row, 'map<string,string>') as sent_values,
+        list_failing_rows.failing_row_values[list_failing_rows.field] as failing_value,
+        from_json(read_bronze_rows.source_row, 'map<string,string>')[list_failing_rows.field] as source_value
+    from list_failing_rows
+    left join read_bronze_rows using (row_id)
 ),
 
 -- each staging column → the delivery's columns it is made from, by model
@@ -93,39 +103,32 @@ staging_lineage as (
 -- each column field names, of each failing row: field is one column, or several joined by ", "
 split_field as (
     select
-        assign_row_id.elementary_test_results_id,
-        assign_row_id.row_id,
-        failures.model,
-        explode(split(failures.field, ', ')) as field_column
-    from assign_row_id
-    inner join failures using (elementary_test_results_id)
-    where failures.field is not null
-),
-
--- the row as the delivery sent it, each column → its text, the columns in bronze's order
-list_sent_values as (
-    select
-        collect_source_rows.row_id,
-        from_json(collect_source_rows.source_row, 'map<string,string>') as sent_values
-    from collect_source_rows
+        attach_source_rows.load_id,
+        attach_source_rows.elementary_test_results_id,
+        attach_source_rows.row_id,
+        attach_source_rows.model,
+        attach_source_rows.sent_values,
+        explode(split(attach_source_rows.field, ', ')) as field_column
+    from attach_source_rows
+    where attach_source_rows.field is not null
 ),
 
 -- each column field names, of each failing row → each delivery column it comes from, its place in bronze and its text
 -- - a column with no lineage, such as one the lineage does not know yet, has a single row with no column
 trace_field_column as (
     select
+        split_field.load_id,
         split_field.elementary_test_results_id,
         split_field.row_id,
         split_field.field_column,
         staging_lineage.parent_column_name as sent_column,
-        array_position(map_keys(list_sent_values.sent_values), staging_lineage.parent_column_name) as sent_place,
-        list_sent_values.sent_values[staging_lineage.parent_column_name] as sent_text
+        array_position(map_keys(split_field.sent_values), staging_lineage.parent_column_name) as sent_place,
+        split_field.sent_values[staging_lineage.parent_column_name] as sent_text
     from split_field
     left join staging_lineage
         on
             staging_lineage.child_node_unique_id = 'model.{{ project_name }}.' || split_field.model
             and staging_lineage.child_column_name = split_field.field_column
-    left join list_sent_values using (row_id)
 ),
 
 -- each column field names → its delivery columns and their texts, in bronze's order
@@ -133,6 +136,7 @@ trace_field_column as (
 -- - a column with no lineage: an empty map, as nothing is collected, nothing to trace
 group_sent_columns as (
     select
+        trace_field_column.load_id,
         trace_field_column.elementary_test_results_id,
         trace_field_column.row_id,
         trace_field_column.field_column,
@@ -147,62 +151,52 @@ group_sent_columns as (
             ).entry
         ) as sources
     from trace_field_column
-    group by trace_field_column.elementary_test_results_id, trace_field_column.row_id, trace_field_column.field_column
+    group by
+        trace_field_column.load_id,
+        trace_field_column.elementary_test_results_id,
+        trace_field_column.row_id,
+        trace_field_column.field_column
 ),
 
 -- every column field names, of each failing row, with its sources: a json object as text, as failing_row and
 -- source_row, {"absolute_position": {"room": "A", "bench": "1", "spot": "2"}}
+-- - grouped by load_id too, so that the reader's load_id reaches this copy of the chain, through the join below
 assign_field_sources as (
     select
+        group_sent_columns.load_id,
         group_sent_columns.elementary_test_results_id,
         group_sent_columns.row_id,
         to_json(map_from_entries(collect_list(struct(group_sent_columns.field_column, group_sent_columns.sources))))
             as field_sources
     from group_sent_columns
-    group by group_sent_columns.elementary_test_results_id, group_sent_columns.row_id
-),
-
--- the value of the field: as staging judged it, and as the file sent it
--- - source_value is null for a field bronze does not have, such as absolute_position
-assign_values as (
-    select
-        assign_row_id.elementary_test_results_id,
-        assign_row_id.row_id,
-        assign_row_id.failing_row_values[failures.field] as failing_value,
-        from_json(collect_source_rows.source_row, 'map<string,string>')[failures.field] as source_value
-    from assign_row_id
-    inner join failures using (elementary_test_results_id)
-    left join collect_source_rows using (row_id)
+    group by group_sent_columns.load_id, group_sent_columns.elementary_test_results_id, group_sent_columns.row_id
 )
 
 select
-    failures.load_id as load_id,
-    failures.load_state as load_state,
-    failures.load_state_description as load_state_description,
-    failures.load_uri as load_uri,
-    failures.load_recorded_at as load_recorded_at,
-    failures.test_invocation_id as test_invocation_id,
-    failures.test_detected_at as test_detected_at,
-    failures.test_status as test_status,
-    failures.test_name as test_name,
-    failures.test_description as test_description,
-    failures.test_output_raw as test_output_raw,
-    failures.dataset as dataset,
-    failures.model as model,
-    failures.field as field,
-    assign_row_id.row_id as row_id,
-    collect_source_rows.record_index as record_index,
-    assign_values.failing_value as failing_value,
-    assign_values.source_value as source_value,
+    attach_source_rows.load_id as load_id,
+    attach_source_rows.load_state as load_state,
+    attach_source_rows.load_state_description as load_state_description,
+    attach_source_rows.load_uri as load_uri,
+    attach_source_rows.load_recorded_at as load_recorded_at,
+    attach_source_rows.test_invocation_id as test_invocation_id,
+    attach_source_rows.test_detected_at as test_detected_at,
+    attach_source_rows.test_status as test_status,
+    attach_source_rows.test_name as test_name,
+    attach_source_rows.test_description as test_description,
+    attach_source_rows.test_output_raw as test_output_raw,
+    attach_source_rows.dataset as dataset,
+    attach_source_rows.model as model,
+    attach_source_rows.field as field,
+    attach_source_rows.row_id as row_id,
+    attach_source_rows.record_index as record_index,
+    attach_source_rows.failing_value as failing_value,
+    attach_source_rows.source_value as source_value,
     assign_field_sources.field_sources as field_sources,
-    assign_row_id.failing_row as failing_row,
-    collect_source_rows.source_row as source_row
+    attach_source_rows.failing_row as failing_row,
+    attach_source_rows.source_row as source_row
 
-from assign_row_id
-inner join failures using (elementary_test_results_id)
-left join collect_source_rows using (row_id)
-left join assign_values using (elementary_test_results_id, row_id)
-left join assign_field_sources using (elementary_test_results_id, row_id)
+from attach_source_rows
+left join assign_field_sources using (load_id, elementary_test_results_id, row_id)
 
 -- newest load first, its rows together, in the draft's order when the source gave it
 order by load_recorded_at desc, load_id, record_index

@@ -1,4 +1,4 @@
-# a task of the job reset_database (databricks/resources/setup_warehouse.yml): every file of dev's landing volumes
+# a task of the job reset_database (databricks/resources/reset_database.job.yml): every file of dev's landing volumes
 # deleted, whoever put it there
 # - the volumes are the bundle's (databricks/databricks.yml) and stay, empty. found in the schema, so a new dataset's
 #   is emptied too
