@@ -3,10 +3,9 @@ while the load runs.
 
 - read from the run's task states, not from control.ctl_loads, which has no state for a step still running or a load
   still queued
-- a step done is its ctl_loads state written: ingest writes landed itself, and record_accepted and record_published
-  fail when the load cannot reach their state
-- how the load ended, refused or failed, is the report's (load_outcome.py), not a step's: the tasks record_refused and
-  record_failed are not read, as they succeed with nothing written when an earlier step ended the load
+- a step done is its task succeeded: ingest writes landed itself, and record_outcome writes the states after it, at
+  the end of the run
+- how the load ended, refused or failed, is the report's (load_outcome.py), not a step's
 - nothing of Databricks' REST API (databricks_api.py) nor of how a page shows a step
 """
 
@@ -25,13 +24,12 @@ type LoadStepStatus = Literal["pending", "running", "done", "failed", "skipped"]
 _QUEUED_RUN_STATE = "QUEUED"
 # the tasks of each step after the wait, by its description, in the order they run
 # (databricks/resources/load_dataset.job.yml)
-# - record_accepted and record_published with their builds: the step is done once its ctl_loads state is written
-# - report_failures: it reads what the load ended with, once every task that ends it has run
+# - record_outcome with report_failures: the load's states written, then read back
 _STEP_TASKS = {
     "Uploading to database": ("ingest",),
-    "Running Tests": ("audit", "record_accepted"),
-    "Publishing for reports": ("publish", "record_published"),
-    "Reading the upload result": ("report_failures",),
+    "Running Tests": ("audit",),
+    "Publishing for reports": ("publish",),
+    "Reading the upload result": ("record_outcome", "report_failures"),
 }
 _WAIT_DESCRIPTION = "In queue for upload"
 # the states of a task that waits for the tasks before it, or for its run's turn

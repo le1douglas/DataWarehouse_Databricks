@@ -75,7 +75,7 @@ databricks/
 ```
 
 - A job has one name, its `.job.yml`, its key there and its folder in `src/`: `load_dataset`.
-- A task is named with a verb: `ingest`, `audit`, `record_accepted`. Its folder has its name, and so does the file it runs. Several tasks that run one file with other parameters share a folder, named after what it does: `record_state/record_state.sql`, run by `record_accepted`, `record_refused`, `record_published` and `record_failed`.
+- A task is named with a verb: `ingest`, `audit`, `record_outcome`. Its folder has its name, and so does the file it runs: `record_outcome/record_outcome.sql`. Several tasks that run one file with other parameters share a folder, named after what it does.
 - The `.job.yml` holds no logic, only what is around a task. A dbt task is the one without a folder: Databricks takes its commands from the yml only, and its code is the dbt project.
 - A task's Python imports only the modules of its own folder, by their bare name: Databricks puts no other folder on the import path, and a script has no `__file__` there (an imported module has). What two tasks need is kept small enough to write in each.
 - A whole task that more than one job runs is in `src/_shared/<task>/`.

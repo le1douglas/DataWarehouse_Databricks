@@ -14,5 +14,19 @@ select
     loads.recorded_at as recorded_at
 
 from loads
--- the latest row of each load. a load's states are written one after another, so their recorded_at differ
-qualify row_number() over (partition by loads.load_id order by loads.recorded_at desc) = 1
+-- the latest row of each load
+-- - its states are written one after another, yet two may share a recorded_at: current_timestamp() is fixed for a
+--   statement, and record_outcome writes two in one run. then the later state in the order a load goes through wins
+qualify row_number() over (
+    partition by loads.load_id
+    order by
+        loads.recorded_at desc,
+        case loads.state
+            when 'landed' then 1
+            when 'refused_at_ingest' then 1
+            when 'accepted' then 2
+            when 'refused' then 2
+            when 'published' then 3
+            when 'failed' then 3
+        end desc
+) = 1

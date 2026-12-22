@@ -23,7 +23,7 @@
 --   row after the header. bronze only: staging leaves it out, ctl_failures__rows reads it to place a failure
 CREATE TABLE IF NOT EXISTS IDENTIFIER(:schema_prefix || '_bronze.brnz_journal_entries') (
     row_id STRING NOT NULL COMMENT 'given by ingest, uuid(): see brnz_plants_batches',
-    load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from ingest',
+    load_id STRING NOT NULL COMMENT 'the load that brought the row, the run id of the job load_dataset',
     reading_status STRING,
     date_time STRING,
     device STRING,
@@ -51,7 +51,7 @@ TBLPROPERTIES ('delta.appendOnly' = 'true');
 -- - a string: databricks has no uuid type
 CREATE TABLE IF NOT EXISTS IDENTIFIER(:schema_prefix || '_bronze.brnz_plants_batches') (
     row_id STRING NOT NULL COMMENT 'given by ingest, uuid(): unique across bronze, new on every arrival, never changed',
-    load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from ingest',
+    load_id STRING NOT NULL COMMENT 'the load that brought the row, the run id of the job load_dataset',
     room STRING,
     strain STRING,
     pp_number STRING,
@@ -65,7 +65,7 @@ TBLPROPERTIES ('delta.appendOnly' = 'true');
 
 CREATE TABLE IF NOT EXISTS IDENTIFIER(:schema_prefix || '_bronze.brnz_grosens_readings') (
     row_id STRING NOT NULL COMMENT 'given by ingest, uuid(): see brnz_plants_batches',
-    load_id STRING NOT NULL COMMENT 'the load that brought the row, a uuid v7 from ingest',
+    load_id STRING NOT NULL COMMENT 'the load that brought the row, the run id of the job load_dataset',
     reading_status STRING,
     date_time STRING,
     room STRING,

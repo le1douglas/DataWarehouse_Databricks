@@ -1,21 +1,19 @@
 # the ingest task of the job load_dataset (databricks/resources/load_dataset.job.yml): the script it runs
-# - only the way in: the arguments read, the load_id made and handed to the later tasks, the source picked. the work is
-#   ingest_delivery's, with the source's module: ingest_file or ingest_lakebase
+# - only the way in: the arguments read, the source picked. the work is ingest_delivery's, with the source's module:
+#   ingest_file or ingest_lakebase
 # - the modules next to it are imported by name: a script's own folder is on python's path
 # - its sql runs on the job's own serverless compute, through spark, not on the sql warehouse
 # - by hand from the dev container, the same code on databricks' serverless compute, which takes some 20 s to connect:
 #   DATABRICKS_SERVERLESS_COMPUTE_ID=auto /opt/venvs/databricks/bin/python \
 #       databricks/src/load_dataset/ingest/ingest.py --schema-prefix dev.dev --webapps-catalog webapps_dev \
-#       --dataset plants_batches --source file --source-name <file> --allow-overwrite false
+#       --load-id <digits> --dataset plants_batches --source file --source-name <file> --allow-overwrite false
 import argparse
 
 from databricks.connect import DatabricksSession
-from databricks.sdk.runtime import dbutils
 
 import ingest_file
 import ingest_lakebase
 from ingest_delivery import Source, ingest
-from load_id import make_load_id
 from refused_at_ingest import RefusedAtIngest
 
 # the job parameter source: which module finds and reads the delivery
@@ -43,6 +41,8 @@ def main() -> None:
     parser.add_argument("--schema-prefix", required=True)
     # the web apps' database as a unity catalog catalog, webapps_dev or webapps_prod
     parser.add_argument("--webapps-catalog", required=True)
+    # the job's run id, {{job.run_id}}: a load is one run of the job, and every task gets the same id
+    parser.add_argument("--load-id", required=True)
     parser.add_argument("--dataset", required=True)
     # file or lakebase (SOURCES), and the name of what to read there: a file's, a walk's
     parser.add_argument("--source", required=True)
@@ -50,12 +50,6 @@ def main() -> None:
     # true or false, as text: any other is refused, recorded in ctl_loads (ingest_delivery)
     parser.add_argument("--allow-overwrite", required=True)
     arguments = parser.parse_args()
-
-    # handed over before anything can fail: the report of a delivery ingest refuses needs it too
-    # - outside a job it goes nowhere
-    load_id = make_load_id()
-    dbutils.jobs.taskValues.set(key="load_id", value=load_id)
-    print(f"load_id {load_id}")
 
     # in a job, the session it already has
     spark = DatabricksSession.builder.getOrCreate()
@@ -66,7 +60,7 @@ def main() -> None:
         spark,
         arguments.schema_prefix,
         arguments.dataset,
-        load_id,
+        arguments.load_id,
         arguments.allow_overwrite,
         source,
         arguments.source_name,

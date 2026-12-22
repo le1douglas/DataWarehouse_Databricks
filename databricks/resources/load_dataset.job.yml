@@ -1,7 +1,8 @@
 # the load of one delivery of one dataset: a file put in the dataset's landing volume by a person, or a walk of a web
 # app, its table in the web apps' database, by its Submit
 # - ingest writes the delivery to bronze, dbt audits the load, and only an accepted load is published to silver and gold
-# - each step's outcome is a state in ctl_loads, written by a task of its own: every run ends its load
+# - each step's outcome is a state in ctl_loads: ingest writes landed or refused_at_ingest, record_outcome the states
+#   after it. every run ends its load
 # - a bundle deploy while a load runs is safe: the run keeps the code it started with (sync_mode in databricks.yml)
 # - started with the dataset, the source and the name of what to read there, and whether it may replace silver's rows:
 #     databricks bundle run -t dev load_dataset --params \
@@ -57,7 +58,9 @@ resources:
               - dbt==2.0.20
 
       tasks:
-        # the delivery to bronze, landed or refused_at_ingest. its load_id is a task value, set before anything can fail
+        # the delivery to bronze, landed or refused_at_ingest
+        # - the load_id of every task is the run's id: a load is one run of this job
+        #   never repair a run (its failed tasks run again under the same run id): send the delivery again, a new run
         # - never retried, by serverless on its own neither: a second try could write the rows twice
         - task_key: ingest
           environment_key: python
@@ -72,6 +75,8 @@ resources:
               - "{{job.parameters.dataset}}"
               - --webapps-catalog
               - webapps_${var.catalog}
+              - --load-id
+              - "{{job.run_id}}"
               - --source
               - "{{job.parameters.source}}"
               - --source-name
@@ -101,47 +106,14 @@ resources:
               - dbt deps
               - >-
                 dbt build --select stg_{{job.parameters.dataset}}
-                --vars '{"load_id": "{{tasks.ingest.values.load_id}}",
+                --vars '{"load_id": "{{job.run_id}}",
                 "allow_overwrite": "{{job.parameters.allow_overwrite}}"}'
-
-        # a state write is only sql, retried: a blip delays it, it does not leave the load open
-        - task_key: record_accepted
-          depends_on:
-            - task_key: audit
-          max_retries: 3
-          min_retry_interval_millis: 30000
-          sql_task:
-            warehouse_id: ${var.warehouse_id}
-            file:
-              path: ../src/load_dataset/record_state/record_state.sql
-            parameters:
-              schema_prefix: ${var.schema_prefix}
-              load_id: "{{tasks.ingest.values.load_id}}"
-              state: accepted
-
-        # audit failed, or accepted could not be written
-        # - ingest failed too: it counts as failed upstream, and there is no landed load to end
-        - task_key: record_refused
-          depends_on:
-            - task_key: audit
-            - task_key: record_accepted
-          run_if: AT_LEAST_ONE_FAILED
-          max_retries: 3
-          min_retry_interval_millis: 30000
-          sql_task:
-            warehouse_id: ${var.warehouse_id}
-            file:
-              path: ../src/load_dataset/record_state/record_state.sql
-            parameters:
-              schema_prefix: ${var.schema_prefix}
-              load_id: "{{tasks.ingest.values.load_id}}"
-              state: refused
 
         # silver takes the accepted load from the staging view, then gold is built on it
         # - a failure fails the load: silver may hold it already, so a person looks before the delivery is sent again
         - task_key: publish
           depends_on:
-            - task_key: record_accepted
+            - task_key: audit
           environment_key: dbt
           max_retries: 0
           disable_auto_optimization: true
@@ -151,47 +123,37 @@ resources:
               - dbt deps
               - >-
                 dbt build --select slvr_{{job.parameters.dataset}}+
-                --vars '{"load_id": "{{tasks.ingest.values.load_id}}"}'
+                --vars '{"load_id": "{{job.run_id}}"}'
 
-        - task_key: record_published
+        # how the load ended, its states after landed in ctl_loads: refused, or accepted then published or failed
+        # - after audit and publish whatever their outcome, each read by its result_state: a task key that does not
+        #   exist fails this task, it is never read as text
+        # - a load ingest refused, or never landed, gets nothing: no landed row to follow
+        # - only sql, retried: a blip delays it. a load it cannot end stays landed, for a person to end
+        - task_key: record_outcome
           depends_on:
+            - task_key: audit
             - task_key: publish
+          run_if: ALL_DONE
           max_retries: 3
           min_retry_interval_millis: 30000
           sql_task:
             warehouse_id: ${var.warehouse_id}
             file:
-              path: ../src/load_dataset/record_state/record_state.sql
+              path: ../src/load_dataset/record_outcome/record_outcome.sql
             parameters:
               schema_prefix: ${var.schema_prefix}
-              load_id: "{{tasks.ingest.values.load_id}}"
-              state: published
-
-        # publish failed. a load never accepted gets no failed row: record_refused ended it
-        - task_key: record_failed
-          depends_on:
-            - task_key: publish
-          run_if: AT_LEAST_ONE_FAILED
-          max_retries: 3
-          min_retry_interval_millis: 30000
-          sql_task:
-            warehouse_id: ${var.warehouse_id}
-            file:
-              path: ../src/load_dataset/record_state/record_state.sql
-            parameters:
-              schema_prefix: ${var.schema_prefix}
-              load_id: "{{tasks.ingest.values.load_id}}"
-              state: failed
+              load_id: "{{job.run_id}}"
+              audit_state: "{{tasks.audit.result_state}}"
+              publish_state: "{{tasks.publish.result_state}}"
 
         # what the load sends back to the webapp that sent its walk: its state and its failures, as the notebook's exit
         # value, read through jobs/runs/get-output with this task's run id
-        # - after every task that ends the load, whatever their outcome, so it reads the state the run ended with
+        # - after record_outcome, whatever its outcome, so it reads the state the run ended with
         # - it succeeds whatever the load's outcome: the report's state says it, not the run's result
         - task_key: report_failures
           depends_on:
-            - task_key: record_published
-            - task_key: record_refused
-            - task_key: record_failed
+            - task_key: record_outcome
           run_if: ALL_DONE
           environment_key: report
           max_retries: 3
@@ -200,4 +162,4 @@ resources:
             notebook_path: ../src/load_dataset/report_failures/report_failures.py
             base_parameters:
               schema_prefix: ${var.schema_prefix}
-              load_id: "{{tasks.ingest.values.load_id}}"
+              load_id: "{{job.run_id}}"
