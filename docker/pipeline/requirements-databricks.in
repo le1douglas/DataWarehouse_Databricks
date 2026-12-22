@@ -6,7 +6,8 @@
 -c constraints-databricks.txt
 # what the databricks cli installs to match that environment (environments setup-local): spark, which runs the queries
 databricks-connect~=19.1.0
-# the files of the landing volumes (Files API) and the sign-in, WorkspaceClient()
+# setup_warehouse's and reset_database's calls (WorkspaceClient()): the web apps' database login (Postgres API), the
+# landing volumes' files (Files API), the runs of load_dataset. load_dataset installs none of it: ingest is spark only
 # - 0.163.0 or later: from it the sdk finds the Files API's host in the workspace's endpoint list
 databricks-sdk>=0.163.0
 # the web apps' database, lakebase's postgres, whose tables setup_warehouse makes. the web apps' version

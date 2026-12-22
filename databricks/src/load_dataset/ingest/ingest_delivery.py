@@ -9,9 +9,8 @@ import ctl_loads
 import ingest_file
 import ingest_lakebase
 from delivery import Delivery, RefusedAtIngest
-from queries import read_query
+from queries import read_columns, read_query
 
-_BRONZE_COLUMNS = read_query("bronze_columns")
 _INSERT_BRONZE = read_query("insert_bronze")
 
 # the job parameter source: where the delivery is read
@@ -100,8 +99,9 @@ def check_columns(bronze: list[str], dataset: str, columns: list[str]) -> None:
 
 def _read_bronze_columns(spark: SparkSession, schema_prefix: str, dataset: str) -> list[str]:
     # the columns of brnz_<dataset> a delivery sends: a dataset is one with a bronze table
-    columns = spark.sql(_BRONZE_COLUMNS, args={"schema_prefix": schema_prefix, "dataset": dataset}).collect()
-    bronze = [row["column_name"] for row in columns if row["column_name"] not in LOAD_METADATA_COLUMNS]
+    catalog, schema_start = schema_prefix.split(".")
+    columns = read_columns(spark, catalog, f"{schema_start}_bronze", f"brnz_{dataset}") or []
+    bronze = [name for name in columns if name not in LOAD_METADATA_COLUMNS]
     if not bronze:
         raise RefusedAtIngest(f"unknown dataset {dataset!r}: no bronze table brnz_{dataset}")
     return bronze

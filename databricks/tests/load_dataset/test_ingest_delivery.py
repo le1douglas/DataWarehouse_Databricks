@@ -23,25 +23,35 @@ def test_check_columns_refuses_and_says_why(columns, reason):
         ingest_delivery.check_columns(["room", "strain"], "plants_batches", columns)
 
 
-class SparkWithoutTables:
-    # every query finds nothing
-    def sql(self, text, args):
-        return self
+class FakeCatalog:
+    # the catalog's tables, each a name as ingest quotes it → its columns
+    def __init__(self, tables):
+        self.tables = tables
 
-    def collect(self):
-        return []
+    def tableExists(self, name):
+        return name in self.tables
 
 
-class SparkWithBronze:
-    # bronze has the columns room and strain. any other query finds nothing
-    def sql(self, text, args):
-        self._rows = [{"column_name": name} for name in ("row_id", "load_id", "room", "strain")]
-        if "information_schema" not in text:
-            self._rows = []
-        return self
+class FakeTable:
+    def __init__(self, columns):
+        self.columns = columns
 
-    def collect(self):
-        return self._rows
+
+class FakeSpark:
+    def __init__(self, tables):
+        self.catalog = FakeCatalog(tables)
+
+    def table(self, name):
+        return FakeTable(self.catalog.tables[name])
+
+
+def SparkWithoutTables():
+    return FakeSpark({})
+
+
+def SparkWithBronze():
+    # bronze has the columns room and strain
+    return FakeSpark({"`dev`.`dev_bronze`.`brnz_plants_batches`": ["row_id", "load_id", "room", "strain"]})
 
 
 @pytest.mark.parametrize(("text", "allowed"), [("true", True), ("false", False), ("True", True), ("FALSE", False)])

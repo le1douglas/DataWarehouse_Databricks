@@ -1,14 +1,13 @@
 # the source of a file: a csv a person put in the dataset's landing volume, declared by the bundle
 # (databricks/databricks.yml)
-# - looked up through the files api, then read with sql: only the file's hash and header line come back
+# - read with sql only, no files api: its hash and header line come back, or read_files' error for a path with no
+#   file, which refuses it
 # - its content_hash: the sha256 of the file's bytes
 # - its refusals: a bad name, no file there, not utf-8, or a row read_files cannot parse
 # - a load never moves or deletes a file, loaded or refused: only dev's reset_database does
 import csv
 import re
 
-from databricks.sdk import WorkspaceClient
-from databricks.sdk.errors import NotFound
 from pyspark.errors import PySparkException
 from pyspark.sql import DataFrame, SparkSession
 
@@ -23,15 +22,17 @@ _READ_FILE_ROWS = read_query("read_file_rows")
 # - * ? [ ] { }: read_files takes its path as a glob pattern, so the name would match other files
 _FORBIDDEN = re.compile(r"[/\\*?\[\]{}]")
 
-# read_files' error class for a row it cannot parse: the file's fault, a refusal. any other error fails the task
+# read_files' error classes that are the file's fault, each a refusal: any other error fails the task
+# - a row it cannot parse
 _NOT_PARSABLE = "FAILED_READ_FILE"
+# - no file at the path. a name in an error, not a status: renamed by a databricks update, a missing file would fail the
+#   task instead, a worse message, nothing loaded
+_NO_FILE = "CF_PATH_DOES_NOT_EXIST_FOR_READ_FILES"
 
 
 def read_delivery(spark: SparkSession, schema_prefix: str, dataset: str, file_name: str) -> Delivery:
     # the file of the dataset's volume: its hash, its header's names and its rows
     path = get_path(schema_prefix, dataset, file_name)
-    if not _is_there(path):
-        raise RefusedAtIngest(f"no file at {path}", uri=path)
     content_hash, header_line = _read_file(spark, path)
     if header_line is None:
         raise RefusedAtIngest(f"{path} is not utf-8 text, cannot be parsed", uri=path, content_hash=content_hash)
@@ -65,19 +66,15 @@ def parse_header(line: str) -> list[str]:
     return next(csv.reader([line.removeprefix("\ufeff").removesuffix("\r")]), [])
 
 
-def _is_there(path: str) -> bool:
-    # no file is the files api's 404, not an error's wording. any other error raises: no privilege, no workspace
-    try:
-        WorkspaceClient().files.get_metadata(path)
-    except NotFound:
-        return False
-    return True
-
-
 def _read_file(spark: SparkSession, path: str) -> tuple[str, str | None]:
     # the file's sha256 and its first line, none when the file is not utf-8
-    # - a file removed since it was looked up fails the task: read_files finds nothing
-    found = spark.sql(_READ_FILE, args={"path": path}).collect()
+    # - no file at the path: a refusal. one removed after this read, before its rows are copied, fails the task
+    try:
+        found = spark.sql(_READ_FILE, args={"path": path}).collect()
+    except PySparkException as error:
+        if error.getCondition() == _NO_FILE:
+            raise RefusedAtIngest(f"no file at {path}", uri=path) from error
+        raise
     if len(found) != 1:
         raise RefusedAtIngest(f"{path} is not one file: {len(found)} found", uri=path)
     (file,) = found

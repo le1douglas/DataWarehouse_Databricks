@@ -38,11 +38,9 @@ resources:
       environments:
         - environment_key: python
           spec:
+            # nothing to install: ingest needs only spark, the environment's own. a dependency here is installed at
+            # each run, before the task starts
             environment_version: "6"
-            # the version in docker/pipeline/requirements-databricks.txt, the dev container's: they move together.
-            # spark is the environment's own
-            dependencies:
-              - databricks-sdk==0.178.0
         # dbt v2 in databricks' dbt task, in place of its default, dbt-databricks
         # - the version in docker/pipeline/requirements-dbt.in, the dev container's: they move together
         - environment_key: dbt
@@ -83,6 +81,10 @@ resources:
         #   the next audit, and publish reads the load from there
         # - the dataset and the source are known ones, allow_overwrite true or false: ingest refused any other
         # - allow_overwrite as a var: warn_overwritten_rows' severity, a warning or a refusal
+        # - elementary stores only what the ctl_failures views read: the tests' results and the invocation, which ties
+        #   them to the load. not the run results, nor dbt's artifacts (dbt_tests, dbt_models, ...), which setup_warehouse
+        #   uploads: compared at each build, and uploaded again whenever a var changes a test's config, as
+        #   allow_overwrite does, they cost a load seconds to 10 s
         # - no retry: a failed load is sent again, as a new one
         - task_key: audit
           depends_on:
@@ -101,10 +103,12 @@ resources:
               - >-
                 dbt build --select stg_{{job.parameters.dataset}}
                 --vars '{"load_id": "{{job.run_id}}",
-                "allow_overwrite": "{{job.parameters.allow_overwrite}}"}'
+                "allow_overwrite": "{{job.parameters.allow_overwrite}}",
+                "disable_dbt_artifacts_autoupload": true, "disable_run_results": true}'
 
         # silver takes the accepted load from the staging view, then gold is built on it
         # - a failure fails the load: silver may hold it already, so a person looks before the delivery is sent again
+        # - elementary stores what audit's does: a gold test's failures are in the ctl_failures views too
         - task_key: publish
           depends_on:
             - task_key: audit
@@ -117,7 +121,8 @@ resources:
               - dbt deps
               - >-
                 dbt build --select slvr_{{job.parameters.dataset}}+
-                --vars '{"load_id": "{{job.run_id}}"}'
+                --vars '{"load_id": "{{job.run_id}}",
+                "disable_dbt_artifacts_autoupload": true, "disable_run_results": true}'
 
         # how the load ended, its states after landed in ctl_loads: refused, or accepted then published or failed
         # - after audit and publish whatever their outcome, each read by its result_state: a task key that does not

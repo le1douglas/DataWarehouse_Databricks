@@ -9,9 +9,8 @@ import re
 from pyspark.sql import DataFrame, SparkSession
 
 from delivery import Delivery, RefusedAtIngest
-from queries import read_query
+from queries import read_columns, read_query
 
-_WALK_COLUMNS = read_query("walk_columns")
 _WALK_CONTENT_HASH = read_query("walk_content_hash")
 _READ_WALK_ROWS = read_query("read_walk_rows")
 
@@ -25,7 +24,7 @@ _WALK_NAME = re.compile(r"[a-z][a-z0-9_]*")
 def read_delivery(spark: SparkSession, webapps_catalog: str, dataset: str, walk: str) -> Delivery:
     # the walk's table: its rows' hash, its columns but day, and its rows
     table = get_table(webapps_catalog, dataset, walk)
-    found = [row["column_name"] for row in spark.sql(_WALK_COLUMNS, args={"table": table}).collect()]
+    found = read_columns(spark, webapps_catalog, dataset, walk)
     if not found:
         raise RefusedAtIngest(f"no walk table {table}", uri=table)
     columns = [name for name in found if name not in WALK_COLUMNS]
