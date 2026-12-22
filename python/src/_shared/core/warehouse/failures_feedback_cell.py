@@ -1,7 +1,7 @@
 """The failures of the rows of a load (failures_feedback_row.py) by the cell of the walk they are on: which cell shows
 which failures, and which status highlights it. What a grid of the walk needs, nothing of how it draws it.
 
-- fail before warn, then the report's order: a cell's or a row's first failure is a fail's when it has one
+- fail before warn, then the query's order: a cell's or a row's first failure is a fail's when it has one
 - a failure naming cells: on each of them, and the first one on a cell highlights it
 - a whole row's failure: on every cell of its row, and the first one on a row highlights the row
 """

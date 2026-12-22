@@ -1,9 +1,9 @@
-"""The lineage of a staging value a failure of a row names, from a load's report (load_dataset.read_report): the value
-staging judged, traced back to the walk's cells it was made from. What lets the grid highlight the cells a person
+"""The lineage of a staging value a failure of a row names, from the view ctl_failures__rows (load_outcome.py): the
+value staging judged, traced back to the walk's cells it was made from. What lets the grid highlight the cells a person
 fixes, not the staging column a test judged.
 
-- one per key of a row failure's fields (.scratch/report-failures/spec.md), the key the staging column, in
-  failures_feedback_row.py
+- one per column the failure's field names, in failures_feedback_row.py: its value from the row's failing_row, its
+  cells from field_sources, dbt's column lineage of staging
 """
 
 from dataclasses import dataclass

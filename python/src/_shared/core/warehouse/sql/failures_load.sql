@@ -1,10 +1,11 @@
--- audit's tests that judged the load as a whole and did not pass: the report's failures_load
+-- audit's tests that judged a load as a whole and did not pass: what the box above the grid shows
+-- - the views without a schema: the caller names it, control's (databricks_api.query). :load_id: the run's id
 -- - audit's tests only, those of stg_<dataset>: publish tests silver and gold with the same load_id
--- - error first, then fail, warn and skipped
+-- - error first, then fail, warn and skipped: a view keeps no order
 select
     ctl_failures__load.test_status,
     ctl_failures__load.test_description
-from identifier(:schema_prefix || '_control.ctl_failures__load') as ctl_failures__load
+from ctl_failures__load
 where
     ctl_failures__load.load_id = :load_id
     and ctl_failures__load.model = 'stg_' || ctl_failures__load.dataset

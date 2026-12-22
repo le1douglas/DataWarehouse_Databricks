@@ -11,8 +11,8 @@ from _shared.core.warehouse.databricks_api import DatabricksApiError, JobRun
 from _shared.core.work_in_progress_row import WorkInProgressRow
 
 TODAY = date(2026, 12, 21)
-ENDED = JobRun(run_id=1, state="TERMINATED", task_states={}, task_run_ids={})
-RUNNING = JobRun(run_id=2, state="RUNNING", task_states={}, task_run_ids={})
+ENDED = JobRun(run_id=1, state="TERMINATED", task_states={})
+RUNNING = JobRun(run_id=2, state="RUNNING", task_states={})
 
 
 @dataclass

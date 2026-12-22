@@ -70,6 +70,9 @@ resources:
               schema_prefix: ${var.schema_prefix}
 
         # the seeds, every model and elementary's tables, without the data tests of a load (data_build_tool/selectors.yml)
+        # - first, the column lineage of staging into its volume, read by ctl_failures__rows: before the build, so the
+        #   view finds the file when it is made. a compile of staging alone: --generate-info-schema breaks elementary's
+        #   hook when its models are selected. --static-analysis strict is what makes dbt write the lineage
         - &setup_build
           task_key: setup_build
           depends_on:
@@ -85,9 +88,12 @@ resources:
             schema: ${var.catalog}
             commands:
               - dbt deps
+              - >-
+                dbt compile --select path:models/staging --static-analysis strict --generate-info-schema
+                --info-schema-dir /Volumes/${var.catalog}/${var.catalog}_control/${resources.volumes.staging_lineage.name}/info_schema
               - dbt build --selector setup
 
-        # the web apps' part of the catalog: the rooms
+        # the web apps' part of the catalog: the rooms, and a load's state and failures
         - &grant_webapps
           task_key: grant_webapps
           depends_on:

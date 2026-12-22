@@ -44,11 +44,12 @@ class SubmitFlow:
     - one dialog from the click: the load dialog, its spinner while Databricks is asked, its question, then the load's
       steps. Submit stopped, by Cancel or an error: the dialog closed
     - as the page opens: the latest run of the draft's walk since its day read once. Not ended, followed; ended, its
-      outcome shown, but for a published one, which shows nothing
+      outcome shown, but for a published one, which shows nothing. Submit does nothing until it is read: the page
+      keeps its button disabled until on_latest_run_read
     - a run followed: Databricks asked every POLL_INTERVAL, its steps in the load dialog, until it ends, however long.
       A run stuck, or Databricks not reached: the user reloads the page. Nothing asked while no run is followed: a
       load started in another tab is seen on a reload, or at Submit, which follows it
-    - published: the load dialog stays open with the rows replaced, the report box hidden. Done closes it, then calls
+    - published: the load dialog stays open with its state in words, the report box hidden. Done closes it, then calls
       the page's on_user_done, such as back to the home page
     - not published: the dialog closed, the load's state and its failures of the walk as a whole in the report box; no
       report, the box says why
@@ -56,6 +57,7 @@ class SubmitFlow:
     - the page's callbacks, each optional:
       - on_user_done: Done of a published load clicked
       - on_load_ended: given the outcome of a run that ended, followed or read as the page opened
+      - on_latest_run_read: the latest run read as the page opened, whatever it found, so Submit may start
     """
 
     def __init__(
@@ -63,10 +65,15 @@ class SubmitFlow:
         draft: Draft,
         on_user_done: Callable[[], None] = do_nothing,
         on_load_ended: Callable[[LoadOutcome], None] = do_nothing,
+        on_latest_run_read: Callable[[], None] = do_nothing,
     ) -> None:
         self._draft = draft
         self._on_user_done = on_user_done
         self._on_load_ended = on_load_ended
+        self._on_latest_run_read = on_latest_run_read
+        # the latest run read as the page opens, whatever it found: before it, a Submit would have its dialog closed
+        # and its load hidden by the outcome of the run before
+        self._has_read_latest_run = False
         # the run followed: None while none is
         self._run_id: int | None = None
         # a Submit not finished, so a second click starts nothing
@@ -95,7 +102,7 @@ class SubmitFlow:
         - the load dialog open from the click, its spinner until the question or the load's steps. Closed when
           Submit stops before a load is followed
         """
-        if self._is_submitting:
+        if self._is_submitting or not self._has_read_latest_run:
             return
         self._is_submitting = True
         try:
@@ -141,7 +148,15 @@ class SubmitFlow:
     async def _read_latest_run(self) -> None:
         """As the page opens: the latest run of the draft's walk since its day. Not ended, followed; ended, its
         outcome, but for a published one, which shows nothing. Databricks or the database not reached: the page as it
-        is, a warning logged."""
+        is, a warning logged. Then, whatever it found, Submit may start (on_latest_run_read)."""
+        try:
+            await self._show_latest_run()
+        finally:
+            self._has_read_latest_run = True
+            self._on_latest_run_read()
+
+    async def _show_latest_run(self) -> None:
+        """The latest run followed, or its outcome shown."""
         try:
             run = await find_latest_run(self._draft)
         except (DatabaseError, DatabricksApiError) as error:
@@ -184,11 +199,11 @@ class SubmitFlow:
             self._show_outcome(outcome)
 
     def _show_outcome(self, outcome: LoadOutcome) -> None:
-        """Published: the dialog stays open with the rows replaced and Done, the report of an earlier load hidden.
-        Not published: the dialog closed, why in the report box: the load's state and its failures of the walk as a
-        whole, or why there is no report."""
+        """Published: the dialog stays open with the load's state in words, such as the rows it replaced, and Done,
+        the report of an earlier load hidden. Not published: the dialog closed, why in the report box: the load's state
+        and its failures of the walk as a whole, or why they could not be read."""
         if outcome.is_published:
-            self._load_dialog.show_published(outcome.replaced_rows)
+            self._load_dialog.show_published(outcome.headline)
             self._report_box.set_visibility(False)
             return
         self._load_dialog.close()

@@ -12,7 +12,5 @@ databricks-sdk>=0.163.0
 # the web apps' database, lakebase's postgres, whose tables setup_warehouse makes. the web apps' version
 # (python/pyproject.toml)
 psycopg[binary]==3.3.10
-# the failures report: which columns of the file a staging column comes from (column level lineage)
-sqlglot
 # the tests of databricks/src/. here, not the web apps' (python/pyproject.toml): environment 6 holds pytest to another version
 pytest

@@ -6,7 +6,6 @@ testpaths = ["python/tests"]
 # - a job's script imports the modules of its own folder by name
 pythonpath = [
     "databricks/src/load_dataset/ingest",
-    "databricks/src/load_dataset/report_failures",
     "databricks/src/reset_database/delete_landing_files",
     "databricks/src/reset_database/empty_webapps_tables",
     "databricks/src/setup_warehouse/create_webapps_tables",
@@ -21,7 +20,6 @@ src = [
     "python/src",
     "python/tests",
     "databricks/src/load_dataset/ingest",
-    "databricks/src/load_dataset/report_failures",
     "databricks/src/reset_database/delete_landing_files",
     "databricks/src/reset_database/empty_webapps_tables",
     "databricks/src/setup_warehouse/create_webapps_tables",

@@ -1,21 +1,33 @@
-# documentation only
+# the docs, and the contract of its columns
 models:
   - name: ctl_loads__current
+    # its readers' contract, the web apps' among them (load_outcome.py): a column renamed, dropped or retyped fails the
+    # build, not the reader
+    config:
+      contract:
+        enforced: true
     description: One row per load, its latest row in ctl_loads, which is append only, one row per state. The load's
-                current state, read by the job load_dataset and by the ctl_failures views.
+                current state, read by the job load_dataset, by the ctl_failures views and by the web apps.
     columns:
       - name: load_id
+        data_type: string
         description: The load, as in ctl_loads.
       - name: dataset
+        data_type: string
         description: The dataset of the load, as in brnz_<dataset>.
       - name: state
+        data_type: string
         description: The load's current state (landed, accepted, refused, published, failed, refused_at_ingest).
       - name: state_description
+        data_type: string
         description: The current state in words, such as 40 rows stored in bronze, or why ingest refused the file.
                     Null when nothing was found to describe it.
       - name: uri
+        data_type: string
         description: Where the load came from, such as /Volumes/prod/prod_landing/plants_batches/2026-12-13_batches.csv.
       - name: content_hash
+        data_type: string
         description: The sha256 of what arrived. Null for a bad path, where there was no file to hash.
       - name: recorded_at
+        data_type: timestamp
         description: When the load reached its current state.

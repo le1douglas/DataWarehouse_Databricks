@@ -5,7 +5,7 @@ while the load runs.
   still queued
 - a step done is its task succeeded: ingest writes landed itself, and record_outcome writes the states after it, at
   the end of the run
-- how the load ended, refused or failed, is the report's (load_outcome.py), not a step's
+- how the load ended, refused or failed, is read from the warehouse (load_outcome.py), not a step's
 - nothing of Databricks' REST API (databricks_api.py) nor of how a page shows a step
 """
 
@@ -24,12 +24,11 @@ type LoadStepStatus = Literal["pending", "running", "done", "failed", "skipped"]
 _QUEUED_RUN_STATE = "QUEUED"
 # the tasks of each step after the wait, by its description, in the order they run
 # (databricks/resources/load_dataset.job.yml)
-# - record_outcome with report_failures: the load's states written, then read back
 _STEP_TASKS = {
     "Uploading to database": ("ingest",),
     "Running Tests": ("audit",),
     "Publishing for reports": ("publish",),
-    "Reading the upload result": ("record_outcome", "report_failures"),
+    "Reading the upload result": ("record_outcome",),
 }
 _WAIT_DESCRIPTION = "In queue for upload"
 # the states of a task that waits for the tasks before it, or for its run's turn

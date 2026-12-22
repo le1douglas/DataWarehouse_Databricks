@@ -1,10 +1,10 @@
-"""A failure of one row of the walk, from a load's report (load_dataset.read_report): what the grid highlights.
+"""A failure of one row of the walk, from the view ctl_failures__rows (load_outcome.py): what the grid highlights.
 
-- one per test that failed or warned on a record: the report's failures_rows (.scratch/report-failures/spec.md),
-  one element per record with its failures inside, flattened, each failure with its record's record_index
-- in the report's order: by record_index, fail before warn within one
+- one per row of the query (sql/failures_rows.sql): a test that failed or warned on a record, with its record_index
+- in the query's order: by record_index, fail before warn within one
 """
 
+import json
 from dataclasses import dataclass
 
 from _shared.core.warehouse.failures_feedback_lineage import FailuresFeedbackLineage
@@ -38,25 +38,36 @@ class FailuresFeedbackRow:
         return tuple(cells)
 
 
-def read_failures_feedback_rows(report: dict) -> list[FailuresFeedbackRow]:
-    """Every failure of a row in the report, one per test and record, in its order. A missing key raises: a report not
-    shaped as the spec."""
+def read_failures_feedback_rows(rows: list[dict[str, str | None]]) -> list[FailuresFeedbackRow]:
+    """Every failure of a row, one per row of the query, in its order.
+
+    - KeyError: a missing column, or a column the field names that the failing row or field_sources does not have. a
+      query not shaped as sql/failures_rows.sql
+    - ValueError: a json that does not parse, or a record_index that is not a number. TypeError: no record_index, as
+      a file's row, which no web app sends
+    """
     return [
         FailuresFeedbackRow(
-            record_index=record["record_index"],
-            status=failure["status"],
-            description=failure["description"],
-            fields=_read_fields(failure["fields"]),
+            record_index=int(row["record_index"]),
+            status=row["test_status"],
+            description=row["test_description"],
+            fields=_read_fields(row["field"], row["field_sources"], row["failing_row"]),
         )
-        for record in report["failures_rows"]
-        for failure in record["failures"]
+        for row in rows
     ]
 
 
-def _read_fields(fields: dict | None) -> dict[str, FailuresFeedbackLineage] | None:
-    if fields is None:
+def _read_fields(
+    field: str | None, field_sources: str | None, failing_row: str | None
+) -> dict[str, FailuresFeedbackLineage] | None:
+    """Each staging column the field names → its value in the failing row and the walk's cells it comes from. None for
+    a field naming no column.
+
+    - field: one column, or several joined by ", ". a test's columns are plain names, so the split is exact
+    - strict: a column missing from the failing row raises, so a null value is always a real null
+    """
+    if field is None:
         return None
-    return {
-        column: FailuresFeedbackLineage(value=lineage["value"], sent=lineage["sent"])
-        for column, lineage in fields.items()
-    }
+    values = json.loads(failing_row or "{}")
+    sources = json.loads(field_sources or "{}")
+    return {column: FailuresFeedbackLineage(value=values[column], sent=sources[column]) for column in field.split(", ")}

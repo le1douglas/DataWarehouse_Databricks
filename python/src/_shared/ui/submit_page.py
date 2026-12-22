@@ -36,7 +36,8 @@ def draw_submit_page(
     - title: the browser tab's and the status bar's, subtitle under it, such as the day
     - back_url: where Back goes
     - read_cell_input: what a cell takes (CellInput), as typed by default
-    - is_submit_allowed: Submit enabled, asked once as the page is drawn: the grid adds, deletes and moves no row
+    - is_submit_allowed: Submit enabled, asked once as the page is drawn: the grid adds, deletes and moves no row.
+      Enabled only once the page has read its latest load, so a Submit never races the outcome of the one before
     - on_user_done: SubmitFlow's, nothing by default
     """
     ui.page_title(title)
@@ -44,12 +45,14 @@ def draw_submit_page(
     status_bar = StatusBar(title, subtitle=subtitle, back_url=back_url)
     with status_bar.right:
         submit_button = ui.button("Submit", icon="send", on_click=lambda: submit_flow.submit()).props("flat")
-        submit_button.set_enabled(is_submit_allowed)
+        # disabled until the page has read its latest load (SubmitFlow), then as is_submit_allowed says
+        submit_button.set_enabled(False)
     # its report box here, above the grid
     # - its latest load read once the page is connected, so after the grid is drawn: it highlights the grid
     submit_flow = SubmitFlow(
         draft,
         on_user_done=on_user_done,
         on_load_ended=lambda outcome: grid.show_outcome(outcome),
+        on_latest_run_read=lambda: submit_button.set_enabled(is_submit_allowed),
     )
     grid = WorkInProgressGrid(draft, read_cell_input).classes("w-full grow")

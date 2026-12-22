@@ -1,6 +1,6 @@
 """Databricks' REST APIs, through its SDK: a query on the SQL warehouse (the Statement Execution API), a job's runs
-started, looked at and read (the Jobs API), and the login of the web apps' own database (the Postgres API). The one
-client of the web apps (rooms.py, load_dataset.py, core/database/lakebase.py).
+started and looked at (the Jobs API), and the login of the web apps' own database (the Postgres API). The one client
+of the web apps (rooms.py, load_dataset.py, load_outcome.py, core/database/lakebase.py).
 
 - sync: every call blocks until its answer. an async caller runs it in a thread (asyncio.to_thread); a sync one in the
   event loop holds it meanwhile
@@ -21,7 +21,7 @@ import requests
 from databricks.sdk import WorkspaceClient
 from databricks.sdk.config import Config
 from databricks.sdk.service import jobs
-from databricks.sdk.service.sql import ExecuteStatementRequestOnWaitTimeout, StatementState
+from databricks.sdk.service.sql import ExecuteStatementRequestOnWaitTimeout, StatementParameterListItem, StatementState
 
 from _shared.settings import CATALOG, SQL_WAREHOUSE_ID
 
@@ -42,13 +42,11 @@ class JobRun:
     - state: QUEUED, PENDING, RUNNING, TERMINATING or TERMINATED, such as a run that waits for its turn, QUEUED
     - task_states: each task's result once it has ended, such as SUCCESS, FAILED or UPSTREAM_FAILED, and before it the
       state it is in, such as BLOCKED or RUNNING
-    - task_run_ids: each task's own run, whose output is read with it
     """
 
     run_id: int
     state: str
     task_states: dict[str, str]
-    task_run_ids: dict[str, int]
 
     def has_ended(self) -> bool:
         """Whether it has ended, whatever its result."""
@@ -92,7 +90,6 @@ def get_job_run(run_id: int) -> JobRun:
         task_states={
             key: (task.state.result_state or task.state.life_cycle_state).value for key, task in tasks.items()
         },
-        task_run_ids={key: task.run_id for key, task in tasks.items()},
     )
 
 
@@ -111,17 +108,11 @@ def find_latest_job_run(name: str, parameters: dict[str, str], since: datetime) 
     return None
 
 
-def read_notebook_result(task_run_id: int) -> str | None:
-    """What the notebook of the task's run handed back as it exited. None when it handed back nothing."""
-    with _raising_one_error():
-        output = _get_client().jobs.get_run_output(task_run_id).notebook_output
-    return None if output is None else output.result
-
-
-def query(statement: str, layer: str) -> list[dict[str, str | None]]:
+def query(statement: str, layer: str, parameters: dict[str, str] | None = None) -> list[dict[str, str | None]]:
     """The rows of a query, each a column → its value as text, None for null. Its tables are named without a schema:
     they are the layer's, such as silver.
 
+    - parameters: each named marker of the statement, :name → its value, sent as text
     - a few rows: only the first chunk of a result is read, and one of more chunks raises
     """
     with _raising_one_error():
@@ -130,6 +121,9 @@ def query(statement: str, layer: str) -> list[dict[str, str | None]]:
             SQL_WAREHOUSE_ID,
             catalog=CATALOG,
             schema=f"{CATALOG}_{layer}",
+            parameters=[
+                StatementParameterListItem(name=name, value=value) for name, value in (parameters or {}).items()
+            ],
             wait_timeout=f"{QUERY_TIMEOUT}s",
             on_wait_timeout=ExecuteStatementRequestOnWaitTimeout.CANCEL,
         )

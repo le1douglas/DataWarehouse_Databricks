@@ -8,10 +8,7 @@ from collections.abc import Callable
 from nicegui import ui
 
 from _shared.core.warehouse.load_step import LoadStep
-from _shared.ui.failure_status_classes import TEXT_CLASSES
 
-# the replaced rows of a published load: the warn status of a cell's tooltip, its color and its ⚠ (failure_tooltip.py)
-_REPLACED_CLASSES = f"font-medium {TEXT_CLASSES['warn']}"
 # each status of a step, but running: its icon and its color. a running step has a spinner
 _STATUS_ICONS = {
     "pending": ("radio_button_unchecked", "grey"),
@@ -57,7 +54,7 @@ class LoadDialog(ui.dialog):
             self._draw_steps()
             with ui.column().classes("w-full") as self._published_box:
                 ui.label("Upload successful")
-                self._replaced = ui.label().classes(_REPLACED_CLASSES)
+                self._published_description = ui.label()
                 with ui.row().classes("w-full justify-end"):
                     ui.button("Done", icon="done", on_click=on_done).props("autofocus")
 
@@ -102,13 +99,12 @@ class LoadDialog(ui.dialog):
         self._steps = steps
         self._draw_steps.refresh()
 
-    def show_published(self, replaced_rows: int) -> None:
-        """The load's end, when published: how many rows it replaced when any, and Done. Its last steps given before
-        (show_steps)."""
+    def show_published(self, description: str) -> None:
+        """The load's end, when published: its state in words, as the pipeline wrote it, such as how many rows it
+        replaced, and Done. Its last steps given before (show_steps)."""
         self._message.set_text(f"Submitted {self._submitted}")
         self._wait_note.set_visibility(False)
-        self._replaced.set_text(f"⚠ {replaced_rows} {'row' if replaced_rows == 1 else 'rows'} replaced")
-        self._replaced.set_visibility(replaced_rows > 0)
+        self._published_description.set_text(description)
         self._published_box.set_visibility(True)
 
     def _show_submitted(self, submitted: str) -> None:

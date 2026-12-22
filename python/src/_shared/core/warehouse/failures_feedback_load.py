@@ -1,8 +1,9 @@
-"""A failure of the walk as a whole, from a load's report (load_dataset.read_report): what the box above the grid shows.
+"""A failure of the walk as a whole, from the view ctl_failures__load (load_outcome.py): what the box above the grid
+shows.
 
-- one per element of the report's failures_load (.scratch/report-failures/spec.md): a test that judged the load as a
-  whole, such as the row count, so no cell to highlight
-- in the report's order: error, then fail, warn, skipped
+- one per row of the query (sql/failures_load.sql): a test that judged the load as a whole, such as the row count, so
+  no cell to highlight
+- in the query's order: error, then fail, warn, skipped
 """
 
 from dataclasses import dataclass
@@ -20,10 +21,7 @@ class FailuresFeedbackLoad:
     description: str
 
 
-def read_failures_feedback_load(report: dict) -> list[FailuresFeedbackLoad]:
-    """Every failure of the walk as a whole in the report, in its order. A missing key raises: a report not shaped as
-    the spec."""
-    return [
-        FailuresFeedbackLoad(status=failure["status"], description=failure["description"])
-        for failure in report["failures_load"]
-    ]
+def read_failures_feedback_load(rows: list[dict[str, str | None]]) -> list[FailuresFeedbackLoad]:
+    """Every failure of the walk as a whole, one per row of the query, in its order. A missing column raises: a query
+    not shaped as sql/failures_load.sql."""
+    return [FailuresFeedbackLoad(status=row["test_status"], description=row["test_description"]) for row in rows]

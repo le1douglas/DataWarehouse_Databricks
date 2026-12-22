@@ -1,6 +1,8 @@
 -- one row per failing row of a test run: which row, which field, the value staging judged and the text of the file
 -- - only the runs whose stored rows carry a row_id (is_single_row): ctl_failures__load has the others
 -- - failing_value and source_value are null when field names more than one column, or none
+-- - field_sources: each column field names, traced back to the delivery's columns it is made from and their text,
+--   by dbt's column lineage of staging, which setup_warehouse writes into a volume (resources/setup_warehouse.yml)
 {#
     the bronze tables: every brnz_ relation of the bronze schema, read when the model is compiled
     - a new dataset is in at the next build, nothing to add here
@@ -11,6 +13,13 @@
     - empty while dbt parses
 #}
 {%- set bronze_tables = dbt_utils.get_relations_by_pattern(target.schema ~ "_bronze", "brnz_%") %}
+{#
+    dbt's column lineage of the staging models, as setup_warehouse's compile wrote it (dbt's information schema)
+    - the volume is the bundle's (databricks/databricks.yml), the catalog's own, as the schemas are
+    - read at each query: a setup writes the file again, and the next query reads the new one
+#}
+{%- set staging_lineage_file = "/Volumes/" ~ target.database ~ "/" ~ target.schema
+    ~ "_control/staging_lineage/info_schema/v1/dbt.column_lineage.parquet" %}
 
 with
 failures as (select * from {{ ref("ctl_failures") }}),
@@ -67,6 +76,92 @@ collect_source_rows as (
     {%- endfor %}
 ),
 
+-- each staging column → the delivery's columns it is made from, by model
+-- - from bronze only, the sources, without the load metadata columns, which the delivery never sends
+-- - a column made from none of them, such as row_id, has no row here
+staging_lineage as (
+    select
+        lineage.child_node_unique_id,
+        lineage.child_column_name,
+        lineage.parent_column_name
+    from read_files('{{ staging_lineage_file }}', format => 'parquet') as lineage
+    where
+        lineage.parent_node_unique_id like 'source.%'
+        and lineage.parent_column_name not in ('{{ var("load_metadata_columns") | join("', '") }}')
+),
+
+-- each column field names, of each failing row: field is one column, or several joined by ", "
+split_field as (
+    select
+        assign_row_id.elementary_test_results_id,
+        assign_row_id.row_id,
+        failures.model,
+        explode(split(failures.field, ', ')) as field_column
+    from assign_row_id
+    inner join failures using (elementary_test_results_id)
+    where failures.field is not null
+),
+
+-- the row as the delivery sent it, each column → its text, the columns in bronze's order
+list_sent_values as (
+    select
+        collect_source_rows.row_id,
+        from_json(collect_source_rows.source_row, 'map<string,string>') as sent_values
+    from collect_source_rows
+),
+
+-- each column field names, of each failing row → each delivery column it comes from, its place in bronze and its text
+-- - a column with no lineage, such as one the lineage does not know yet, has a single row with no column
+trace_field_column as (
+    select
+        split_field.elementary_test_results_id,
+        split_field.row_id,
+        split_field.field_column,
+        staging_lineage.parent_column_name as sent_column,
+        array_position(map_keys(list_sent_values.sent_values), staging_lineage.parent_column_name) as sent_place,
+        list_sent_values.sent_values[staging_lineage.parent_column_name] as sent_text
+    from split_field
+    left join staging_lineage
+        on
+            staging_lineage.child_node_unique_id = 'model.{{ project_name }}.' || split_field.model
+            and staging_lineage.child_column_name = split_field.field_column
+    left join list_sent_values using (row_id)
+),
+
+-- each column field names → its delivery columns and their texts, in bronze's order
+-- - array_sort sorts the structs by their first field, the place. .entry: each struct's entry, in that order
+-- - a column with no lineage: an empty map, as nothing is collected, nothing to trace
+group_sent_columns as (
+    select
+        trace_field_column.elementary_test_results_id,
+        trace_field_column.row_id,
+        trace_field_column.field_column,
+        map_from_entries(
+            array_sort(
+                collect_list(
+                    struct(
+                        trace_field_column.sent_place,
+                        struct(trace_field_column.sent_column, trace_field_column.sent_text) as entry
+                    )
+                ) filter (where trace_field_column.sent_column is not null)
+            ).entry
+        ) as sources
+    from trace_field_column
+    group by trace_field_column.elementary_test_results_id, trace_field_column.row_id, trace_field_column.field_column
+),
+
+-- every column field names, of each failing row, with its sources: a json object as text, as failing_row and
+-- source_row, {"absolute_position": {"room": "A", "bench": "1", "spot": "2"}}
+assign_field_sources as (
+    select
+        group_sent_columns.elementary_test_results_id,
+        group_sent_columns.row_id,
+        to_json(map_from_entries(collect_list(struct(group_sent_columns.field_column, group_sent_columns.sources))))
+            as field_sources
+    from group_sent_columns
+    group by group_sent_columns.elementary_test_results_id, group_sent_columns.row_id
+),
+
 -- the value of the field: as staging judged it, and as the file sent it
 -- - source_value is null for a field bronze does not have, such as absolute_position
 assign_values as (
@@ -99,6 +194,7 @@ select
     collect_source_rows.record_index as record_index,
     assign_values.failing_value as failing_value,
     assign_values.source_value as source_value,
+    assign_field_sources.field_sources as field_sources,
     assign_row_id.failing_row as failing_row,
     collect_source_rows.source_row as source_row
 
@@ -106,6 +202,7 @@ from assign_row_id
 inner join failures using (elementary_test_results_id)
 left join collect_source_rows using (row_id)
 left join assign_values using (elementary_test_results_id, row_id)
+left join assign_field_sources using (elementary_test_results_id, row_id)
 
 -- newest load first, its rows together, in the draft's order when the source gave it
 order by load_recorded_at desc, load_id, record_index

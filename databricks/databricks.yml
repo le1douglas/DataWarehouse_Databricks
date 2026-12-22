@@ -169,3 +169,13 @@ resources:
       comment: grosens_readings' files, /Volumes/<catalog>/<catalog>_landing/grosens_readings/<file_name>
       lifecycle:
         prevent_destroy: ${var.prevent_destroy}
+    # dbt's column lineage of staging, which ctl_failures__rows reads: written again by every setup_warehouse
+    # (resources/setup_warehouse.yml). read by the web apps' principal through that view (grant_webapps.sql)
+    staging_lineage:
+      name: staging_lineage
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.control.name}
+      volume_type: MANAGED
+      comment: dbt's information schema of the staging models, /Volumes/<catalog>/<catalog>_control/staging_lineage/info_schema/, for its column lineage
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}

@@ -4,15 +4,16 @@ imported here, before ui.run, and the list of them at / (pages/home/home_page.py
 - web_app.py: imports the app's pages, each registering its route under /<name> with @ui.page, and declares WEB_APP
   (core/web_apps.py's WebApp): its title and its start
 - a new web app: a new folder with its web_app.py, nothing changed here
-- nothing read from the warehouse as the server starts: what a page needs, it reads when it needs it, such as the
-  rooms (core/warehouse/rooms.py)
+- the rooms read from the warehouse as the server starts, in the background (core/warehouse/rooms.py): a page that
+  needs them before they are read reads them itself
 """
 
 import logging
 
-from nicegui import app, ui
+from nicegui import app, background_tasks, ui
 
 from _shared.core.database.lakebase import DatabaseError
+from _shared.core.warehouse import rooms
 from _shared.core.web_apps import SRC_DIR, load_web_apps
 
 # the home page (noqa: F401): imported for its @ui.page
@@ -31,11 +32,13 @@ def show_not_saved(error: Exception) -> None:
 
 
 app.on_exception(show_not_saved)
+# not awaited: the server starts at once, the query goes on meanwhile
+app.on_startup(lambda: background_tasks.create(rooms.read_ahead(), name="rooms read ahead"))
 
 
 # __mp_main__: the reload process of ui.run imports this module under that name
 if __name__ in {"__main__", "__mp_main__"}:
-    # the apps' own info and warning lines in the container's log too, such as a load whose report was not read
+    # the apps' own info and warning lines in the container's log too, such as a load whose outcome was not read
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     # - show=False: there is no browser in the container to open
     # - as a databricks app: the port it gives, and no reload, as its code never changes while it runs
