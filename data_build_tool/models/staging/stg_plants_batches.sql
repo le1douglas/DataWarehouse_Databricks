@@ -4,11 +4,9 @@
 -- - dates from dd/mm/yyyy to yyyy-mm-dd
 -- anything else fails a data test
 with
--- the load the job names only, so every data test judges it alone
+-- the load the job names, or a web app's draft: what every data test judges, alone (macros/select_staging_input.sql)
 select_load as (
-    select *
-    from {{ source("bronze", "brnz_plants_batches") }}
-    where {{ is_selected_load() }}
+    {{ select_staging_input(source("bronze", "brnz_plants_batches")) }}
 ),
 
 -- empty means null

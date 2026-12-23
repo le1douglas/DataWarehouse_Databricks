@@ -23,7 +23,8 @@ grant select, insert, update, delete on all tables in schema webapps to {webapps
 -- - one schema per web app, named after its dataset, one table per walk, named after it
 -- - read by a load through unity catalog, where the database is registered as the catalog webapps_<environment> (the
 --   owner's, databricks/README.md): ingest_lakebase copies a walk's rows into brnz_<dataset>
--- - record_index: the row's place in the walk, 0 for the first, the key, sent to bronze as with a file
+-- - record_index: the row's place in the draft, 0 for the first, the key. not sent to bronze: the web app checks the
+--   draft at Submit and places a failure on its row by it (python/src/_shared/core/warehouse/draft_check.py)
 -- - nothing of the walk's own: a load sends every column, as a file's (ingest_lakebase). the walk's last run is kept
 --   in webapps.settings
 -- - then brnz_<dataset>'s columns in its order, reading_status first: create_tables.sql. a column added to bronze is

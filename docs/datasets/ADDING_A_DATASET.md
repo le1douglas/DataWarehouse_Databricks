@@ -148,7 +148,7 @@ The only code written for one source. `docs/CODING_STANDARDS.md` (Naming) holds 
 
 `models/staging/stg_<dataset>.sql`, CTEs in this order:
 - a comment at the top: who writes the file, what is mapped, and that anything else fails a data test.
-- `select_load`: `select * from {{ source("bronze", "brnz_<dataset>") }} where {{ is_selected_load() }}`.
+- `select_load`: `{{ select_staging_input(source("bronze", "brnz_<dataset>")) }}`: the load the job names, or a web app's draft when it checks it (`macros/select_staging_input.sql`).
 - `nullify_empty`: every column, `nullif(<column>, '')`; free text `nullif(trim(<column>), '')`.
 - one CTE per mapping, named with a verb, with a comment saying why: `normalize_pp_number`, `reorder_dates` (`plants_batches`); `map_relative_position`, `assign_absolute_position` (`journal_entries`).
 - a datetime: `assign_local_date`, the first 10 characters of the text, before the cast (`journal_entries`). The cast itself needs a zone that cannot be misread (`macros/cast_select.sql`).
@@ -163,7 +163,7 @@ The only code written for one source. `docs/CODING_STANDARDS.md` (Naming) holds 
   - date ranges that must not overlap: `non_overlapping_dates_in_load_and_silver`.
   - rules across columns: `elementary.expression_is_true_with_context` (with a `where:` when the rule holds for some rows only), `elementary.expect_column_pair_values_A_to_be_greater_than_B_with_context`.
 - on each column:
-  - `elementary.expect_column_values_to_be_unique_with_context` on `row_id`, as on every staging model: ingest gives it, so a duplicate is the pipeline's bug, never the file's.
+  - `unique_with_context` on `row_id` (`tests/generic/`), as on every staging model: ingest gives it, so a duplicate is the pipeline's bug, never the file's. Not Elementary's unique test, which cannot compile on the `ephemeral` staging of a draft's check.
   - `elementary.not_null_with_context` on every required column. A value that cannot be cast is null too, so its message names both: `ml is missing or not a whole number`.
   - a format: `elementary.expect_column_values_to_match_regex_with_context`.
   - a range: `dbt_utils.accepted_range`. Its `inclusive` is for both ends: a range open at one end only is two tests, two messages.
@@ -206,22 +206,19 @@ databricks bundle run -t dev load_dataset --params dataset=<dataset>,source=file
 | File | Expected | Where to look |
 |---|---|---|
 | the good sample | `published`, its rows in silver | `ctl_loads__current`, the tables |
-| the same file again | `refused_at_ingest`, loaded before | `ctl_failures__ingest` |
-| a header with a column missing, extra or misspelled | `refused_at_ingest`, the header | `ctl_failures__ingest` |
-| the header only | `refused`, the row count | `ctl_failures__load` |
-| one bad value per row of the form's rules table | `refused`, one row per bad value, with its message | `ctl_failures__rows` |
-| a row whose business key is already in silver, `allow_overwrite=false` | `refused`, `warn_overwritten_rows` | `ctl_failures__rows` |
-| the same, `allow_overwrite=true` | `published`, the row replaced, with a warning | `ctl_failures__rows`, `test_status = 'warn'` |
-| the real bad files from intake | `refused`, for the reasons expected | all three |
+| the same file again | `refused_at_ingest`, loaded before | the `ingest` task's log |
+| a header with a column missing, extra or misspelled | `refused_at_ingest`, the header | the `ingest` task's log |
+| the header only | `refused`, the row count | the `audit` task's log |
+| one bad value per row of the form's rules table | `refused`, each failing test and its row count | the `audit` task's log |
+| a row whose business key is already in silver, `allow_overwrite=false` | `refused`, `warn_overwritten_rows` | the `audit` task's log |
+| the same, `allow_overwrite=true` | `published`, the row replaced, with a warning | the `audit` task's log |
+| the real bad files from intake | `refused`, for the reasons expected | the task logs |
 
 ```sql
-select load_id, dataset, state, state_description from dev.dev_control.ctl_loads__current order by recorded_at desc limit 5;
-
-select row_id, field, source_value, test_status, test_description
-from dev.dev_control.ctl_failures__rows
-where load_id = '<uuid>'
-order by row_id;
+select load_id, dataset, state, recorded_at from dev.dev_control.ctl_loads__current order by recorded_at desc limit 5;
 ```
+
+A failing test's rows: its compiled SQL, from the `audit` task's log or `dbt compile`, run in the SQL editor with the load's `load_id` in place of the var.
 
 Each test load stays in dev's bronze (append only). `reset_database` (dev only) empties dev's warehouse afterwards, if you want it clean.
 
@@ -248,12 +245,13 @@ Anything of an existing app the new one needs moves to `_shared/` first, as a st
 
 - the web app's own folder, `<dataset>/`, named after its dataset: a new web app is a new folder with its `web_app.py`, which the server finds (`_shared/main.py`).
 - the draft class names its dataset, `DATASET` (`journal_entries/core/journal_entry/journal_entry_draft.py`), and its row class (`journal_entries/core/journal_entry/journal_entry.py`) declares the walk's columns, one field per column of the bronze table, in its order (`Draft.get_columns`). A row class that drifts from bronze is caught by the load: ingest refuses columns that are not bronze's, and the page shows why.
-- its bronze table (2.1) has `reading_status` first and `record_index` last, as every web app's dataset (`create_tables.sql`): `record_index` is the row's place in the walk, which `ctl_failures__rows` and the report send back, so the grid finds the failing row. Staging leaves it out.
-- one table per walk in the web apps' database, its latest version, a row written on every edit (`_shared/core/draft.py`, `_shared/core/database/walk_rows.py`): a schema named after the dataset, a table per walk, named after it, `record_index` (the key), then bronze's columns, every one text, and the app's grants, all in `databricks/src/setup_warehouse/create_webapps_tables/create_webapps_tables.sql`; then a deploy and `setup_warehouse`. Unity Catalog sees the new table in the catalog `webapps_<catalog>` at once, nothing to grant there. Submit asks whether to overwrite, makes the rows ready (`prepare_for_submit`), and starts the load with `source=lakebase` and the walk's name; the rows stay (`docs/CODING_STANDARDS.md`, Drafts and the web apps' database).
-- the load is a run of the job `load_dataset`, started through the Jobs API (`_shared/core/warehouse/load_dataset.py`), and the failures it reports shown row by row and field by field (`_shared/core/warehouse/failures_feedback_*.py`).
+- its bronze table (2.1) has `reading_status` first, as every web app's dataset (`create_tables.sql`), and no `record_index`: that is the draft's table's key, the row's place in the draft, which staging reads as a draft row's `row_id` when the web app checks the draft at Submit, so the grid finds the failing row.
+- one table per walk in the web apps' database, its latest version, a row written on every edit (`_shared/core/draft.py`, `_shared/core/database/walk_rows.py`): a schema named after the dataset, a table per walk, named after it, `record_index` (the key), then bronze's columns, every one text, and the app's grants, all in `databricks/src/setup_warehouse/create_webapps_tables/create_webapps_tables.sql`; then a deploy and `setup_warehouse`. Unity Catalog sees the new table in the catalog `webapps_<catalog>` at once, nothing to grant there. Submit makes the rows ready (`prepare_for_submit`), checks the draft with the dataset's own staging tests, asks whether to overwrite only when rows of silver would be replaced, and starts the load with `source=lakebase` and the walk's name; the rows stay (`docs/CODING_STANDARDS.md`, Drafts and the web apps' database).
+- the check at Submit: every test of `stg_<dataset>`, as `setup_warehouse` compiled them, run on the draft's table in one query (`_shared/core/warehouse/draft_check.py`), its failures shown row by row and field by field: nothing to write for a new dataset, its staging and yml are the check. After its first deploy and `setup_warehouse`, the web apps run again, to read its checks.
+- the load is a run of the job `load_dataset`, started through the Jobs API (`_shared/core/warehouse/load_dataset.py`); a draft that passed its check is assumed published.
 - what the app reuses:
   - `submission.py` (`_shared/core/warehouse/`): the draft made new or kept as a page opens (`open_draft`), its walk's last run, and the load started with the answer to the question. Only the run's id is kept, in `webapps.settings`.
-  - in `_shared/ui/`: `SubmitFlow` (`submit_flow.py`, the question, the load dialog and the report box of every Submit), `FailureTooltip`, `StatusBar`, `ConfirmDialog`. The flow reads the load from Databricks itself: as the page opens, the walk's last run, by its id; while a run has not ended, every second. A refresh and a restart of the web app are one case; a second tab on the same draft is not guarded (`docs/CODING_STANDARDS.md`, One tab per draft).
+  - in `_shared/ui/`: `SubmitFlow` (`submit_flow.py`, the check, the question, the load dialog and the report box of every Submit), `FailureTooltip`, `StatusBar`, `ConfirmDialog`. The flow reads the load from Databricks itself: as the page opens, the walk's last run, by its id; while a run has not ended, every second. A refresh and a restart of the web app are one case; a second tab on the same draft is not guarded (`docs/CODING_STANDARDS.md`, One tab per draft).
 - what the app writes itself (GroSens' in `grosens_readings/`):
   - its draft class, `core/<dataset>_draft.py`: `DATASET`, its keys, the rows, how they are made ready for Submit.
   - its grid or form: the shared `WorkInProgressGrid` (`_shared/ui/`), with what a cell takes and how it is written (`read_cell_input`). A row's grid row id is its place in the draft, AG Grid's own, the same as its `record_index`.

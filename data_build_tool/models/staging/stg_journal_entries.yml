@@ -43,7 +43,7 @@ models:
       - name: row_id
         data_type: string
         data_tests:
-          - elementary.expect_column_values_to_be_unique_with_context:
+          - unique_with_context:
               config:
                 meta:
                   description: row_id must be unique

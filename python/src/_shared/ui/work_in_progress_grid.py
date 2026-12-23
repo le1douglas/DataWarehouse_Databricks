@@ -1,5 +1,5 @@
 """The grid of a web app's draft: every row of the draft, each value edited in place, and the failures of
-the load of its submission highlighted. What differs per dataset is an argument, such as what a cell takes
+its check at Submit highlighted. What differs per dataset is an argument, such as what a cell takes
 (read_cell_input), never a subclass."""
 
 from collections.abc import Callable
@@ -11,7 +11,6 @@ from _shared.core.draft import Draft
 from _shared.core.warehouse.databricks_api import DatabricksApiError
 from _shared.core.warehouse.failures_feedback_cell import read_failures_feedback_cells, read_whole_row_statuses
 from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow
-from _shared.core.warehouse.load_outcome import LoadOutcome
 from _shared.core.work_in_progress_row import WorkInProgressRow
 from _shared.ui.failure_status_classes import CELL_CLASSES, ROW_CLASSES
 from _shared.ui.failure_tooltip import FailureTooltip
@@ -42,7 +41,7 @@ class WorkInProgressGrid(ui.aggrid):
       a convenience for the person typing, such as a decimal separator, not a check of the data
     - the draft read when the page is drawn, and again when failures are shown: a change made in another tab shows
       then, or on a reload
-    - the failures of a load: each cell its test names highlighted, or the whole row when it names none, each cell's
+    - the failures of a check: each cell its test names highlighted, or the whole row when it names none, each cell's
       failures in its tooltip (FailureTooltip). AG Grid's context holds them, by grid row id, read by cellClass,
       getRowClass and FailureTooltip
     """
@@ -71,20 +70,12 @@ class WorkInProgressGrid(ui.aggrid):
         )
         self.on("cellValueChanged", self._write_value)
 
-    def show_outcome(self, outcome: LoadOutcome) -> None:
-        """A load's end on the cells: published, every highlight gone; not published, its failures of the rows. No
-        report: the grid as it was."""
-        if outcome.is_published:
-            self.show_failures([])
-        elif outcome.is_reported:
-            self.show_failures(outcome.failures_rows)
-
     def show_failures(self, failures: list[FailuresFeedbackRow]) -> None:
-        """Highlights the failures of the load of the submission, the ones before gone, the grid drawn again from the
-        draft. None: every highlight gone.
+        """Highlights the failures of the draft's check, the ones before gone, the grid drawn again from the draft.
+        None: every highlight gone.
 
         - which cell and which row shows which failures, in which status: FailuresFeedbackCell's
-        - the submission is the draft as it is: a failure's record_index is its row in the draft, its grid row id
+        - the check judged the draft as it is: a failure's record_index is its row in the draft, its grid row id
         - cells with the same failures share one tooltip: its key, their place among the tooltips
         - drawn again from the draft, not from rowData: the grid's rowData is the draft as the page was drawn, without
           the edits since

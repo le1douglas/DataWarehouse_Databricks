@@ -50,24 +50,14 @@ def ingest(
         # the uri and the hash of what was read, the job's name of the delivery when nothing was found
         uri = delivery.uri if delivery else refusal.uri or source_name
         content_hash = delivery.content_hash if delivery else refusal.content_hash
-        ctl_loads.insert_load(
-            spark, schema_prefix, load_id, dataset, "refused_at_ingest", uri, content_hash, str(refusal)
-        )
+        ctl_loads.insert_load(spark, schema_prefix, load_id, dataset, "refused_at_ingest", uri, content_hash)
+        # why, in the task's log
         raise RefusedAtIngest(f"{dataset}: {uri} refused: {refusal}") from refusal
 
     # bronze first, then landed: a landed row never exists without its rows
     # - should this write fail, the rows stay in bronze under a load_id ctl_loads does not know: nothing reads them, and
     #   the delivery can be sent again
-    ctl_loads.insert_load(
-        spark,
-        schema_prefix,
-        load_id,
-        dataset,
-        "landed",
-        delivery.uri,
-        delivery.content_hash,
-        f"{rows} rows stored in bronze",
-    )
+    ctl_loads.insert_load(spark, schema_prefix, load_id, dataset, "landed", delivery.uri, delivery.content_hash)
     print(f"{dataset}: {delivery.uri} landed as {load_id}, {rows} rows")
 
 

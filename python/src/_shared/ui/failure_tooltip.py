@@ -1,5 +1,5 @@
-"""The tooltip of a cell of a submitted walk's grid, which the load of the submission failed or warned on: what each
-test said, what the walk sent and what staging made of it. One box for every cell, next to the pointer
+"""The tooltip of a cell of a draft's grid, which its check at Submit failed or warned on: what each test said, what
+the draft holds and what staging made of it. One box for every cell, next to the pointer
 (failure_tooltip.vue).
 
 - a tooltip per key, its failures built in Python as NiceGUI elements: tooltip.add_failures(key, failures)
@@ -64,7 +64,7 @@ def _build_failure(failure: FailuresFeedbackRow) -> None:
     with ui.column().classes("gap-1"):
         ui.label(f"⚠ {failure.status}").classes(f"font-medium {TEXT_CLASSES[failure.status]}")
         ui.label(failure.description)
-        for column, lineage in (failure.fields or {}).items():
+        for column, lineage in failure.fields.items():
             _build_lineage(column, lineage)
 
 

@@ -68,13 +68,15 @@ resources:
             parameters:
               schema_prefix: ${var.schema_prefix}
 
-        # the seeds, every model and elementary's tables, without the data tests of a load (data_build_tool/selectors.yml)
-        # - first, the column lineage of staging into its volume, read by ctl_failures__rows: before the build, so the
-        #   view finds the file when it is made. a compile of staging alone: --generate-info-schema breaks elementary's
-        #   hook when its models are selected. --static-analysis strict is what makes dbt write the lineage
-        # - staging's models alone, on a catalog that may be empty, as a new one or a reset leaves it: none of their
-        #   tests (--indirect-selection empty), which look silver up as they compile, and none of elementary's uploads
-        #   (its vars), which read elementary's own tables. only the build makes either
+        # the seeds and every model, without the data tests of a load (data_build_tool/selectors.yml), then what the
+        # web apps check a draft with at Submit, in the volume webapps_tests (databricks.yml), the project as deployed:
+        # - the checks: staging and its tests compiled for a draft (the var draft, macros/select_staging_input.sql), staging
+        #   ephemeral, so each test's compiled sql in the manifest holds staging itself, the draft's table a parameter. after the
+        #   build: the tests look silver up as they compile
+        # - the column lineage of staging, from bronze, whose columns are a draft's: a compile of its own, without the
+        #   var draft, as dbt's static analysis cannot read the draft's table, a parameter (probed in dev, 2026-12-23).
+        #   --static-analysis strict is what makes dbt write it. staging's models alone (--indirect-selection empty)
+        # - the web apps read both as they start: run them again after this job
         - task_key: setup_build
           depends_on:
             - task_key: create_tables
@@ -89,15 +91,16 @@ resources:
             schema: ${var.catalog}
             commands:
               - dbt deps
+              - dbt build --selector setup
+              - >-
+                dbt compile --select path:models/staging --vars '{"draft": true}'
+                --target-path /Volumes/${var.catalog}/${var.catalog}_control/${resources.volumes.webapps_tests.name}/target
               - >-
                 dbt compile --select path:models/staging --indirect-selection empty --static-analysis strict
                 --generate-info-schema
-                --info-schema-dir /Volumes/${var.catalog}/${var.catalog}_control/${resources.volumes.staging_lineage.name}/info_schema
-                --vars '{"disable_dbt_artifacts_autoupload": true, "disable_run_results": true,
-                "disable_dbt_invocation_autoupload": true}'
-              - dbt build --selector setup
+                --info-schema-dir /Volumes/${var.catalog}/${var.catalog}_control/${resources.volumes.webapps_tests.name}/info_schema
 
-        # the web apps' part of the catalog: the rooms, and a load's state and failures
+        # the web apps' part of the catalog: the rooms, and what checking a draft reads (grant_webapps.sql)
         - task_key: grant_webapps
           depends_on:
             - task_key: setup_build

@@ -17,10 +17,9 @@ def insert_load(
     state: str,
     uri: str,
     content_hash: str | None,
-    state_description: str,
 ) -> None:
     # - content_hash: none when nothing was read to hash
-    # - state_description: the rows landed, or why ingest refused the delivery
+    # - why ingest refused the delivery is in the task's log: the error it fails with
     spark.sql(
         _INSERT_LOAD,
         args={
@@ -30,7 +29,6 @@ def insert_load(
             "state": state,
             "uri": uri,
             "content_hash": content_hash,
-            "state_description": state_description,
         },
     )
 

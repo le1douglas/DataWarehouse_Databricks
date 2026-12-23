@@ -19,9 +19,9 @@ sources:
     schema: "{{ target.schema }}_control"
     description: The state of the pipeline, written only by the job load_dataset (databricks/src/load_dataset/).
     tables:
-      # read only by ctl_loads__current and ctl_failures__ingest: nothing in a load's build reads it
+      # read only by ctl_loads__current: nothing in a load's build reads it
       - name: ctl_loads
         description: one row per state a load reaches (landed, accepted, refused, published, failed), append only,
-                     with its dataset and file. Each row has the state in words, state_description. A file
-                     ingest refused has one row, refused_at_ingest, with the reason. A load's current state is
-                     its latest row (recorded_at), in ctl_loads__current.
+                     with its dataset and file. A delivery ingest refused has one row, refused_at_ingest, and why is in
+                     the log of the ingest task. A load's current state is its latest row (recorded_at), in
+                     ctl_loads__current.

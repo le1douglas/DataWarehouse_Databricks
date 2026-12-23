@@ -7,7 +7,8 @@ shown.
   - new: no rows, or rows whose run has ended and started before today. made as the page opens (open_draft)
   - open: rows, and no run that has not ended
   - queued, loading: a run that has not ended. the page follows it, and the draft is not edited meanwhile
-  - refused at ingest, refused, failed: its outcome shown, the walk fixed and sent again
+  - not published: rare, as Submit sent it only once its check passed (draft_check.py). the page says it did not go
+    through, the engineer looks into it, and the draft can be sent again
   - published: the walk shows what was sent. a Submit the same day is a correction
 - the rows stay after Submit: what bronze got, the walk locked while its load runs
 - a run started as the server stops, before its id is saved, is not seen: a second Submit waits behind it in
@@ -66,10 +67,11 @@ async def is_loading(draft: Draft) -> bool:
 
 
 async def start_load(draft: Draft, allow_overwrite: bool) -> int:
-    """Starts the load of the draft's walk, made ready for Submit before (Draft.prepare_for_submit), and saves its
-    run's id. Returns the id: nothing waits for its end here.
+    """Starts the load of the draft, made ready for Submit and checked before (Draft.prepare_for_submit,
+    draft_check.py), and saves its run's id. Returns the id: nothing waits for its end here.
 
-    - allow_overwrite: the answer to Submit's question, its rows replacing silver's of the same day and position
+    - allow_overwrite: the answer to Submit's question, its rows replacing silver's of the same business key. false
+      when the check found none
     - DatabricksApiError: not started. the rows as they were made ready
     - the id not saved, the database not reached: the run goes on, followed by this page, a warning logged. a page that
       opens later does not see it

@@ -3,12 +3,9 @@
 # - no load is open, so silver and gold are created empty and the datasets can load in any order
 selectors:
   - name: setup
-    description: elementary's tables, the seeds and every model, without the data tests of a load
+    description: the seeds and every model, without the data tests of a load
     definition:
       union:
-        # elementary's tables: its on-run-end hook writes to them after every build
-        - method: package
-          value: elementary
         # cautious: a test is selected only when every model it reads is selected
         - method: resource_type
           value: seed

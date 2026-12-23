@@ -102,8 +102,7 @@ def test_ingest_refuses_an_unknown_dataset_before_it_reads_the_delivery(monkeypa
             SparkWithoutTables(), "dev.dev", "webapps_dev", "../x", "a-load", "file", "a.csv", "false"
         )
 
-    reason = "unknown dataset '../x': no bronze table brnz_../x"
-    assert recorded == [("dev.dev", "a-load", "../x", "refused_at_ingest", "a.csv", None, reason)]
+    assert recorded == [("dev.dev", "a-load", "../x", "refused_at_ingest", "a.csv", None)]
 
 
 def test_ingest_refuses_an_unknown_source_before_it_reads_the_delivery(monkeypatch):
@@ -131,4 +130,4 @@ def test_a_refusal_of_the_source_is_recorded_with_the_uri_and_the_hash_it_read(m
             SparkWithBronze(), "dev.dev", "webapps_dev", "plants_batches", "a-load", "file", "a.csv", "true"
         )
 
-    assert recorded == [("dev.dev", "a-load", "plants_batches", "refused_at_ingest", uri, "a-hash", "not utf-8")]
+    assert recorded == [("dev.dev", "a-load", "plants_batches", "refused_at_ingest", uri, "a-hash")]

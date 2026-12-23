@@ -1,6 +1,7 @@
 """Databricks' REST APIs, through its SDK: a query on the SQL warehouse (the Statement Execution API), a job's runs
-started and looked at (the Jobs API), and the login of the web apps' own database (the Postgres API). The one client
-of the web apps (rooms.py, load_dataset.py, load_outcome.py, core/database/lakebase.py).
+started and looked at (the Jobs API), a file of a volume read (the Files API), and the login of the web apps' own
+database (the Postgres API). The one client of the web apps (rooms.py, load_dataset.py, draft_checks.py,
+draft_check.py, core/database/lakebase.py).
 
 - sync: every call blocks until its answer. an async caller runs it in a thread (asyncio.to_thread); a sync one in the
   event loop holds it meanwhile
@@ -96,9 +97,9 @@ def get_job_run(run_id: int) -> JobRun:
     )
 
 
-def query(statement: str, layer: str, parameters: dict[str, str] | None = None) -> list[dict[str, str | None]]:
+def query(statement: str, layer: str | None, parameters: dict[str, str] | None = None) -> list[dict[str, str | None]]:
     """The rows of a query, each a column → its value as text, None for null. Its tables are named without a schema:
-    they are the layer's, such as silver.
+    they are the layer's, such as silver. None: the statement names each of its tables in full, as dbt compiles them
 
     - parameters: each named marker of the statement, :name → its value, sent as text
     - a few rows: only the first chunk of a result is read, and one of more chunks raises
@@ -108,7 +109,7 @@ def query(statement: str, layer: str, parameters: dict[str, str] | None = None) 
             statement,
             SQL_WAREHOUSE_ID,
             catalog=CATALOG,
-            schema=f"{CATALOG}_{layer}",
+            schema=None if layer is None else f"{CATALOG}_{layer}",
             parameters=[
                 StatementParameterListItem(name=name, value=value) for name, value in (parameters or {}).items()
             ],
@@ -125,6 +126,12 @@ def query(statement: str, layer: str, parameters: dict[str, str] | None = None) 
     columns = [column.name for column in response.manifest.schema.columns]
     # data_array: None for a result without rows
     return [dict(zip(columns, row, strict=True)) for row in response.result.data_array or []]
+
+
+def read_file(path: str) -> bytes:
+    """A file of a volume, /Volumes/<catalog>/<schema>/<volume>/..., whole."""
+    with _raising_one_error():
+        return _get_client().files.download(path).contents.read()
 
 
 def make_database_login(endpoint: str) -> DatabaseLogin:

@@ -5,11 +5,9 @@
 -- date_time is taken with the offset the csv sends, such as +01:00: one without fails not_null
 -- anything else is an upstream fault and fails a data test
 with
--- the load the job names only, so every data test judges it alone
+-- the load the job names, or a web app's draft: what every data test judges, alone (macros/select_staging_input.sql)
 select_load as (
-    select *
-    from {{ source("bronze", "brnz_journal_entries") }}
-    where {{ is_selected_load() }}
+    {{ select_staging_input(source("bronze", "brnz_journal_entries")) }}
 ),
 
 -- empty means null

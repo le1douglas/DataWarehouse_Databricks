@@ -1,5 +1,5 @@
-"""The load report box of a page that submits a walk: above its grid, why the load of the submission was not
-published."""
+"""The load report box of a page that submits a draft: above its grid, why it was not sent, its check's failures of the
+draft as a whole, or why its load was not published."""
 
 from nicegui import ui
 
@@ -15,9 +15,9 @@ _STATUS_ICONS = {
 
 
 class LoadReportBox(ui.card):
-    """A headline, the load's state in words, and below it each failure of the walk as a whole.
+    """A headline, and below it each failure of the draft as a whole.
 
-    - hidden until a load is not published, then each load not published shows its own
+    - hidden until a check fails or cannot run, or a load is not published: each one shows its own
     - a published load is the load dialog's: it ends there
     - the failures of the rows are the grid's: highlighted there, not listed here
     """
@@ -34,11 +34,11 @@ class LoadReportBox(ui.card):
         self.set_visibility(False)
 
     def show_failures(self, headline: str, failures: list[FailuresFeedbackLoad]) -> None:
-        """A load refused or failed: its state in words, and its failures of the walk as a whole."""
+        """A check that failed: the headline, and its failures of the draft as a whole."""
         self._show("cancel", headline, failures)
 
     def show_problem(self, text: str) -> None:
-        """A load with no report: Databricks could not be reached, or the run ended without one."""
+        """No failures to show: the check could not run, the load not started, or not published."""
         self._show("cloud_off", text, [])
 
     def _show(self, icon: str, headline: str, failures: list[FailuresFeedbackLoad]) -> None:

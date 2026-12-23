@@ -126,7 +126,7 @@ resources:
     control:
       name: control
       catalog_name: ${var.catalog}
-      comment: the loads and their states (ctl_loads, append only), and what failed in each
+      comment: the loads and their states (ctl_loads, append only), and the web apps' checks of a draft
       lifecycle:
         prevent_destroy: ${var.prevent_destroy}
     elementary:
@@ -169,13 +169,13 @@ resources:
       comment: grosens_readings' files, /Volumes/<catalog>/<catalog>_landing/grosens_readings/<file_name>
       lifecycle:
         prevent_destroy: ${var.prevent_destroy}
-    # dbt's column lineage of staging, which ctl_failures__rows reads: written again by every setup_warehouse
-    # (resources/setup_warehouse.job.yml). read by the web apps' principal through that view (grant_webapps.sql)
-    staging_lineage:
-      name: staging_lineage
+    # what the web apps check a draft with at Submit, written again by every setup_warehouse
+    # (resources/setup_warehouse.job.yml), read by the web apps' principal (grant_webapps.sql)
+    webapps_tests:
+      name: webapps_tests
       catalog_name: ${var.catalog}
       schema_name: ${resources.schemas.control.name}
       volume_type: MANAGED
-      comment: dbt's information schema of the staging models, /Volumes/<catalog>/<catalog>_control/staging_lineage/info_schema/, for its column lineage
+      comment: the checks of a draft, dbt's target of staging compiled for a draft (target/manifest.json), and dbt's column lineage of staging (info_schema/)
       lifecycle:
         prevent_destroy: ${var.prevent_destroy}

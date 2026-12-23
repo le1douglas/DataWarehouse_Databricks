@@ -1,9 +1,11 @@
 # the source of a table in the web apps' database, read through unity catalog, where it is the read-only catalog
 # webapps_<catalog>: one schema per web app, named after its dataset, its tables in it, such as a walk's
 # - the table's rows as they are when the load reads them: its web app sends none while its load runs
-# - every column is sent: they are bronze's, as a file's (ingest_delivery.check_columns)
-# - record_index, which every web app's table has: the order of its rows, which its web app decides
-# - its content_hash: the sha256 of its rows' text, in record_index order (table_content_hash.sql)
+# - every column is sent but record_index: they are bronze's, as a file's (ingest_delivery.check_columns)
+# - record_index, which every web app's table has: its key, the order of its rows, which its web app decides. not
+#   bronze's: its web app checks the draft at Submit and places a failure on its row itself, by its record_index
+# - its content_hash: the sha256 of its rows' text, record_index included, in record_index order
+#   (table_content_hash.sql)
 # - its refusals: a bad table name, no such table, one without record_index
 import re
 
@@ -31,13 +33,18 @@ def read_delivery(spark: SparkSession, webapps_catalog: str, dataset: str, name:
     # the rows' order, which their hash needs
     if RECORD_INDEX not in columns:
         raise RefusedAtIngest(f"the table {table} has no {RECORD_INDEX}", uri=table)
-    quoted = ", ".join(f"`{column}`" for column in columns)
-    (result,) = spark.sql(_TABLE_CONTENT_HASH.format(columns=quoted), args={"table": table}).collect()
+    (result,) = spark.sql(_TABLE_CONTENT_HASH.format(columns=_quote(columns)), args={"table": table}).collect()
+    sent = [column for column in columns if column != RECORD_INDEX]
 
     def make_rows() -> DataFrame:
-        return spark.sql(_READ_TABLE_ROWS.format(columns=quoted), args={"table": table})
+        return spark.sql(_READ_TABLE_ROWS.format(columns=_quote(sent)), args={"table": table})
 
-    return Delivery(uri=table, content_hash=result["content_hash"], columns=columns, make_rows=make_rows)
+    return Delivery(uri=table, content_hash=result["content_hash"], columns=sent, make_rows=make_rows)
+
+
+def _quote(columns: list[str]) -> str:
+    # the columns for a query's text, each quoted
+    return ", ".join(f"`{column}`" for column in columns)
 
 
 def get_table(webapps_catalog: str, dataset: str, name: str) -> str:

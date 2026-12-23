@@ -58,7 +58,7 @@ The people who enter data open `webapps-prod` through the group `cultivation_tea
 
 ## 3. Deploy the bundle (the dev container)
 
-It creates the schemas (`bronze`, `silver`, `gold`, `seeds`, `control`, `elementary`, `landing`, each with the environment's prefix) and one landing volume per dataset, owned by the service principal, the jobs (`resources/`, their code in `src/`, and the dbt project, uploaded with them), and the web apps as a Databricks App, stopped (step 6). It can be done while a load runs: each deploy is a new read-only folder (`sync_mode: immutable`), and a run keeps the code it started with.
+It creates the schemas (`bronze`, `silver`, `gold`, `seeds`, `control`, `elementary`, `landing`, each with the environment's prefix; `elementary` stays empty, its models disabled) and one landing volume per dataset, the volume `control.webapps_tests`, owned by the service principal, the jobs (`resources/`, their code in `src/`, and the dbt project, uploaded with them), and the web apps as a Databricks App, stopped (step 6). It can be done while a load runs: each deploy is a new read-only folder (`sync_mode: immutable`), and a run keeps the code it started with.
 
 The prefix is each target's `name_prefix` in `databricks.yml`, `[dev] ` or `[prod] `: a schema is `dev_bronze` or `prod_bronze`, a job `[dev] <name>` or `[prod] <name>`, and the volumes keep their names, in `dev_landing` or `prod_landing`. Dev is also in development mode (`mode: development`), so only the service principal `dev` can deploy it: the mode wants the deployer's name in the prefix.
 
@@ -100,6 +100,16 @@ GRANT USE CATALOG, USE SCHEMA, SELECT ON CATALOG webapps_prod TO `aa8818db-1d3c-
 SHOW TABLES IN webapps_prod.webapps;
 ```
 
+The web apps read it too: at Submit, a draft's check reads the draft's table through it, on the SQL warehouse, as the app's own service principal (`docs/WEBAPPS_AND_WAREHOUSE.md`). The pipeline's service principal has no `MANAGE` on the catalog, so `grant_webapps` cannot grant it: the owner does, once per environment, to the app's service principal, its application id (`databricks apps get webapps-dev`, `service_principal_client_id`). An app made again has a new one, which needs the grant again:
+
+```sql
+-- dev: webapps-dev's service principal
+GRANT USE CATALOG, USE SCHEMA, SELECT ON CATALOG webapps_dev TO `c182f5d0-1a2b-4f08-8716-6fde68cd55da`;
+
+-- prod: webapps-prod's, before the release that checks a draft at Submit
+GRANT USE CATALOG, USE SCHEMA, SELECT ON CATALOG webapps_prod TO `<webapps-prod's service_principal_client_id>`;
+```
+
 `SHOW TABLES` lists `settings`, and `drafts` in a prod still on a release before the walks' tables; the walks' own schemas, such as `journal_entries`, come with the `setup_warehouse` of the release that makes them.
 
 **A disabled compute.** Registering, or the web apps, may fail with "Endpoint … is disabled" or "The endpoint has been disabled. Enable it using the API and retry": each project's compute was found disabled after about a day without a connection (`webapps-dev` and `webapps-prod`, 2026-12-21), cause unknown. The UI has no switch for it: the owner enables it with the CLI, signed in as themselves (`databricks auth login --host https://dbc-8b830ee2-a067.cloud.databricks.com --profile owner`, once), here in PowerShell on Windows (in bash, `--json '{"spec": {"disabled": false}}'`):
@@ -136,7 +146,7 @@ Prod has no dbt of its own to check with: its jobs sign in inside Databricks, an
 
 ## 5. Make the tables (the job `setup_warehouse`)
 
-It creates every relation of the warehouse, empty: the tables Python writes (bronze's and `ctl_loads`), then the seeds, every dbt model and Elementary's tables. It also makes the web apps' two tables in their own database (Lakebase), and gives their app its rights on them and on `ref_rooms`: run it before the web apps' first use. In a catalog that has them already it keeps the loaded data. From this folder, after the deploy:
+It creates every relation of the warehouse, empty: the tables Python writes (bronze's and `ctl_loads`), then the seeds and every dbt model, then the web apps' checks of a draft into the volume `control.webapps_tests`. It also makes the web apps' tables in their own database (Lakebase), and gives their app its rights on them, on silver and on that volume: run it before the web apps' first use, and run the web apps again after it, as they read the checks when they start. In a catalog that has them already it keeps the loaded data. From this folder, after the deploy:
 
 ```bash
 databricks bundle run -t dev setup_warehouse

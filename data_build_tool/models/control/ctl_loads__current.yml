@@ -1,13 +1,13 @@
 # the docs, and the contract of its columns
 models:
   - name: ctl_loads__current
-    # its readers' contract, the web apps' among them (load_outcome.py): a column renamed, dropped or retyped fails the
-    # build, not the reader
+    # its readers' contract, ingest's loaded-before check (loads_not_failed.sql): a column renamed, dropped or retyped
+    # fails the build, not the reader
     config:
       contract:
         enforced: true
     description: One row per load, its latest row in ctl_loads, which is append only, one row per state. The load's
-                current state, read by the job load_dataset, by the ctl_failures views and by the web apps.
+                current state, read by the job load_dataset and by the engineer.
     columns:
       - name: load_id
         data_type: string
@@ -18,10 +18,6 @@ models:
       - name: state
         data_type: string
         description: The load's current state (landed, accepted, refused, published, failed, refused_at_ingest).
-      - name: state_description
-        data_type: string
-        description: The current state in words, such as 40 rows stored in bronze, or why ingest refused the file.
-                    Null when nothing was found to describe it.
       - name: uri
         data_type: string
         description: Where the load came from, such as /Volumes/prod/prod_landing/plants_batches/2026-12-13_batches.csv.

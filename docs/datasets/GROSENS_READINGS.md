@@ -146,12 +146,13 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 
 - Takes the moment once: every row's `date_time`.
 - Asks Databricks for the walk's last run: one that has not ended is followed, nothing started.
-- Asks, every time, whether to overwrite what was already submitted for the day: Cancel, Don't overwrite, Overwrite.
 - Makes the draft ready (`prepare_for_submit(moment)`): every row `measured` or `skipped` from its values, `date_time` the moment on every row, every value left empty `n.a`, all rows written in one transaction.
+- Checks the draft with `stg_grosens_readings`' own tests (`_shared/core/warehouse/draft_check.py`), seconds: a failure shows on its row and cells, or above the grid for the draft as a whole, and nothing is sent. Not checked, such as Databricks not reached: nothing is sent, try again later.
+- Asks whether to overwrite only when a room side of the day is in silver already (`warn_overwritten_rows`), with how many and which days: Cancel, Don't overwrite (nothing sent), Overwrite.
 - Starts the job `load_dataset` with `{dataset: grosens_readings, source: lakebase, source_name: grosens, allow_overwrite}`. A failed start keeps the rows as they were made ready, and says why.
-- What Submit does is the shared `SubmitFlow` (`_shared/ui/submit_flow.py`), the same for every web app. The load in the load dialog, read from Databricks by the page every second until it ends. A page that opens reads the walk's last load: running, it follows it; refused, its failures shown again.
-- Published: the dialog says so, with the rows replaced, and Done closes it.
-- Refused: the load's failures of the whole submission above the grid, its failures of rows on the grid's cells, each row found by its `record_index`. Fixed in place, then submitted again.
+- What Submit does is the shared `SubmitFlow` (`_shared/ui/submit_flow.py`), the same for every web app. The load in the load dialog, read from Databricks by the page every second until it ends. A page that opens reads the walk's last load: running, it follows it; not published, it says so.
+- Published: the dialog says so, and Done closes it.
+- Not published, after a check that passed: rare, a bug. The page says it did not go through; the engineer reads the run's logs.
 
 ### Code
 
@@ -187,7 +188,7 @@ The person at the web app fixes a refused file, as for journal entries: the fail
 ## Names
 
 - **The dataset**: `grosens_readings`, the dataset's and the web app's (folder, url `/grosens_readings`).
-- **The walk's columns, so bronze's, in order**: `reading_status, date_time, room, room_side, ec_min, ec_max, wc_min, wc_max, record_index`, all `STRING`. `reading_status` since 2026-12-10, `record_index` since 2026-12-19, kept in bronze only.
+- **The walk's columns, so bronze's, in order**: `reading_status, date_time, room, room_side, ec_min, ec_max, wc_min, wc_max`, all `STRING`. `reading_status` since 2026-12-10. `record_index` was bronze's from 2026-12-19 to 2026-12-23: now the draft's table's key only, read by the check.
 - **Terms for `docs/GLOSSARY.md`**, in its section GroSens readings:
 
   | term | means | not |

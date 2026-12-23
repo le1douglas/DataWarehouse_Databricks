@@ -5,7 +5,7 @@ while the load runs.
   still queued
 - a step done is its task succeeded: ingest writes landed itself, and record_outcome writes the states after it, at
   the end of the run
-- how the load ended, refused or failed, is read from the warehouse (load_outcome.py), not a step's
+- whether the load was published is read from its tasks too (load_dataset.is_published), not a step's
 - nothing of Databricks' REST API (databricks_api.py) nor of how a page shows a step
 """
 

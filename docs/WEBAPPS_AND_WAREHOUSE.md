@@ -144,12 +144,16 @@ The technical plan, for the engineer. The roadmap continues here: `docs/DATABRIC
 - **The web apps:** the failure feedback read from the views (`load_outcome.py`'s failures, `failures_feedback_*.py`, `sql/failures_*.sql`, the failures in `load_report_box.py`). `load_state.sql` too, and the web apps' grants on `control` and `ctl_loads__current`.
 - **Docs:** CLAUDE.md, `CODING_STANDARDS.md` and `ADDING_A_DATASET.md` lose what describes the removed parts.
 
+- **Done (2026-12-23).** Elementary's models are `+enabled: false`: with none of them in the graph, `is_elementary_enabled()` is false, so its hooks and its test materialization do nothing, without any var. Our override of the test materialization went too. Dropping a column of an append-only table, after column mapping is set, was probed in dev: it works, and `drop column if exists` runs again safely (the docs say nothing on append-only). The old `ctl_failures` views are dropped by `create_tables.sql`, as dbt never drops a removed model's view.
+
 ### Step 2: staging judges a draft (GroSens readings)
 
 - **A second input.** The macro `is_selected_load()` becomes the input of staging as a whole: with the var `load_id`, bronze's rows of that load, as today; with the var `walk`, the walk's table in `webapps_<catalog>.<dataset>`, named by a SQL parameter, `identifier(:walk_table)`, so that one compile serves every walk. Without either, no row, as today.
 - **One identity column.** A draft has no `row_id`: staging selects `record_index as row_id`. Every test that names `row_id` then runs unchanged on a draft, and a failure's `row_id` is the row on the user's screen. `row_id`'s uniqueness test runs too, and passes, the walk's key.
 - **History checks on a draft.** `unique_business_key_in_load_and_silver` and `warn_overwritten_rows` compare the draft with silver. Their `latest.row_id <> replaced.row_id` holds for every match, since a `record_index` is never a silver `row_id`: every key already in silver counts as a row the load would replace, which is right.
 - **The field the user typed.** A failure names a staging column. Which of the walk's columns it is made from is dbt's column lineage of staging (step 4), as `ctl_failures__rows` reads it today: `local_date` from `date_time`, the others their own. Nothing is declared.
+
+- **Done (2026-12-23)**, for every staging model at once: the macro is `select_staging_input(source(...))`, the whole first select. The draft's table is `identifier('webapps_<catalog>.<dataset>.' || :draft)`, the var `draft`: the warehouse fixes the catalog and the schema, the parameter names only the table. Both renamed from the plan's `walk`, a journal entries term (owner, 2026-12-23).
 
 ### Step 3: a failure finds its row from what the test returns
 
@@ -160,12 +164,20 @@ The technical plan, for the engineer. The roadmap continues here: `docs/DATABRIC
 - `meta.description` stays each test's message to the user.
 - Checked by compiling only (`dbt compile` in the dev container), never by a load: one test of each kind is read for what it returns.
 
+- **Done (2026-12-23).** A test's columns are its `column_name` and every argument whose value is a staging column (`column_A`, `column_B`, `partition_by`), read from its own arguments in the manifest: no list. A staging column made from no walk column, such as `row_id`, highlights the whole row.
+
 ### Step 4: the checks compiled where the web apps read them
 
-- `setup_warehouse`'s dbt task compiles staging and its tests with the var `walk` and staging as `ephemeral`, so that each test's compiled SQL holds staging inline, with no view in between: two walks checked at once share nothing. The project's target written to a volume, `control.webapp_checks` (`--target-path`). Its `manifest.json` holds each test's compiled SQL, its column, its description and its severity. The same compile writes dbt's column lineage of staging there (`--static-analysis strict`, `--generate-info-schema`, as `setup_warehouse` does today): whether the two flags go with an `ephemeral` compile is settled by that compile in the dev container. The volume `staging_lineage` is renamed `webapp_checks`: one volume of the web apps' artifacts.
+- `setup_warehouse`'s dbt task compiles staging and its tests with the var `walk` and staging as `ephemeral`, so that each test's compiled SQL holds staging inline, with no view in between: two walks checked at once share nothing. The project's target written to a volume, `control.webapps_tests` (`--target-path`). Its `manifest.json` holds each test's compiled SQL, its column, its description and its severity. The same compile writes dbt's column lineage of staging there (`--static-analysis strict`, `--generate-info-schema`, as `setup_warehouse` does today): whether the two flags go with an `ephemeral` compile is settled by that compile in the dev container. The volume `staging_lineage` is renamed `webapps_tests`: one volume of the web apps' artifacts.
 - An `ephemeral` model takes no contract ([model contracts](https://docs.getdbt.com/docs/mesh/govern/model-contracts), read 2026-12-23): staging's contract is off for that compile only, never for a load. That a test on an `ephemeral` model inlines it is read in dbt's docs before it is relied on.
 - Grants to the web apps' service principal (`grant_webapps.sql`): read on the volume, select on the silver tables the history checks read, and select on `webapps_<catalog>`, which the warehouse reads for them.
 - After a change to a staging model or its yml: deploy, then `setup_warehouse`, as today. The web apps read the manifest as they start: `databricks bundle run -t dev webapps` after `setup_warehouse`.
+
+- **Done (2026-12-23), with what the compile found:**
+  - dbt v2 inlines an `ephemeral` staging into every test: each test's `compiled_code` in the manifest is runnable as it is, `:draft` its only parameter. The materialization and the contract are switched by the var in `dbt_project.yml`.
+  - Two tests read the model's columns from its relation and do not compile on an ephemeral model: Elementary's `expect_column_values_to_be_unique_with_context` (it says so itself) and `dbt_utils.star` in `hypothetical_silver_after_this_load`. `row_id` now takes our `unique_with_context`, and the macro reads staging's columns from its yml in dbt's graph.
+  - The static analysis cannot read `identifier(... || :draft)` (`FrontendNotImplemented`) and writes no lineage. So the lineage is a compile of its own, without the var, as before: staging read from bronze, whose columns are the draft's. Both compiles run in the same dbt task, after the build, on the same deployed project.
+  - `grant_webapps` grants select on silver's schema, not table by table. It cannot grant on `webapps_<catalog>`: the pipeline's principal has no `MANAGE` there, so the owner grants it (`databricks/README.md`).
 
 ### Step 5: Submit checks the draft (GroSens readings)
 
@@ -177,6 +189,8 @@ The technical plan, for the engineer. The roadmap continues here: `docs/DATABRIC
 - **Passed:** the load starts and is followed as today, and the walk is locked meanwhile. Its end is read from the run, as today: the walk stays locked until then, so that no edit changes what `ingest` copies. Then the user sees it submitted.
 - Whatever the failure display needs from step 1's removals is rewritten here, its lineage read from the volume, not from a view.
 - **The one try in `dev`:** deploy, `setup_warehouse`, the app run again; a GroSens walk with one bad value submitted, corrected, submitted again and published.
+
+- **Written (2026-12-23), the one try in `dev` still to come.** Probed from the dev container on dev's GroSens draft with the probe's artifacts: the real statement ran, 23 tests, 8 s with the warehouse awake and 15 s from stopped, and each failure was placed on its row and cell. The check is shared (`submit_flow.py`), so journal entries' Submit checks too: step 6 is its tests' review and its try.
 
 ### Step 6: journal entries
 

@@ -109,7 +109,7 @@ Bronze with its values converted to their types, and whatever a source needs map
 The published result. It changes only when staging passes every data test, and until then keeps its last good version.
 
 **Audit**:
-What failed in every run: which row, which data test, which column, and the message. A failure of one row is in `control.ctl_failures__rows`, a failure of the file or of the test itself in `control.ctl_failures__load`, and a file refused before any data test ran in `control.ctl_failures__ingest`.
+What failed in a load: which data tests, and on how many rows, in its run's task logs; why ingest refused a delivery in its `ingest` task's log. Nothing of it is stored. A web app's draft is checked before it is sent (Check), so its user never reads a load's audit.
 
 **Snapshot**:
 The record of every value the rows of one table have had, kept by the warehouse itself: one version per change, in the same shape as the table it records.
@@ -124,6 +124,10 @@ One state of a row in a snapshot, valid from the build that first saw it until t
 A check on the content of the data that must pass before silver is published.
 _Avoid_: Test on its own, which can also mean a unit or integration test of the code
 
+**Check**:
+A web app's draft judged at Submit by the warehouse's own data tests of its staging, on the warehouse's engine, before anything is sent: each failing row shown on the draft, the draft as a whole for a test that names no row. Only a draft that passes becomes a load, which judges it again with the same tests. It advises; the load decides.
+_Avoid_: Validation, which suggests rules of the web app's own
+
 **Load**:
 One delivery of one dataset going into the warehouse, a file in its landing volume or a web app's walk: it is landed in bronze, judged, and either accepted or refused. Each load has a `load_id`, and its states are in `control.ctl_loads`, one row each: the latest is its current state, in `control.ctl_loads__current`.
 _Avoid_: Upload
@@ -133,8 +137,8 @@ The columns bronze adds to every row of every dataset, which the source never se
 _Avoid_: Generated columns, system columns (Postgres terms for something else), audit columns, load columns
 
 **Refused**:
-What happens to a delivery that fails a data test: none of it reaches silver, the user is told each failing row, and it is fixed where it came from. One bad row refuses the whole delivery. Bronze keeps it, as the record of what arrived. A delivery ingest cannot take (a name that is not a file in the dataset's landing volume or a walk's table, content sent before, a file not parsable, columns that do not match bronze) is refused before bronze, state `refused_at_ingest`: it has a `load_id` and the reason, and no rows (`control.ctl_failures__ingest`).
+What happens to a delivery that fails a data test: none of it reaches silver, and it is fixed where it came from. A web app's draft was checked first, so its refusal is a bug for the engineer, and its user is told only that it did not go through. One bad row refuses the whole delivery. Bronze keeps it, as the record of what arrived. A delivery ingest cannot take (a name that is not a file in the dataset's landing volume or a walk's table, content sent before, a file not parsable, columns that do not match bronze) is refused before bronze, state `refused_at_ingest`: it has a `load_id` and no rows, the reason in the `ingest` task's log.
 _Avoid_: Rejected, flagged
 
 **File failure**:
-A failure of the delivery as a whole, such as too few rows, with no line to point at (`control.ctl_failures__load`).
+A failure of the delivery as a whole, such as too few rows, with no line to point at: a test that returns no `row_id`. In a check, it shows above the draft.

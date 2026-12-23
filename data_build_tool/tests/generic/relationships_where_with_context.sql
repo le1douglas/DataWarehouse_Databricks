@@ -1,6 +1,6 @@
 {#
     elementary's relationships_with_context, with a condition on the parent, such as a flowering room in ref_rooms
-    - returns the whole failing row, so its row_id reaches elementary's tables
+    - returns the whole failing row, so its row_id names the row
     - dbt_utils.relationships_where has the condition, but returns only the value
 #}
 {% test relationships_where_with_context(model, column_name, to, field, to_condition) %}

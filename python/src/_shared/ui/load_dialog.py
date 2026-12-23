@@ -1,6 +1,6 @@
 """The load dialog of a page that submits a draft: over the page from the click on Submit, while Databricks is asked
-for the draft's latest load, the question whether to overwrite, then each step of the load as it goes, and, when the
-load is published, its end."""
+for the draft's latest load and checks the draft, the question whether to overwrite, then each step of the load as it
+goes, and, when the load is published, its end."""
 
 import asyncio
 from collections.abc import Callable
@@ -23,12 +23,12 @@ class LoadDialog(ui.dialog):
 
     - persistent: Escape and a click outside do not close it, so nothing is edited or submitted while it is open
     - one for the page, opened again each time, with what is submitted in words, such as morning of 21 December 2026
-    - first a spinner while Databricks is asked (show_checking), then the question with Cancel and its two answers
-      (ask). Submit stopped, by Cancel or an error: closed by the page
+    - first a spinner while Databricks is asked, with what it waits for (show_checking), then the question with Cancel
+      and its two answers (ask). Submit stopped, by Cancel, a failed check or an error: closed by the page
     - the steps given by the page's SubmitFlow at each look at the run, drawn again only when they changed
     - a load not published: closed by the page, which shows why
-    - a published one: stays open with Upload successful, its replaced rows when there are any, and Done (on_done):
-      the page's, through the SubmitFlow (submit_flow.py)
+    - a published one: stays open with Upload successful and Done (on_done): the page's, through the SubmitFlow
+      (submit_flow.py)
     """
 
     def __init__(self, on_done: Callable[[], None]) -> None:
@@ -42,7 +42,7 @@ class LoadDialog(ui.dialog):
             self._message = ui.label().classes("text-lg")
             with ui.row().classes("items-center no-wrap") as self._checking_box:
                 ui.spinner(size="1.5em")
-                ui.label("Checking the latest submission")
+                self._checking = ui.label()
             with ui.column().classes("w-full") as self._question_box:
                 self._question = ui.label()
                 self._note = ui.label().classes("text-caption text-grey-7")
@@ -54,13 +54,14 @@ class LoadDialog(ui.dialog):
             self._draw_steps()
             with ui.column().classes("w-full") as self._published_box:
                 ui.label("Upload successful")
-                self._published_description = ui.label()
                 with ui.row().classes("w-full justify-end"):
                     ui.button("Done", icon="done", on_click=on_done).props("autofocus")
 
-    def show_checking(self, submitted: str) -> None:
-        """Opens with what is submitted and a spinner, while Submit asks Databricks, before any step of a load."""
+    def show_checking(self, submitted: str, activity: str) -> None:
+        """Opens, or stays open, with what is submitted and a spinner beside activity, what Submit waits for, such as
+        the draft's check, before any step of a load."""
         self._show_submitted(submitted)
+        self._checking.set_text(activity)
         self._checking_box.set_visibility(True)
         self._wait_note.set_visibility(False)
         self.show_steps(())
@@ -99,12 +100,10 @@ class LoadDialog(ui.dialog):
         self._steps = steps
         self._draw_steps.refresh()
 
-    def show_published(self, description: str) -> None:
-        """The load's end, when published: its state in words, as the pipeline wrote it, such as how many rows it
-        replaced, and Done. Its last steps given before (show_steps)."""
+    def show_published(self) -> None:
+        """The load's end, when published, and Done. Its last steps given before (show_steps)."""
         self._message.set_text(f"Submitted {self._submitted}")
         self._wait_note.set_visibility(False)
-        self._published_description.set_text(description)
         self._published_box.set_visibility(True)
 
     def _show_submitted(self, submitted: str) -> None:
