@@ -7,8 +7,8 @@
 -- - {webapps_principal}: the application id of the app's service principal, its role's name, filled in by the script
 create schema if not exists webapps;
 
--- the settings a person changes while the app runs (python/src/_shared/persistent_setting.py), and each walk's last
--- run, <dataset>.<walk>.last_run_id (python/src/_shared/core/database/walk_rows.py)
+-- the settings a person changes while the app runs (python/src/_shared/persistent_setting.py), and the day of each
+-- walk's last Submit, <dataset>.<walk>.last_submitted_on (python/src/_shared/core/database/walk_rows.py)
 create table if not exists webapps.settings (
     key text primary key,
     value jsonb not null,
@@ -25,8 +25,8 @@ grant select, insert, update, delete on all tables in schema webapps to {webapps
 --   owner's, databricks/README.md): ingest_lakebase copies a walk's rows into brnz_<dataset>
 -- - record_index: the row's place in the draft, 0 for the first, the key. not sent to bronze: the web app checks the
 --   draft at Submit and places a failure on its row by it (python/src/_shared/core/warehouse/draft_check.py)
--- - nothing of the walk's own: a load sends every column, as a file's (ingest_lakebase). the walk's last run is kept
---   in webapps.settings
+-- - nothing of the walk's own: a load sends every column, as a file's (ingest_lakebase). the day of the walk's last
+--   Submit is kept in webapps.settings
 -- - then brnz_<dataset>'s columns in its order, reading_status first: create_tables.sql. a column added to bronze is
 --   added here too, by an alter table, in the same place
 -- - every column text, as in bronze: a type would help only the app's checks, and nothing in the warehouse relies on

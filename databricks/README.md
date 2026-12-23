@@ -100,14 +100,11 @@ GRANT USE CATALOG, USE SCHEMA, SELECT ON CATALOG webapps_prod TO `aa8818db-1d3c-
 SHOW TABLES IN webapps_prod.webapps;
 ```
 
-The web apps read it too: at Submit, a draft's check reads the draft's table through it, on the SQL warehouse, as the app's own service principal (`docs/WEBAPPS_AND_WAREHOUSE.md`). The pipeline's service principal has no `MANAGE` on the catalog, so `grant_webapps` cannot grant it: the owner does, once per environment, to the app's service principal, its application id (`databricks apps get webapps-dev`, `service_principal_client_id`). An app made again has a new one, which needs the grant again:
+The web apps do not read it: at Submit, a draft's check sends the draft's rows with its statement (`docs/WEBAPPS_AND_WAREHOUSE.md`, step 9), so the app's own service principal needs no grant on it. The one given to `webapps-dev`'s before can go, by the owner, who gave it:
 
 ```sql
 -- dev: webapps-dev's service principal
-GRANT USE CATALOG, USE SCHEMA, SELECT ON CATALOG webapps_dev TO `c182f5d0-1a2b-4f08-8716-6fde68cd55da`;
-
--- prod: webapps-prod's, before the release that checks a draft at Submit
-GRANT USE CATALOG, USE SCHEMA, SELECT ON CATALOG webapps_prod TO `<webapps-prod's service_principal_client_id>`;
+REVOKE USE CATALOG, USE SCHEMA, SELECT ON CATALOG webapps_dev FROM `c182f5d0-1a2b-4f08-8716-6fde68cd55da`;
 ```
 
 `SHOW TABLES` lists `settings`, and `drafts` in a prod still on a release before the walks' tables; the walks' own schemas, such as `journal_entries`, come with the `setup_warehouse` of the release that makes them.

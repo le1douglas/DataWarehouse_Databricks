@@ -202,9 +202,8 @@ Steps 2, 3 and 5 for `stg_journal_entries`: its tests checked for `row_id`, its 
   - **The one try in `dev`:** deployed, `setup_warehouse`, the app run again; a morning walk with one bad value stopped at Submit, no run started, then corrected and submitted: run 993568607448861 `published`, its 40 rows in `slvr_journal_entries`.
 - **Open:**
   - The row count's `40` is written in the yml, where GroSens' is read from `ref_rooms`. A load does not say its walk (morning or afternoon), so the rooms cannot be counted for it: a change of `seed_rooms.csv` would fail every journal entries Submit as a whole until the yml follows.
-  - The check takes 12 to 18 s: each test reads the draft through Unity Catalog on its own.
+  - The check takes 12 to 18 s: each test reads the draft through Unity Catalog on its own. Step 9.
   - Prod's first deploy of this branch deletes the volume `staging_lineage`, which has `prevent_destroy`: whether that is refused, the docs do not say.
-  - The owner grants the web apps' service principal `SELECT` on `webapps_prod` before the prod release (`databricks/README.md`).
   - The shared web app code says `walk` where it means a draft (`walk_rows.py`, CLAUDE.md's "A draft is a walk"): Walk is journal entries' term (`docs/GLOSSARY.md`), a cleanup of its own.
 
 ### Step 7: the docs
@@ -212,3 +211,26 @@ Steps 2, 3 and 5 for `stg_journal_entries`: its tests checked for `row_id`, its 
 As each step lands, CLAUDE.md, `CODING_STANDARDS.md` (Web apps; Drafts and the web apps' database), `ADDING_A_DATASET.md` (a web app's dataset) and `docs/datasets/GROSENS_READINGS.md`, then the journal entries' doc.
 
 - **Done (2026-12-23).** Each step's docs landed with it. For journal entries: `CODING_STANDARDS.md` (a message names no file, staging's first select `select_staging_input`), `ADDING_A_DATASET.md` (the messages, a rule on the model shows on no cell, phase 3's gate as the check works), `GROSENS_READINGS.md`'s messages. CLAUDE.md needed nothing more. Journal entries has no doc of its own (`docs/datasets/JOURNAL_ENTRIES.md`), so none was updated.
+
+### Step 8: the user sees only the check (owner, 2026-12-23)
+
+The user's part ends when the check passes and the load has started: the load loop is the engineer's alone. The web apps no longer follow a load.
+
+- **Goes:** the load dialog's steps, spinner and Done after the start (`load_dialog.py`), `load_step.py`, the polling of the run and the read of the last run as a page opens (`submit_flow.py`), the "did not go through" report, Submit disabled until that read (`on_latest_run_read`), the run read and its end (`load_dataset.get_run`, `is_published`, `databricks_api.get_job_run`, `JobRun`) and the walk page's `is_loading`. The web apps call the Jobs API only to start a run.
+- **Stays:** a dialog from the click on Submit to the start: a spinner while the draft is checked, the overwrite question, then "Submitted" and Done, the page's (`submit_dialog.py`).
+- **No lock (owner, 2026-12-23, the risk accepted):** the walk can be edited while its load runs. An edit made before `ingest` copies the table goes into bronze unchecked by Submit's check: `audit` judges it all the same, so bad data still never reaches silver, and the load is refused unseen by the user. An edit after the copy waits for the next Submit, a correction. A second Submit while a run is queued starts another run, refused at ingest as loaded before when nothing changed.
+- **When a walk starts new:** the day of its last Submit whose load started, in the data's timezone, `<dataset>.<walk>.last_submitted_on` in `webapps.settings`, in place of `last_run_id`. A walk starts new once that day is before today; one never sent goes on. Nothing of it is read from Databricks. No conversion of the old `last_run_id`: dev is reset (`reset_database`), and a walk without the day goes on as never sent.
+- **A refused load is noticed by the engineer** in `load_dataset`'s runs: no notification (owner, 2026-12-23).
+- **Open:** Submit could pass `ingest` the hash of the rows it checked, so that `ingest` refuses a draft changed since: it already hashes the draft's rows in `record_index` order. Not built: the web app and `ingest` would have to hash the same way.
+- **The one try in `dev`:** deployed, `reset_database` (which runs `setup_warehouse`), the app run again; a walk submitted, the dialog ends at "Submitted" once the check passes, and the run published in Databricks.
+
+### Step 9: the draft's rows sent with the check (owner, 2026-12-23)
+
+The check took 12 to 18 s: each of a dataset's tests inlines staging, and each read the draft's table from Lakebase through Unity Catalog on its own, 21 reads for journal entries.
+
+- **Measured in `dev` (2026-12-23), the warehouse awake:** journal entries' check through Unity Catalog 12.6 to 13.9 s; the same tests on the draft's 40 rows given inline 1.5 to 5.8 s, GroSens' 0.9 to 4.2 s. A warehouse that has stopped adds about 6 s.
+- **The input:** with the var `draft`, staging reads `inline(from_json(:draft, 'array<struct<…>>'))`, the draft's rows as a JSON array, each value text (`select_staging_input`). Its fields are `record_index`, then bronze's columns but `row_id` and `load_id`, read from bronze's table as `setup_warehouse` compiles the checks, after `create_tables`: no list.
+- **The web apps** send the rows they read (`draft_check.make_draft_parameter`): the check judges what the page holds, and the app's service principal reads no table of `webapps_<catalog>`, so it needs no grant there. The one given in `dev` is the owner's to revoke (`databricks/README.md`); prod's is no longer needed before the release. `ingest` still reads the walk's table through Unity Catalog.
+- **The lineage stays a compile of its own:** dbt's static analysis cannot read a named parameter, `from_json(:draft, …)` included (`FrontendNotImplemented`, probed 2026-12-23).
+- **Open:** the warehouse's start, when it has stopped, about 6 s: the review page could wake it as it opens, a query of its own, some quota per walk.
+- **The one try in `dev`:** with step 8's.

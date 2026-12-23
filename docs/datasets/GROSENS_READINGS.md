@@ -138,27 +138,25 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 ### The day's draft
 
 - The table `grosens_readings.grosens` in the web apps' database, one row per room side, the shared `Draft` (`_shared/core/draft.py`): `record_index`, then bronze's columns. It outlives a refresh and a restart. One tab at a time (`docs/CODING_STANDARDS.md`, One tab per draft).
-- Made new with 2 rows per flowering room, `in_progress`, their values empty: when it has no rows, and as the page opens, once its last load has ended and started before today. Never submitted, such as left past midnight: kept, and its next Submit is that day's.
-- Submit leaves the rows as they were sent: after a load, published or refused, the grid shows them, with what is typed since.
+- Made new with 2 rows per flowering room, `in_progress`, their values empty: when it has no rows, and as the page opens, once its last Submit was before today. Never submitted, such as left past midnight: kept, and its next Submit is that day's.
+- Submit leaves the rows as they were sent: after Submit the grid shows them, with what is typed since.
 - A line of the grid is a row, its grid row id its `record_index`, which the grid does not show.
 
 ### Submit
 
 - Takes the moment once: every row's `date_time`.
-- Asks Databricks for the walk's last run: one that has not ended is followed, nothing started.
 - Makes the draft ready (`prepare_for_submit(moment)`): every row `measured` or `skipped` from its values, `date_time` the moment on every row, every value left empty `n.a`, all rows written in one transaction.
 - Checks the draft with `stg_grosens_readings`' own tests (`_shared/core/warehouse/draft_check.py`), seconds: a failure shows on its row and cells, or above the grid for the draft as a whole, and nothing is sent. Not checked, such as Databricks not reached: nothing is sent, try again later.
 - Asks whether to overwrite only when a room side of the day is in silver already (`warn_overwritten_rows`), with how many and which days: Cancel, Don't overwrite (nothing sent), Overwrite.
 - Starts the job `load_dataset` with `{dataset: grosens_readings, source: lakebase, source_name: grosens, allow_overwrite}`. A failed start keeps the rows as they were made ready, and says why.
-- What Submit does is the shared `SubmitFlow` (`_shared/ui/submit_flow.py`), the same for every web app. The load in the load dialog, read from Databricks by the page every second until it ends. A page that opens reads the walk's last load: running, it follows it; not published, it says so.
-- Published: the dialog says so, and Done closes it.
-- Not published, after a check that passed: rare, a bug. The page says it did not go through; the engineer reads the run's logs.
+- What Submit does is the shared `SubmitFlow` (`_shared/ui/submit_flow.py`), the same for every web app. Once the load has started, the dialog says Submitted, and Done closes it: the page never reads the load.
+- Not published, after a check that passed: rare, a bug. The user is not told; the engineer sees it in `load_dataset`'s runs and reads their logs.
 
 ### Code
 
 - `grosens_readings/core/`: the day's draft, `grosens_readings_draft.py` (`DATASET`, the keys, the rules of Submit), its row class, `grosens_reading.py`; its submission is the shared `submission.py`. No UI, so tested without a browser.
 - `grosens_readings/pages/home/`: the page, `home_page.py`, the shared submit page (`_shared/ui/submit_page.py`) with what a cell takes, `read_cell_input`: a number, its `,` made `.` (`core/decimal_input.py`).
-- Shared with journal entries: in `_shared/core/`, `draft.py` and `database/walk_rows.py` (the walk's table), in `_shared/core/warehouse/`, `submission.py` and `load_dataset.py` (the calls to Databricks, through `databricks_api.py`), and in `_shared/ui/` the submit flow with its load dialog and report box, and the failure tooltip.
+- Shared with journal entries: in `_shared/core/`, `draft.py` and `database/walk_rows.py` (the walk's table), in `_shared/core/warehouse/`, `submission.py` and `load_dataset.py` (the calls to Databricks, through `databricks_api.py`), and in `_shared/ui/` the submit flow with its submit dialog and report box, and the failure tooltip.
 - The walk's columns are `GrosensReading`'s fields, in bronze's order (`Draft.get_columns`), its table's in `create_webapps_tables.sql`: columns that drift from bronze are refused by the load, at ingest.
 
 ## The output

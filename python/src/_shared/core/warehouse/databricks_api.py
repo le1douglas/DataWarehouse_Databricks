@@ -1,5 +1,5 @@
-"""Databricks' REST APIs, through its SDK: a query on the SQL warehouse (the Statement Execution API), a job's runs
-started and looked at (the Jobs API), a file of a volume read (the Files API), and the login of the web apps' own
+"""Databricks' REST APIs, through its SDK: a query on the SQL warehouse (the Statement Execution API), a job's run
+started (the Jobs API), a file of a volume read (the Files API), and the login of the web apps' own
 database (the Postgres API). The one client of the web apps (rooms.py, load_dataset.py, draft_checks.py,
 draft_check.py, core/database/lakebase.py).
 
@@ -8,20 +8,17 @@ draft_check.py, core/database/lakebase.py).
 - the SDK signs in with the service principal of the environment's DATABRICKS_* variables, renews its token, and tries
   a call again when it is throttled (429), unavailable or not reached, for RETRY_TIMEOUT seconds
 - DatabricksApiError from every call: whatever went wrong, in one error
-- what a run's end means is the caller's: a failed run is a state like any other, never raised here
 """
 
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from functools import cache
 
 import requests
 from databricks.sdk import WorkspaceClient
 from databricks.sdk.config import Config
-from databricks.sdk.service import jobs
 from databricks.sdk.service.sql import ExecuteStatementRequestOnWaitTimeout, StatementParameterListItem, StatementState
 
 from _shared.settings import CATALOG, SQL_WAREHOUSE_ID
@@ -34,26 +31,6 @@ QUERY_TIMEOUT = 50
 
 class DatabricksApiError(RuntimeError):
     """Databricks could not be reached, or refused or failed the call: its message says why."""
-
-
-@dataclass(frozen=True)
-class JobRun:
-    """A run of a job as Databricks last said.
-
-    - state: QUEUED, PENDING, RUNNING, TERMINATING or TERMINATED, such as a run that waits for its turn, QUEUED
-    - task_states: each task's result once it has ended, such as SUCCESS, FAILED or UPSTREAM_FAILED, and before it the
-      state it is in, such as BLOCKED or RUNNING
-    - start_time: when it was started, queued included, in UTC
-    """
-
-    run_id: int
-    state: str
-    task_states: dict[str, str]
-    start_time: datetime
-
-    def has_ended(self) -> bool:
-        """Whether it has ended, whatever its result."""
-        return self.state == jobs.RunLifecycleStateV2State.TERMINATED.value
 
 
 @dataclass(frozen=True)
@@ -79,22 +56,6 @@ def start_job(name: str, parameters: dict[str, str]) -> int:
         except requests.Timeout:
             started = client.jobs.run_now(job_id, job_parameters=parameters, idempotency_token=token)
         return started.response.run_id
-
-
-def get_job_run(run_id: int) -> JobRun:
-    """The run as it stands."""
-    with _raising_one_error():
-        run = _get_client().jobs.get_run(run_id)
-    # a task tried again has an entry per try: the last one is the task's
-    tasks = {task.task_key: task for task in sorted(run.tasks or [], key=lambda task: task.attempt_number or 0)}
-    return JobRun(
-        run_id=run_id,
-        state=run.status.state.value,
-        task_states={
-            key: (task.state.result_state or task.state.life_cycle_state).value for key, task in tasks.items()
-        },
-        start_time=datetime.fromtimestamp((run.start_time or 0) / 1000, UTC),
-    )
 
 
 def query(statement: str, layer: str | None, parameters: dict[str, str] | None = None) -> list[dict[str, str | None]]:

@@ -20,7 +20,7 @@ the page (ui/pen_link.py).
 from nicegui import events, ui
 
 from _shared.core import clock
-from _shared.core.warehouse.submission import is_loading, open_draft
+from _shared.core.warehouse.submission import open_draft
 from _shared.ui.confirm_dialog import ConfirmDialog
 from _shared.ui.page_layout import fill_screen_height
 from _shared.ui.status_bar import StatusBar
@@ -48,20 +48,15 @@ SKIP_KEY = "s"
 
 @ui.page(page_urls.WALK)
 async def draw_walk_page(name: str) -> None:
-    """The walk of the name, such as morning. Another name goes back to the app's start, a walk whose submission
-    loads to its review page, as the page opens: Databricks asked once. A load started while the page is open, such as
-    from another tab, is seen on a reload."""
+    """The walk of the name, such as morning. Another name goes back to the app's start. A walk submitted today opens
+    as it was sent, and a Submit again is a correction, its load running or not."""
     if name not in WALKS:
         ui.navigate.to(page_urls.HOME)
         return
     today = clock.today()
-    # kept after a Submit, new once its run has ended and started before today
+    # kept after a Submit, new once its last Submit was before today
     draft = JournalEntryDraft(name)
-    await open_draft(draft, today)
-    # its review page shows the load until it ends: the draft is not changed while it is loaded
-    if await is_loading(draft):
-        ui.navigate.to(page_urls.get_walk_review_url(name))
-        return
+    open_draft(draft, today)
     # local to the page. one visitor at a time works on the draft
     WalkPage(name, Walk(draft))
 

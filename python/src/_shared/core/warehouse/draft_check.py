@@ -4,8 +4,8 @@ passes is loaded; the load judges it again with the same rules.
 
 - one statement: each test's compiled sql as it is, each row it returns as one json value, beside the test's place,
   all of them joined with union all. the same shape for every test, whatever it selects
-- the draft's table named by the parameter :draft: the warehouse reads it through unity catalog, in the web apps'
-  catalog
+- the draft's rows as the page reads them, given as the parameter :draft, json (make_draft_parameter): the warehouse
+  reads no table of the web apps, and the check judges the rows the page holds
 - each row a test returns that carries a row_id of the draft, its record_index: a failure of that row, on the cells
   its columns come from (FailuresFeedbackRow). any other row, such as a row count's: a failure of the draft as a whole
 - the rows warn_overwritten_rows returns are not failures: the rows the load would replace in silver, whose question
@@ -66,19 +66,26 @@ class DraftCheck:
 
 
 async def check_draft(draft: Draft) -> DraftCheck:
-    """The draft as it is in the web apps' database, judged by its dataset's tests, in a thread each, as the
-    client blocks.
+    """The draft as it is in the web apps' database, judged by its dataset's tests, its rows read once and sent with
+    the statement, the calls to Databricks in a thread each, as the client blocks.
 
     - DraftCheckError: it could not be checked
     """
     try:
         checks = await asyncio.to_thread(draft_checks.get_checks, draft.DATASET)
-        rows = await asyncio.to_thread(databricks_api.query, make_statement(checks), None, {"draft": draft.name})
         # a row's place in the draft is its record_index (Draft.read_rows)
         draft_rows = {index: asdict(row) for index, row in enumerate(draft.read_rows())}
+        parameters = {"draft": make_draft_parameter(draft_rows)}
+        rows = await asyncio.to_thread(databricks_api.query, make_statement(checks), None, parameters)
     except (DatabricksApiError, DraftChecksError, DatabaseError) as error:
         raise DraftCheckError(str(error)) from error
     return read_check(checks, rows, draft_rows)
+
+
+def make_draft_parameter(draft_rows: dict[int, dict[str, str]]) -> str:
+    """The draft's rows as staging reads them with the var draft (data_build_tool/macros/select_staging_input.sql): a
+    json array, each row its record_index, as text, then its columns, every value text."""
+    return json.dumps([{"record_index": str(index)} | row for index, row in draft_rows.items()])
 
 
 def make_statement(checks: DraftChecks) -> str:

@@ -4,15 +4,16 @@ dataset, such as journal_entries.morning, one row per position (draft.py). Every
 
 - a row: record_index, its place, 0 for the first, then its values, every one text, the bronze table's columns. the
   table is what a load sends, nothing of the walk's own
-- the walk's last run: its id in webapps.settings, a key per walk (saved_settings.py), saved by Submit once the run has
-  started, deleted as the walk starts again (start), in the same transaction as its new rows: new rows never meet an
-  old run
+- the day of the walk's last Submit: in webapps.settings, a key per walk (saved_settings.py), saved by Submit once its
+  load has started, deleted as the walk starts again (start), in the same transaction as its new rows: new rows never
+  meet an old Submit
 - the tables are made by the job setup_warehouse (databricks/src/setup_warehouse/create_webapps_tables/): a server only
   reads and writes rows, and never deletes one but to start the walk again (start)
 - a load reads a walk's table itself, through Unity Catalog (databricks/src/load_dataset/ingest/ingest_lakebase.py)
 """
 
 from collections.abc import Iterable
+from datetime import date
 
 from psycopg import sql
 
@@ -27,14 +28,15 @@ def has_rows(dataset: str, walk: str) -> bool:
     return bool(lakebase.execute(sql.SQL("select 1 from {} limit 1").format(_table(dataset, walk))))
 
 
-def read_last_run_id(dataset: str, walk: str) -> int | None:
-    """The id of the walk's last run, started by Submit. None when it was not sent since it started."""
-    return saved_settings.read(_get_last_run_key(dataset, walk), None)
+def read_last_submitted_on(dataset: str, walk: str) -> date | None:
+    """The day of the walk's last Submit whose load started. None when it was not sent since it started."""
+    day = saved_settings.read(_get_last_submitted_key(dataset, walk), None)
+    return None if day is None else date.fromisoformat(day)
 
 
-def write_last_run_id(dataset: str, walk: str, run_id: int) -> None:
-    """Saves the id of the run Submit has just started, in place of the one before."""
-    saved_settings.write(_get_last_run_key(dataset, walk), run_id)
+def write_last_submitted_on(dataset: str, walk: str, day: date) -> None:
+    """Saves the day of the Submit whose load has just started, in place of the one before, as ISO text."""
+    saved_settings.write(_get_last_submitted_key(dataset, walk), day.isoformat())
 
 
 def read(dataset: str, walk: str, columns: Iterable[str]) -> list[dict[str, str]]:
@@ -47,12 +49,12 @@ def read(dataset: str, walk: str, columns: Iterable[str]) -> list[dict[str, str]
 
 
 def start(dataset: str, walk: str, rows: list[dict[str, str]]) -> None:
-    """The walk started again with the rows, in their order, in place of every row it had, its last run forgotten, in
-    one transaction. Two pages starting it at once: the last one's rows stay, the same rows."""
+    """The walk started again with the rows, in their order, in place of every row it had, its last Submit forgotten,
+    in one transaction. Two pages starting it at once: the last one's rows stay, the same rows."""
     table = _table(dataset, walk)
     statements: list[tuple[lakebase.Statement, tuple]] = [
         (sql.SQL("delete from {}").format(table), ()),
-        saved_settings.make_delete(_get_last_run_key(dataset, walk)),
+        saved_settings.make_delete(_get_last_submitted_key(dataset, walk)),
     ]
     for index, row in enumerate(rows):
         values = {RECORD_INDEX: str(index)} | row
@@ -84,9 +86,10 @@ def _table(dataset: str, walk: str) -> sql.Composable:
     return sql.Identifier(dataset, walk)
 
 
-def _get_last_run_key(dataset: str, walk: str) -> str:
-    # the walk's key in webapps.settings, such as journal_entries.morning.last_run_id: unique, as a walk's table is
-    return f"{dataset}.{walk}.last_run_id"
+def _get_last_submitted_key(dataset: str, walk: str) -> str:
+    # the walk's key in webapps.settings, such as journal_entries.morning.last_submitted_on: unique, as a walk's
+    # table is
+    return f"{dataset}.{walk}.last_submitted_on"
 
 
 def _assign(values: dict[str, str]) -> sql.Composable:

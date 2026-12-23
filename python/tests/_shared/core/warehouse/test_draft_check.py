@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from _shared.core.warehouse.draft_check import DraftCheckError, make_statement, read_check
+from _shared.core.warehouse.draft_check import DraftCheckError, make_draft_parameter, make_statement, read_check
 from _shared.core.warehouse.draft_checks import DraftChecksError, read_checks
 
 STAGING_ID = "model.data_build_tool.stg_readings"
@@ -91,6 +91,11 @@ def test_make_statement_wraps_every_test_as_json():
     statement = make_statement(read_checks(MANIFEST, LINEAGE, "readings"))
     assert statement.count("union all") == 4
     assert "map('ignoreNullFields', 'false')" in statement
+
+
+def test_make_draft_parameter_gives_each_row_its_record_index_as_text():
+    rows = json.loads(make_draft_parameter({0: {"room": "1.30", "ph": ""}, 1: {"room": "1.29", "ph": "5.8"}}))
+    assert rows == [{"record_index": "0", "room": "1.30", "ph": ""}, {"record_index": "1", "room": "1.29", "ph": "5.8"}]
 
 
 def test_read_check_places_a_failure_on_its_row_and_cells():

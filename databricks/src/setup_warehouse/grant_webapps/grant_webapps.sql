@@ -4,8 +4,8 @@
 --   such as slvr_<dataset> for the rows it would replace. the schema, not a list: a new dataset needs nothing here
 -- - read volume on webapps_tests: the checks' manifest and staging's lineage, which the web apps read as they start
 --   (resources/setup_warehouse.job.yml)
--- - not the web apps' catalog webapps_<catalog>, which a check reads the draft from: the owner's, granted by the owner
---   (databricks/README.md), as the pipeline's service principal has no manage on it
+-- - not the web apps' catalog webapps_<catalog>: a check reads no table of it, the draft's rows come with its statement
+--   (data_build_tool/macros/select_staging_input.sql)
 -- - all of it here, none in the app's resources (databricks/resources/webapps.app.yml)
 -- - no landing volume: a web app's Submit writes no file, its load reads the draft's table in the web apps' database
 -- - the grant on the catalog needs manage on it, which the pipeline's service principal has (databricks/README.md)

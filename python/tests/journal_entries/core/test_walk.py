@@ -32,7 +32,7 @@ def test_confirm_is_allowed_once_the_ml_and_every_live_value_are_there(walk):
 def test_what_the_buttons_ask_all_the_time_never_reads_the_database(walk, monkeypatch):
     measure(walk)
     monkeypatch.setattr(walk_rows.lakebase, "execute", lambda *_: pytest.fail("the database was read"))
-    for name in ("has_rows", "read_last_run_id", "read", "write"):
+    for name in ("has_rows", "read_last_submitted_on", "read", "write"):
         monkeypatch.setattr(walk_rows, name, lambda *_: pytest.fail("the database was read"))
     assert walk.is_confirm_allowed()
     assert walk.has_room(1) and not walk.has_room(-1)

@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import ClassVar
 
 import pytest
@@ -64,12 +64,12 @@ def test_a_draft_keeps_its_rows(draft, walks):
     assert draft.read_row(("1.1",)).ph == "5.8"
 
 
-def test_start_replaces_every_row_and_forgets_the_last_run(draft, walks):
+def test_start_replaces_every_row_and_forgets_the_last_submit(draft, walks):
     set_ph(draft, "1.2", "5.8")
-    draft.write_last_run_id(7)
+    draft.write_last_submitted_on(date(2026, 12, 21))
     draft.start()
     assert walks.tables["readings", "morning"] == NEW
-    assert draft.read_last_run_id() is None
+    assert draft.read_last_submitted_on() is None
 
 
 def test_a_written_row_is_read_back_by_another_page(draft):
