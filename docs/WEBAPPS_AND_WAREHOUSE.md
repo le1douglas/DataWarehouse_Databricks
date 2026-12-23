@@ -35,6 +35,20 @@ flowchart LR
 
 - **The warehouse owns the rules.** They are written once, in the warehouse, and judge both a draft and a load.
 - **The web apps own the drafts and the conversation with the user.** They ask for a judgement and show it. They hold no rules of their own.
+This gives two loops that share only the rules. The feedback loop advises the user before anything is sent. The load loop decides what reaches silver. They run separately, so neither waits for the other, but they judge with the same rules, so a draft that passes at Submit passes its load.
+
+```mermaid
+flowchart LR
+    subgraph F["Feedback loop: advises"]
+        D["Draft"] --> J1["judge"] --> U["failures to the user"]
+    end
+    subgraph L["Load loop: decides"]
+        S["Sent delivery"] --> J2["judge"] --> P["publish or refuse"]
+    end
+    R["The rules<br/>staging + tests"] -.-> J1
+    R -.-> J2
+```
+
 - **The warehouse does not care who asks.** It treats a web app as one source among others. What it receives has already passed, so a refused load means a bug or a race, not something a user should fix.
 
 ## Submit, step by step
@@ -70,21 +84,29 @@ sequenceDiagram
 
 ## Sources we don't own
 
-An API has no app in front of it and nobody to correct it. The same warehouse and the same rules apply, with two differences: a failed rule flags the record instead of refusing the delivery, and a fix to our own code is replayed on what bronze already holds, instead of waiting for a new delivery.
+An API has no app in front of it and nobody to correct it, and it never sends a corrected delivery. The same warehouse and the same rules apply. What changes is what happens when a rule fails. There are three options, chosen per dataset.
+
+| On a failed rule | Silver is | The cost |
+|---|---|---|
+| **Refuse** the delivery | clean and complete, but late | nothing new arrives until our code is fixed; a bad record sent again in every delivery stops the dataset |
+| **Quarantine** the record | clean but incomplete | totals in gold silently miss the records set aside |
+| **Keep and flag** the record | complete, holding bad records | protects only readers who respect the flag, so gold must use it; a warning reaches us, not them |
+
+**Probable choice: refuse, as for the sources we own.** It keeps our principle that bad data never reaches silver. Nothing is lost, because bronze keeps the delivery as it arrived. The one difference from a source we own is who fixes it: we do, in our own code, and then judge again what bronze already holds, instead of waiting for a new delivery that will never come.
 
 ```mermaid
 flowchart LR
     A["API"] --> B["Bronze, as it arrived"] --> R["The rules"]
     R -- "passes" --> S["Silver"]
-    R -- "fails" --> Q["Flagged, the engineer alerted"]
-    Q -. "fix our code, replay from bronze" .-> R
+    R -- "fails" --> X["Refused, the engineer alerted"]
+    X -. "fix our code, judge bronze again" .-> R
 ```
 
-Whether a failure refuses or flags becomes a choice per dataset: refuse for the sources we own, flag for the ones we don't.
+Quarantine or flagging pays off only for a dataset where being late costs more than being incomplete or unreliable.
 
-## Open questions
+## Settled (owner, 2026-12-23)
 
-- Does a load from a web app still refuse when it fails, or only alert? It should rarely fail, since its draft was judged at Submit.
-- Elementary existed to carry failures back to the user. Does anything still need it?
-- Every Submit wakes the warehouse. A few walks a day fit Free Edition's quota; more would not.
-- Do files put in the volume by hand stay as they are (refused, fixed at the source)? They have no app in front of them.
+- **A web app's load still refuses when it fails.** After the check at Submit a failure is rare, and it means a structural mistake for the engineer to address. Refusing keeps it out of silver and gold. The user is told only that the load did not go through.
+- **Elementary has no use left.** It stays installed but idle, its models and uploads off, in case a dataset ever chooses to flag and needs warnings and monitoring, its intended use.
+- **Every Submit wakes the warehouse.** A few walks a day fit Free Edition's quota.
+- **Files put in the volume by hand get no check before the load.** Only the engineer puts them there, while debugging or experimenting. A refused file is diagnosed from the load's log, which names the failing tests and how many rows failed each. Nothing extra is kept in the warehouse for it, as it is rarely needed. The file is fixed and put there again.
