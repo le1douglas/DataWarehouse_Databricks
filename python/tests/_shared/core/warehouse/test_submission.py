@@ -1,6 +1,6 @@
 import asyncio
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import ClassVar
 
 import pytest
@@ -11,8 +11,10 @@ from _shared.core.warehouse.databricks_api import DatabricksApiError, JobRun
 from _shared.core.work_in_progress_row import WorkInProgressRow
 
 TODAY = date(2026, 12, 21)
-ENDED = JobRun(run_id=1, state="TERMINATED", task_states={})
-RUNNING = JobRun(run_id=2, state="RUNNING", task_states={})
+# a run started yesterday evening, in the data's timezone: 2026-12-20 23:30 in Amsterdam
+YESTERDAY_EVENING = datetime(2026, 12, 20, 22, 30, tzinfo=UTC)
+# a run started early today, in the data's timezone, though still yesterday in UTC: 2026-12-21 00:30 in Amsterdam
+EARLY_TODAY = datetime(2026, 12, 20, 23, 30, tzinfo=UTC)
 
 
 @dataclass
@@ -31,55 +33,77 @@ class ReadingsDraft(Draft[Reading]):
         return [("1.1",)]
 
 
-def _with_rows_of(walks, day: str) -> ReadingsDraft:
-    walks.start("readings", "morning", day, [{"reading_status": "measured", "date_time": "", "room": "1.1", "ph": "6"}])
-    return ReadingsDraft("morning", TODAY)
+def _with_rows(walks, last_run_id: int | None = None) -> ReadingsDraft:
+    walks.start("readings", "morning", [{"reading_status": "measured", "date_time": "", "room": "1.1", "ph": "6"}])
+    if last_run_id is not None:
+        walks.write_last_run_id("readings", "morning", last_run_id)
+    return ReadingsDraft("morning")
 
 
 def _answer_runs(monkeypatch, run_or_error) -> list:
     asked = []
 
-    async def find_latest_run(dataset, walk, since):
-        asked.append((dataset, walk, since.date()))
+    async def get_run(run_id):
+        asked.append(run_id)
         if isinstance(run_or_error, Exception):
             raise run_or_error
         return run_or_error
 
-    monkeypatch.setattr(submission.load_dataset, "find_latest_run", find_latest_run)
+    monkeypatch.setattr(submission.load_dataset, "get_run", get_run)
     return asked
 
 
-def test_a_draft_without_rows_is_started_today_without_asking_databricks(walks, monkeypatch):
+def _run(state: str, start_time: datetime) -> JobRun:
+    return JobRun(run_id=1, state=state, task_states={}, start_time=start_time)
+
+
+def test_a_draft_without_rows_is_started_without_asking_databricks(walks, monkeypatch):
     asked = _answer_runs(monkeypatch, None)
-    draft = ReadingsDraft("morning", TODAY)
+    draft = ReadingsDraft("morning")
     asyncio.run(submission.open_draft(draft, TODAY))
-    assert draft.get_day() == TODAY
+    assert draft.read_row(("1.1",)).ph == ""
     assert asked == []
 
 
-def test_todays_rows_are_kept_without_asking_databricks(walks, monkeypatch):
-    asked = _answer_runs(monkeypatch, ENDED)
-    draft = _with_rows_of(walks, "2026-12-21")
+def test_rows_never_sent_are_kept_without_asking_databricks(walks, monkeypatch):
+    asked = _answer_runs(monkeypatch, None)
+    draft = _with_rows(walks)
     asyncio.run(submission.open_draft(draft, TODAY))
     assert draft.read_row(("1.1",)).ph == "6"
     assert asked == []
 
 
-def test_rows_of_an_earlier_day_that_were_sent_are_started_again(walks, monkeypatch):
-    asked = _answer_runs(monkeypatch, ENDED)
-    draft = _with_rows_of(walks, "2026-12-19")
+def test_rows_whose_run_ended_and_started_before_today_are_started_again(walks, monkeypatch):
+    asked = _answer_runs(monkeypatch, _run("TERMINATED", YESTERDAY_EVENING))
+    draft = _with_rows(walks, last_run_id=1)
     asyncio.run(submission.open_draft(draft, TODAY))
-    assert draft.get_day() == TODAY
     assert draft.read_row(("1.1",)).ph == ""
-    assert asked == [("readings", "morning", date(2026, 12, 19))]
+    assert draft.read_last_run_id() is None
+    assert asked == [1]
 
 
 @pytest.mark.parametrize(
-    "run_or_error", [None, RUNNING, DatabricksApiError("not reached")], ids=["never sent", "loading", "not reached"]
+    "run_or_error",
+    [
+        _run("TERMINATED", EARLY_TODAY),
+        _run("RUNNING", YESTERDAY_EVENING),
+        DatabricksApiError("not reached"),
+    ],
+    ids=["sent today", "loading", "not reached"],
 )
-def test_rows_of_an_earlier_day_stay_unless_a_load_of_them_ended(walks, monkeypatch, run_or_error):
+def test_sent_rows_stay_unless_their_run_ended_and_started_before_today(walks, monkeypatch, run_or_error):
     _answer_runs(monkeypatch, run_or_error)
-    draft = _with_rows_of(walks, "2026-12-19")
+    draft = _with_rows(walks, last_run_id=1)
     asyncio.run(submission.open_draft(draft, TODAY))
-    assert draft.get_day() == date(2026, 12, 19)
     assert draft.read_row(("1.1",)).ph == "6"
+    assert draft.read_last_run_id() == 1
+
+
+def test_a_started_load_saves_its_run_id(walks, monkeypatch):
+    async def start_run(dataset, walk, allow_overwrite):
+        return 42
+
+    monkeypatch.setattr(submission.load_dataset, "start_run", start_run)
+    draft = _with_rows(walks)
+    assert asyncio.run(submission.start_load(draft, allow_overwrite=False)) == 42
+    assert draft.read_last_run_id() == 42

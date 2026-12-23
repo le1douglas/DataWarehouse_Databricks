@@ -23,7 +23,7 @@ resources:
           default: ""
         # where the delivery comes from, and which one: ingest refuses any other source
         # - file: source_name is a file's bare name in the dataset's landing volume
-        # - lakebase: source_name is a walk's name, its table in the web apps' database (the catalog webapps_<catalog>)
+        # - lakebase: source_name is a table's name, such as a walk's, in the web apps' database (the catalog webapps_<catalog>)
         - name: source
           default: ""
         - name: source_name

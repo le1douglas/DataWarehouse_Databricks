@@ -3,7 +3,7 @@
 What the web apps know of a load, and nothing of the page that shows it:
 - the run started with the dataset and the walk, whose table in the web apps' database the load reads itself
   (databricks/src/load_dataset/ingest/ingest_lakebase.py), and whether it may replace silver's rows
-- the run only in Databricks, nothing kept here: a walk's latest run found by its parameters (find_latest_run)
+- the run in Databricks, its id kept by the caller (submission.py)
 - one call each, no waiting: whoever shows the run looks at it as often as it likes (get_run)
 - its steps (load_step.py), from its tasks' states
 - how it ended (load_outcome.py), from the warehouse's views, by its id, the load's load_id
@@ -11,7 +11,6 @@ What the web apps know of a load, and nothing of the page that shows it:
 """
 
 import asyncio
-from datetime import datetime
 
 from _shared.core.warehouse import databricks_api
 from _shared.core.warehouse.databricks_api import JobRun
@@ -29,12 +28,6 @@ async def start_run(dataset: str, walk: str, allow_overwrite: bool) -> int:
     """
     parameters = _get_parameters(dataset, walk) | {"allow_overwrite": str(allow_overwrite).lower()}
     return await asyncio.to_thread(databricks_api.start_job, JOB_NAME, parameters)
-
-
-async def find_latest_run(dataset: str, walk: str, since: datetime) -> JobRun | None:
-    """The latest run of the walk started since the moment, whatever its state. None when it has none."""
-    parameters = _get_parameters(dataset, walk)
-    return await asyncio.to_thread(databricks_api.find_latest_job_run, JOB_NAME, parameters, since)
 
 
 async def get_run(run_id: int) -> JobRun:

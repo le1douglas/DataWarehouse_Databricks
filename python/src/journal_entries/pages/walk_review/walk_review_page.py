@@ -20,9 +20,9 @@ async def draw_walk_review_page(name: str) -> None:
     if name not in WALKS:
         ui.navigate.to(page_urls.HOME)
         return
-    # kept after a Submit, new the next day once it was sent, so not reviewed
+    # kept after a Submit, new once its run has ended and started before today, so not reviewed
     today = clock.today()
-    draft = JournalEntryDraft(name, today)
+    draft = JournalEntryDraft(name)
     await open_draft(draft, today)
     # reviewed only when submitted: a walk not complete goes back to its page, but with always allow review set
     review_allowed = is_review_allowed(draft, ALWAYS_ALLOW_REVIEW.get())

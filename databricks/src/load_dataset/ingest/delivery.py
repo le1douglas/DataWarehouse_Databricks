@@ -23,7 +23,7 @@ def _explain_nothing(error: PySparkException) -> str | None:
 
 @dataclass(frozen=True)
 class Delivery:
-    # - uri: where it was read, a file's path or a walk's table
+    # - uri: where it was read, a file's path or a table's name
     # - content_hash: the sha256 of what arrived, compared by the loaded-before check
     # - columns: its column names as the source sends them, checked against bronze's
     # - make_rows: its rows, every value text, read only as bronze is written, in one statement

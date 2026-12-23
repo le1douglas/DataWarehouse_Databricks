@@ -9,7 +9,7 @@ What a dataset fills its rows with is its subclasses': its row class and its dra
 
 from abc import ABC, abstractmethod
 from dataclasses import asdict, fields
-from datetime import date, datetime
+from datetime import datetime
 
 from _shared.core.database import walk_rows
 from _shared.core.work_in_progress_row import NOT_AVAILABLE, WorkInProgressRow
@@ -20,14 +20,12 @@ class Draft[Row: WorkInProgressRow](ABC):
 
     - in the web apps' database, one row per position (walk_rows.py): it outlives a refresh and the server, and dev
       and prod each have their own. its table is <DATASET>.<name>
-    - its day: the day it was started, the same on every row. never sent: a load takes each row's day from its
-      date_time
+    - its last run: the id of the run its latest Submit started, forgotten as it starts again (walk_rows.py)
     - the walk's latest version: Submit sends it as it is, and leaves it there, what bronze got. a load reads it itself
       (submission.py)
-    - started new (start), on today, with one row per key of the unit (get_keys), in their order: its key,
+    - started new (start), with one row per key of the unit (get_keys), in their order: its key,
       in_progress, every other value empty (ROW.initial). by the page as it opens (submission.open_draft), and by a
       read or a write that finds no rows, such as after a reset
-    - today: given by the page as it makes the draft, which reads no clock
     - meant for one visitor at a time. two on different rows keep both their values, as a write changes its own row
       only; on the same row the last one stays
     - read and written in the event loop, a few ms each (lakebase.py). DatabaseError from every call that does: the
@@ -43,9 +41,8 @@ class Draft[Row: WorkInProgressRow](ABC):
     # the class of its rows
     ROW: type[Row]
 
-    def __init__(self, name: str, today: date) -> None:
+    def __init__(self, name: str) -> None:
         self.name = name
-        self._today = today
 
     @classmethod
     def get_columns(cls) -> tuple[str, ...]:
@@ -56,24 +53,26 @@ class Draft[Row: WorkInProgressRow](ABC):
     def get_keys(self) -> list[tuple[str, ...]]:
         """Every key of the unit, in the draft's order: the rows it is made with. The subclass's."""
 
-    def read_day(self) -> date | None:
-        """The day the draft was started. None when it has no rows."""
-        day = walk_rows.read_day(self.DATASET, self.name)
-        return None if day is None else date.fromisoformat(day)
+    def has_rows(self) -> bool:
+        """Whether the draft has rows: none before its first start, or after a reset."""
+        return walk_rows.has_rows(self.DATASET, self.name)
 
-    def get_day(self) -> date:
-        """The day the draft was started, made new on today when it has no rows."""
-        while (day := self.read_day()) is None:
-            self.start()
-        return day
+    def read_last_run_id(self) -> int | None:
+        """The id of the run its latest Submit started. None when it was not sent since it started."""
+        return walk_rows.read_last_run_id(self.DATASET, self.name)
+
+    def write_last_run_id(self, run_id: int) -> None:
+        """Saves the id of the run Submit has just started."""
+        walk_rows.write_last_run_id(self.DATASET, self.name, run_id)
 
     def start(self) -> None:
-        """Starts the draft again, on today: one row per key of the unit, new, in place of every row it had.
+        """Starts the draft again: one row per key of the unit, new, in place of every row it had, its last run
+        forgotten.
 
         - DatabricksApiError: the rooms not read, nothing made. the page fails with why, and the next read tries again
         """
         rows = [asdict(self.ROW.initial(key)) for key in self.get_keys()]
-        walk_rows.start(self.DATASET, self.name, f"{self._today:%Y-%m-%d}", rows)
+        walk_rows.start(self.DATASET, self.name, rows)
 
     def read_rows(self) -> list[Row]:
         """Every row as it is in the database, in its order, every value as text. Made when it has none."""
@@ -101,7 +100,7 @@ class Draft[Row: WorkInProgressRow](ABC):
         """
         key = dict(zip(self.ROW.KEY_COLUMNS, row.get_key(), strict=True))
         while not walk_rows.write(self.DATASET, self.name, key, asdict(row)):
-            if self.read_day() is not None:
+            if self.has_rows():
                 raise ValueError(f"no row for {self._describe_key(row.get_key())}")
             self.start()
 

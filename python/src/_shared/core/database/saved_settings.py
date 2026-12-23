@@ -1,5 +1,5 @@
 """The values of the persistent settings in the web apps' database (persistent_setting.py), one row per setting that was
-set. Every call may raise a DatabaseError (lakebase.py)."""
+set, and a walk's last run (walk_rows.py). Every call may raise a DatabaseError (lakebase.py)."""
 
 from typing import Any
 
@@ -21,3 +21,9 @@ def write(key: str, value: Any) -> None:
         "on conflict (key) do update set value = excluded.value, saved_at = now()",
         (key, Jsonb(value)),
     )
+
+
+def make_delete(key: str) -> tuple[lakebase.Statement, tuple[Any, ...]]:
+    """The statement that unsets the setting, for a caller to run with its own in one transaction
+    (lakebase.execute_together). Unset already: nothing changes."""
+    return "delete from webapps.settings where key = %s", (key,)

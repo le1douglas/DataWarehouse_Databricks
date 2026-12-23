@@ -15,7 +15,7 @@ _INSERT_BRONZE = read_query("insert_bronze")
 
 # the job parameter source: where the delivery is read
 # - file: source_name is a file's bare name in the dataset's landing volume
-# - lakebase: source_name is a walk's name, its table in the web apps' catalog
+# - lakebase: source_name is a table's name, in the dataset's schema of the web apps' catalog, such as a walk's
 SOURCES = ("file", "lakebase")
 
 # the load metadata columns (docs/GLOSSARY.md): every bronze table declares them, the source never sends them

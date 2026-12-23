@@ -6,7 +6,7 @@ made ready for Submit. A row is a GrosensReading (grosens_reading.py). The draft
 mechanics are the shared Draft's.
 """
 
-from datetime import date, datetime
+from datetime import datetime
 
 from _shared.core.draft import Draft
 from _shared.core.warehouse.rooms import get_room_names
@@ -39,8 +39,8 @@ class GrosensReadingsDraft(Draft[GrosensReading]):
     DATASET = "grosens_readings"
     ROW = GrosensReading
 
-    def __init__(self, today: date) -> None:
-        super().__init__(DRAFT_NAME, today)
+    def __init__(self) -> None:
+        super().__init__(DRAFT_NAME)
 
     def get_keys(self) -> list[RoomSide]:
         """Every flowering room side, in the draft's order: each room of ROOM_STAGE in walk order, left then right."""

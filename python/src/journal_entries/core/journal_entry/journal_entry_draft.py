@@ -5,8 +5,6 @@ What the dataset fills its rows with is here: the walk's absolute positions. A r
 (journal_entry.py), written as it is. The draft's mechanics are the shared Draft's.
 """
 
-from datetime import date
-
 from _shared.core.draft import Draft
 from _shared.core.warehouse.rooms import get_room_names
 from journal_entries.core.journal_entry.journal_entry import AbsolutePosition, JournalEntry
@@ -29,8 +27,8 @@ class JournalEntryDraft(Draft[JournalEntry]):
     DATASET = "journal_entries"
     ROW = JournalEntry
 
-    def __init__(self, walk_name: str, today: date) -> None:
-        super().__init__(walk_name, today)
+    def __init__(self, walk_name: str) -> None:
+        super().__init__(walk_name)
         self._walk = WALKS[walk_name]
 
     def get_keys(self) -> list[AbsolutePosition]:

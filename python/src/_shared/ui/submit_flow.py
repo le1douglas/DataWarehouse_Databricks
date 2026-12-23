@@ -1,5 +1,5 @@
 """What Submit starts, the same for every web app: the question, the draft made ready and its load started, then the
-load shown in the page, which reads it from Databricks itself. A page that opens reads the latest load of its draft's
+load shown in the page, which reads it from Databricks itself. A page that opens reads the last load of its draft's
 walk the same way: a refresh, a second tab or phone and a restart of the web app are one case.
 
 What it asks of the draft and the submission is core (_shared/core/warehouse/submission.py, load_dataset.py): here how
@@ -18,7 +18,7 @@ from _shared.core.warehouse import load_dataset
 from _shared.core.warehouse.databricks_api import DatabricksApiError, JobRun
 from _shared.core.warehouse.load_outcome import LoadOutcome, read_run_outcome
 from _shared.core.warehouse.load_step import FIRST_LOAD_STEPS, read_load_steps
-from _shared.core.warehouse.submission import find_latest_run, start_load
+from _shared.core.warehouse.submission import read_last_run, start_load
 from _shared.ui.load_dialog import LoadDialog
 from _shared.ui.load_report_box import LoadReportBox
 
@@ -43,7 +43,7 @@ class SubmitFlow:
     - Submit: the page's own button, wherever it likes, calls submit. whether it is allowed is the page's
     - one dialog from the click: the load dialog, its spinner while Databricks is asked, its question, then the load's
       steps. Submit stopped, by Cancel or an error: the dialog closed
-    - as the page opens: the latest run of the draft's walk since its day read once. Not ended, followed; ended, its
+    - as the page opens: the draft's last run read once. Not ended, followed; ended, its
       outcome shown, but for a published one, which shows nothing. Submit does nothing until it is read: the page
       keeps its button disabled until on_latest_run_read
     - a run followed: Databricks asked every POLL_INTERVAL, its steps in the load dialog, until it ends, however long.
@@ -92,7 +92,7 @@ class SubmitFlow:
         """Submits the draft, in one order for every dataset:
 
         1. the moment taken
-        2. Databricks asked for the walk's latest run: one not ended, followed, nothing done. Not reached, not submitted
+        2. Databricks asked for the walk's last run: one not ended, followed, nothing done. Not reached, not submitted
         3. the question: overwrite or not. Cancel, nothing written
         4. the draft made ready with the moment
         5. its load started with the answer, then followed. Not started: why, in the report box, the draft as it was
@@ -117,7 +117,7 @@ class SubmitFlow:
         try:
             submitted = self._describe_draft()
             self._load_dialog.show_checking(submitted)
-            run = await find_latest_run(self._draft)
+            run = await read_last_run(self._draft)
         except DatabaseError as error:
             ui.notify(f"Not submitted, the draft not read: {error}", type="negative")
             return
@@ -146,7 +146,7 @@ class SubmitFlow:
         self._follow(run_id, submitted)
 
     async def _read_latest_run(self) -> None:
-        """As the page opens: the latest run of the draft's walk since its day. Not ended, followed; ended, its
+        """As the page opens: the draft's last run. Not ended, followed; ended, its
         outcome, but for a published one, which shows nothing. Databricks or the database not reached: the page as it
         is, a warning logged. Then, whatever it found, Submit may start (on_latest_run_read)."""
         try:
@@ -158,7 +158,7 @@ class SubmitFlow:
     async def _show_latest_run(self) -> None:
         """The latest run followed, or its outcome shown."""
         try:
-            run = await find_latest_run(self._draft)
+            run = await read_last_run(self._draft)
         except (DatabaseError, DatabricksApiError) as error:
             logger.warning("%s: its latest load not read: %r", self._draft.name, error)
             return
@@ -213,11 +213,8 @@ class SubmitFlow:
             self._report_box.show_problem(outcome.headline)
 
     def _describe_draft(self) -> str:
-        """What is submitted, in words: the draft's name and day, such as morning of 21 December 2026.
-
-        - DatabaseError: the draft's day not read
-        """
-        return f"{self._draft.name} of {self._draft.get_day():%d %B %Y}"
+        """What is submitted, in words: the draft's name, such as morning."""
+        return self._draft.name
 
     def _finish(self) -> None:
         """Done, after a published load: the dialog closed, then the page's on_user_done."""

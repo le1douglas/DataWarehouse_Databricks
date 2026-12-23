@@ -7,7 +7,8 @@
 -- - {webapps_principal}: the application id of the app's service principal, its role's name, filled in by the script
 create schema if not exists webapps;
 
--- the settings a person changes while the app runs (python/src/_shared/persistent_setting.py)
+-- the settings a person changes while the app runs (python/src/_shared/persistent_setting.py), and each walk's last
+-- run, <dataset>.<walk>.last_run_id (python/src/_shared/core/database/walk_rows.py)
 create table if not exists webapps.settings (
     key text primary key,
     value jsonb not null,
@@ -22,19 +23,19 @@ grant select, insert, update, delete on all tables in schema webapps to {webapps
 -- - one schema per web app, named after its dataset, one table per walk, named after it
 -- - read by a load through unity catalog, where the database is registered as the catalog webapps_<environment> (the
 --   owner's, databricks/README.md): ingest_lakebase copies a walk's rows into brnz_<dataset>
--- - day: the day the walk was started, the draft's own, never sent to bronze. every row of the table has the same
 -- - record_index: the row's place in the walk, 0 for the first, the key, sent to bronze as with a file
+-- - nothing of the walk's own: a load sends every column, as a file's (ingest_lakebase). the walk's last run is kept
+--   in webapps.settings
 -- - then brnz_<dataset>'s columns in its order, reading_status first: create_tables.sql. a column added to bronze is
 --   added here too, by an alter table, in the same place
 -- - every column text, as in bronze: a type would help only the app's checks, and nothing in the warehouse relies on
 --   one. empty text: not filled yet, n.a: not taken (python/src/_shared/core/work_in_progress_row.py)
 -- - no saved_at: a save writes only its own row, the last one stays
--- - rows are never deleted: after Submit they are what bronze got, until the walk starts again on another day
+-- - rows are never deleted: after Submit they are what bronze got, until the walk starts again
 -- - a new walk: its table here, the same columns as its web app's others, and its grant below
 create schema if not exists journal_entries;
 
 create table if not exists journal_entries.morning (
-    day text not null,
     record_index text primary key,
     reading_status text,
     date_time text,
@@ -59,7 +60,6 @@ grant select, insert, update, delete on all tables in schema journal_entries to 
 create schema if not exists grosens_readings;
 
 create table if not exists grosens_readings.grosens (
-    day text not null,
     record_index text primary key,
     reading_status text,
     date_time text,

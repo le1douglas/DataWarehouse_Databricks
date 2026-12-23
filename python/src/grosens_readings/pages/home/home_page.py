@@ -15,16 +15,15 @@ from grosens_readings.settings import TITLE
 
 @ui.page(page_urls.HOME)
 async def draw_home_page() -> None:
-    """The draft, an earlier day's shown only until it is sent, a cell taking a number only. Back to /. Done of a
+    """The draft, one never sent shown until it is, a cell taking a number only. Back to /. Done of a
     published load only closes its dialog: the grid stays as it is."""
     today = clock.today()
-    # kept after a Submit, new the next day once it was sent
-    draft = GrosensReadingsDraft(today)
+    # kept after a Submit, new once its run has ended and started before today
+    draft = GrosensReadingsDraft()
     await open_draft(draft, today)
     draw_submit_page(
         draft,
         title=TITLE,
-        subtitle=f"{draft.get_day():%A %d %B %Y}",
         back_url=WEB_APPS_URL,
         read_cell_input=read_decimal_input,
     )

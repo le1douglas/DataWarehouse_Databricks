@@ -14,7 +14,7 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import cache
 
 import requests
@@ -42,11 +42,13 @@ class JobRun:
     - state: QUEUED, PENDING, RUNNING, TERMINATING or TERMINATED, such as a run that waits for its turn, QUEUED
     - task_states: each task's result once it has ended, such as SUCCESS, FAILED or UPSTREAM_FAILED, and before it the
       state it is in, such as BLOCKED or RUNNING
+    - start_time: when it was started, queued included, in UTC
     """
 
     run_id: int
     state: str
     task_states: dict[str, str]
+    start_time: datetime
 
     def has_ended(self) -> bool:
         """Whether it has ended, whatever its result."""
@@ -90,22 +92,8 @@ def get_job_run(run_id: int) -> JobRun:
         task_states={
             key: (task.state.result_state or task.state.life_cycle_state).value for key, task in tasks.items()
         },
+        start_time=datetime.fromtimestamp((run.start_time or 0) / 1000, UTC),
     )
-
-
-def find_latest_job_run(name: str, parameters: dict[str, str], since: datetime) -> JobRun | None:
-    """The latest run of the job with these parameters started since the moment, whatever its state, queued included.
-    None when there is none.
-
-    - every run since the moment is looked through, the latest first: the API cannot filter on a parameter
-    """
-    with _raising_one_error():
-        runs = _get_client().jobs.list_runs(job_id=_find_job_id(name), start_time_from=int(since.timestamp() * 1000))
-        for run in runs:
-            sent = {parameter.name: parameter.value for parameter in run.job_parameters or []}
-            if parameters.items() <= sent.items():
-                return get_job_run(run.run_id)
-    return None
 
 
 def query(statement: str, layer: str, parameters: dict[str, str] | None = None) -> list[dict[str, str | None]]:

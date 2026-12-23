@@ -55,8 +55,8 @@ async def draw_walk_page(name: str) -> None:
         ui.navigate.to(page_urls.HOME)
         return
     today = clock.today()
-    # kept after a Submit, new the next day once it was sent
-    draft = JournalEntryDraft(name, today)
+    # kept after a Submit, new once its run has ended and started before today
+    draft = JournalEntryDraft(name)
     await open_draft(draft, today)
     # its review page shows the load until it ends: the draft is not changed while it is loaded
     if await is_loading(draft):

@@ -137,19 +137,19 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 
 ### The day's draft
 
-- The table `grosens_readings.grosens` in the web apps' database, one row per room side, the shared `Draft` (`_shared/core/draft.py`): `day`, the day it was started, `record_index`, then bronze's columns. It outlives a refresh and a restart. One tab at a time (`docs/CODING_STANDARDS.md`, One tab per draft).
-- Made new with 2 rows per flowering room, `in_progress`, their values empty: when it has no rows, and as the page opens on a later day, once a load of it has ended since its day. Never submitted, such as left past midnight: kept, and its next Submit is that day's.
+- The table `grosens_readings.grosens` in the web apps' database, one row per room side, the shared `Draft` (`_shared/core/draft.py`): `record_index`, then bronze's columns. It outlives a refresh and a restart. One tab at a time (`docs/CODING_STANDARDS.md`, One tab per draft).
+- Made new with 2 rows per flowering room, `in_progress`, their values empty: when it has no rows, and as the page opens, once its last load has ended and started before today. Never submitted, such as left past midnight: kept, and its next Submit is that day's.
 - Submit leaves the rows as they were sent: after a load, published or refused, the grid shows them, with what is typed since.
 - A line of the grid is a row, its grid row id its `record_index`, which the grid does not show.
 
 ### Submit
 
 - Takes the moment once: every row's `date_time`.
-- Asks Databricks for the draft's latest run: one that has not ended is followed, nothing started.
+- Asks Databricks for the walk's last run: one that has not ended is followed, nothing started.
 - Asks, every time, whether to overwrite what was already submitted for the day: Cancel, Don't overwrite, Overwrite.
 - Makes the draft ready (`prepare_for_submit(moment)`): every row `measured` or `skipped` from its values, `date_time` the moment on every row, every value left empty `n.a`, all rows written in one transaction.
 - Starts the job `load_dataset` with `{dataset: grosens_readings, source: lakebase, source_name: grosens, allow_overwrite}`. A failed start keeps the rows as they were made ready, and says why.
-- What Submit does is the shared `SubmitFlow` (`_shared/ui/submit_flow.py`), the same for every web app. The load in the load dialog, read from Databricks by the page every second until it ends. A page that opens reads the latest load of the draft since its day: running, it follows it; refused, its failures shown again.
+- What Submit does is the shared `SubmitFlow` (`_shared/ui/submit_flow.py`), the same for every web app. The load in the load dialog, read from Databricks by the page every second until it ends. A page that opens reads the walk's last load: running, it follows it; refused, its failures shown again.
 - Published: the dialog says so, with the rows replaced, and Done closes it.
 - Refused: the load's failures of the whole submission above the grid, its failures of rows on the grid's cells, each row found by its `record_index`. Fixed in place, then submitted again.
 

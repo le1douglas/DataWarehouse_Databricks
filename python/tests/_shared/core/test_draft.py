@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import datetime
 from typing import ClassVar
 
 import pytest
@@ -8,10 +8,8 @@ from _shared.core.draft import Draft
 from _shared.core.work_in_progress_row import WorkInProgressRow
 from _shared.settings import TIMEZONE
 
-TODAY = date(2026, 12, 20)
 NEW = [
     {
-        "day": "2026-12-20",
         "record_index": "0",
         "reading_status": "in_progress",
         "date_time": "",
@@ -19,7 +17,6 @@ NEW = [
         "ph": "",
     },
     {
-        "day": "2026-12-20",
         "record_index": "1",
         "reading_status": "in_progress",
         "date_time": "",
@@ -47,7 +44,7 @@ class ReadingsDraft(Draft[Reading]):
 
 @pytest.fixture
 def draft():
-    return ReadingsDraft("morning", TODAY)
+    return ReadingsDraft("morning")
 
 
 def set_ph(draft, room, ph):
@@ -56,32 +53,28 @@ def set_ph(draft, room, ph):
     draft.write_row(row)
 
 
-def test_a_draft_without_rows_is_made_new_on_today(draft, walks):
+def test_a_draft_without_rows_is_made_new(draft, walks):
+    assert not draft.has_rows()
     assert [row.room for row in draft.read_rows()] == ["1.1", "1.2"]
     assert walks.tables["readings", "morning"] == NEW
-    assert draft.get_day() == TODAY
 
 
-def test_a_draft_keeps_its_day(draft, walks):
-    walks.start(
-        "readings",
-        "morning",
-        "2026-12-19",
-        [{"reading_status": "measured", "date_time": "", "room": "1.1", "ph": "5.8"}],
-    )
-    assert draft.get_day() == date(2026, 12, 19)
+def test_a_draft_keeps_its_rows(draft, walks):
+    walks.start("readings", "morning", [{"reading_status": "measured", "date_time": "", "room": "1.1", "ph": "5.8"}])
     assert draft.read_row(("1.1",)).ph == "5.8"
 
 
-def test_start_replaces_every_row(draft, walks):
+def test_start_replaces_every_row_and_forgets_the_last_run(draft, walks):
     set_ph(draft, "1.2", "5.8")
+    draft.write_last_run_id(7)
     draft.start()
     assert walks.tables["readings", "morning"] == NEW
+    assert draft.read_last_run_id() is None
 
 
 def test_a_written_row_is_read_back_by_another_page(draft):
     set_ph(draft, "1.2", 'a "quoted", text\nof two lines')
-    other_page = ReadingsDraft("morning", TODAY)
+    other_page = ReadingsDraft("morning")
     assert other_page.read_row(("1.2",)).ph == 'a "quoted", text\nof two lines'
     assert other_page.read_row(("1.1",)).ph == ""
 

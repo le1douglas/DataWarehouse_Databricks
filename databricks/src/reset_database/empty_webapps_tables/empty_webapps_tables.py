@@ -12,6 +12,7 @@ from databricks.sdk import WorkspaceClient
 from psycopg import sql
 
 # what a person chose in the settings dialog, not data: schema.table
+# - each walk's last run id is kept with them: the walk, without rows, starts again as a page opens, which deletes it
 KEPT_TABLES = ["webapps.settings"]
 
 

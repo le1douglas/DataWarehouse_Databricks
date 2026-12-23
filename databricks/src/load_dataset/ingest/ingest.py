@@ -22,7 +22,7 @@ def main() -> None:
     # the job's run id, {{job.run_id}}: a load is one run of the job, and every task gets the same id
     parser.add_argument("--load-id", required=True)
     parser.add_argument("--dataset", required=True)
-    # file or lakebase, and the name of what to read there: a file's, a walk's. any other source is refused
+    # file or lakebase, and the name of what to read there: a file's, a table's. any other source is refused
     parser.add_argument("--source", required=True)
     parser.add_argument("--source-name", required=True)
     # true or false, as text: any other is refused
