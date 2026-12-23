@@ -120,10 +120,16 @@ The technical plan, for the engineer. The roadmap continues here: `docs/DATABRIC
 
 - **A system, not a fix for today's datasets.** Every choice is a standard that holds for any dataset, any test and any web app, not a solution for the ones there are.
 - **No hand-kept lists.** What the system needs to know about a dataset, a test or a column is derived from what is already there (the models, the tests, dbt's own artifacts), never declared a second time in a list or a `meta`.
-- **What only the advisory loop needs lives only there.** The load loop knows nothing of drafts but one switch, staging's input. Everything that turns a failure into something on the user's screen (the check's assembly, the rows, the columns, the lineage) is the web apps', read from artifacts the warehouse compiles for them.
+- **A new dataset touches only its own files.** Its models, its yml, its page: nothing shared. A dataset that needs a shared list, switch or macro edited shows a gap in the system, fixed there.
+- **Separation of concerns, each part isolated.** Each part owns one concern and knows the others only through what they publish.
+  - The warehouse knows no client: no model, test or macro names a web app, a page or a walk, but for staging's one input switch. A new client, such as an API's extractor, changes nothing in it.
+  - What only the advisory loop needs lives only there. Everything that turns a failure into something on the user's screen (the check's assembly, the rows, the columns, the lineage) is the web apps', read from artifacts the warehouse compiles for them.
+- **The tools' own artifacts, never their text.** What we need from dbt or Databricks is read from what they produce (dbt's manifest and column lineage, the catalog), never by parsing SQL or YAML ourselves.
+- **The check and the load from the same compile.** The web apps judge with what `setup_warehouse` compiled from the deployed project, never a copy of their own, so the two loops cannot judge with different rules.
+- **Remove, never keep for compatibility.** No code, flag, column or file kept in case it is needed again: git holds it.
 
 - **GroSens readings first, then journal entries.** One try in `dev` when GroSens readings is done, before journal entries starts; one more when journal entries is done. No other loads or trials: a load costs minutes. A probe that settles an assumption the docs leave open is fine, kept to a few. pytest, which touches no Databricks, runs as usual.
-- **Remove first.** Everything that carried a load's failures back to the user goes in the first step, even if the web apps' failure display is broken until the check at Submit replaces it. Anything needed again is in git.
+- **Remove first.** Everything that carried a load's failures back to the user goes in the first step, even if the web apps' failure display is broken until the check at Submit replaces it.
 - **The API is a later feature.** Until then every dataset refuses, as today.
 - **No handling of a load refused after its check passed.** The check and the load use the same rules, so the web apps assume a draft that passes is published. Only the engineer looks into a refusal.
 
@@ -166,6 +172,7 @@ The technical plan, for the engineer. The roadmap continues here: `docs/DATABRIC
 - The order: the walk's last run read (one not ended is followed, as today), the draft made ready (`prepare_for_submit`), the check, then the load.
 - **The check:** one statement on the SQL warehouse (`databricks_api.query`), the walk's table as its parameter. It is assembled from the manifest: every test of `stg_<dataset>`, each wrapped so that whatever it returns becomes one JSON value, `to_json(struct(*))`, beside its description, its column and its severity, then all joined with `union all`. The same shape for every test, whatever it selects.
 - **Failures** (severity `error`): the app reads `row_id` in each failing row's JSON. There, the failure shows on that row, which is the `record_index`, in its column when the test names one (through the lineage for a column the user did not type as such), otherwise on the row as a whole. Missing, it shows on the draft as a whole, in the report box. Nothing is sent: the user corrects and submits again.
+- **No check, no send (owner, 2026-12-23).** When the check cannot run (Databricks not reached, the quota used up, the checks' artifacts missing, a test that errors), nothing is sent: the user is told the readings could not be checked, the draft is kept, and Submit can be pressed again later. The load runs on the same warehouse, so sending anyway would rarely help, and would hide a broken check.
 - **Rows that would be replaced** (`warn_overwritten_rows`'s rows): the overwrite question is asked only then, with how many rows and which days. No such row, no question, and the load runs with `allow_overwrite=false`.
 - **Passed:** the load starts and is followed as today, and the walk is locked meanwhile. Its end is read from the run, as today: the walk stays locked until then, so that no edit changes what `ingest` copies. Then the user sees it submitted.
 - Whatever the failure display needs from step 1's removals is rewritten here, its lineage read from the volume, not from a view.
