@@ -194,8 +194,21 @@ The technical plan, for the engineer. The roadmap continues here: `docs/DATABRIC
 
 ### Step 6: journal entries
 
-Steps 2, 3 and 5 for `stg_journal_entries`: its columns' `entered_as`, its tests checked for `row_id`, its pages' Submit. One try in `dev` at the end, as for GroSens readings.
+Steps 2, 3 and 5 for `stg_journal_entries`: its tests checked for `row_id`, its columns traced to the draft's cells, its pages' Submit. One try in `dev` at the end, as for GroSens readings.
+
+- **Done (2026-12-23), nothing to fix in the tests.** Read in the manifest of a compile with the var `draft`, as `setup_warehouse` compiles it: all 21 tests of `stg_journal_entries` compile with `:draft` their only parameter, and every rule about rows returns them whole, `row_id` included. The row count returns none and fails the draft as a whole, as meant: a walk always has its 40 rows (10 rooms, 4 spots). dbt's lineage traces `absolute_position` to `room`, `bench` and `spot`, `local_date` to `date_time`, the others to their own cells, which are the draft's columns by name.
+  - The skipped rule and the business key name their columns only in an expression or in silver's `unique_key`: their failures show on the row, on no cell, as GroSens' do. Kept: a rule written so still works (step 3). One that must point at a cell becomes a column test.
+  - The messages of both web apps' datasets no longer say `file`: a user reads them on a draft (`CODING_STANDARDS.md`).
+  - **The one try in `dev`:** deployed, `setup_warehouse`, the app run again; a morning walk with one bad value stopped at Submit, no run started, then corrected and submitted: run 993568607448861 `published`, its 40 rows in `slvr_journal_entries`.
+- **Open:**
+  - The row count's `40` is written in the yml, where GroSens' is read from `ref_rooms`. A load does not say its walk (morning or afternoon), so the rooms cannot be counted for it: a change of `seed_rooms.csv` would fail every journal entries Submit as a whole until the yml follows.
+  - The check takes 12 to 18 s: each test reads the draft through Unity Catalog on its own.
+  - Prod's first deploy of this branch deletes the volume `staging_lineage`, which has `prevent_destroy`: whether that is refused, the docs do not say.
+  - The owner grants the web apps' service principal `SELECT` on `webapps_prod` before the prod release (`databricks/README.md`).
+  - The shared web app code says `walk` where it means a draft (`walk_rows.py`, CLAUDE.md's "A draft is a walk"): Walk is journal entries' term (`docs/GLOSSARY.md`), a cleanup of its own.
 
 ### Step 7: the docs
 
 As each step lands, CLAUDE.md, `CODING_STANDARDS.md` (Web apps; Drafts and the web apps' database), `ADDING_A_DATASET.md` (a web app's dataset) and `docs/datasets/GROSENS_READINGS.md`, then the journal entries' doc.
+
+- **Done (2026-12-23).** Each step's docs landed with it. For journal entries: `CODING_STANDARDS.md` (a message names no file, staging's first select `select_staging_input`), `ADDING_A_DATASET.md` (the messages, a rule on the model shows on no cell, phase 3's gate as the check works), `GROSENS_READINGS.md`'s messages. CLAUDE.md needed nothing more. Journal entries has no doc of its own (`docs/datasets/JOURNAL_ENTRIES.md`), so none was updated.

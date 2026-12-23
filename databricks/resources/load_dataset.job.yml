@@ -77,7 +77,7 @@ resources:
               - "{{job.parameters.allow_overwrite}}"
 
         # the staging view of the load and every data test of it: any failure refuses the whole load
-        # - the load_id as a var: staging selects that load only (macros/is_selected_load.sql). the view keeps it until
+        # - the load_id as a var: staging selects that load only (macros/select_staging_input.sql). the view keeps it until
         #   the next audit, and publish reads the load from there
         # - the dataset and the source are known ones, allow_overwrite true or false: ingest refused any other
         # - allow_overwrite as a var: warn_overwritten_rows' severity, a warning or a refusal

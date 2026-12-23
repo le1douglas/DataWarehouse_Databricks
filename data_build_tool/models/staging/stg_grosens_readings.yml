@@ -21,7 +21,7 @@ models:
             factor: 2 # the room sides, left and right: a file cut short has fewer
           config:
             meta:
-              description: the file must have 2 rows per flowering room (seed_rooms), one per room side
+              description: there must be 2 GroSens readings per flowering room (seed_rooms), one per room side
       # the business key, read from slvr_grosens_readings.yml: one row per room side per day
       # - its fields named in the description too, as the failure names none: change both together
       # - an empty room side too: it is that day's row
@@ -30,7 +30,7 @@ models:
       - unique_business_key_in_load_and_silver:
           config:
             meta:
-              description: another GroSens reading in this file has the same local_date, room and room_side
+              description: another GroSens reading has the same local_date, room and room_side
       - warn_overwritten_rows
       # min at most max, each pair compared only when both are there
       - elementary.expect_column_pair_values_A_to_be_greater_than_B_with_context:

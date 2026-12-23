@@ -89,8 +89,8 @@ Together, rules 1, 2 and 4 mean every flowering room side once.
 
 | # | the rule, in words | data test | message, as the sender reads it | a bad value that breaks it |
 |---|---|---|---|---|
-| 1 | 2 rows per flowering room of `ref_rooms`, one per side (40 today: 20 rooms × 2). Read from the seed, so a change of the flowering rooms needs nothing here | `dbt_expectations.expect_table_row_count_to_equal_other_table` against `ref_rooms` where `assigned_stage = 'flowering'`, `factor: 2` | the file must have 2 rows per flowering room (seed_rooms), one per room side | the header only; 39 rows |
-| 2 | one row per local date, room and room side in the file | `unique_business_key_in_load_and_silver` | another GroSens reading in this file has the same local_date, room and room_side | one room side twice |
+| 1 | 2 rows per flowering room of `ref_rooms`, one per side (40 today: 20 rooms × 2). Read from the seed, so a change of the flowering rooms needs nothing here | `dbt_expectations.expect_table_row_count_to_equal_other_table` against `ref_rooms` where `assigned_stage = 'flowering'`, `factor: 2` | there must be 2 GroSens readings per flowering room (seed_rooms), one per room side | the header only; 39 rows |
+| 2 | one row per local date, room and room side in the file | `unique_business_key_in_load_and_silver` | another GroSens reading has the same local_date, room and room_side | one room side twice |
 | 3 | a row already in silver is replaced, with a warning | `warn_overwritten_rows` | (its own) | the same day sent again: `published`, with warnings |
 | 4 | the room a flowering room | `not_null_with_context`, `relationships_where_with_context` on `ref_rooms` with `assigned_stage = 'flowering'` | room is missing; room is not a flowering room in seed_rooms | `0.14`, a mother room |
 | 5 | the room side `left` or `right` | `not_null_with_context`, `expression_is_true_with_context` | room_side is missing; room_side is not left or right | `middle` |

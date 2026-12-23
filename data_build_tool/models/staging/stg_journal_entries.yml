@@ -18,7 +18,7 @@ models:
             value: 40 # 10 rooms, 4 measurements each: a file cut short has fewer
           config:
             meta:
-              description: the file must have 40 rows (10 rooms with 4 measurements each)
+              description: there must be 40 journal entries (10 rooms with 4 measurements each)
       # the business key, read from slvr_journal_entries.yml: one reading per position per day
       # - its fields named in the description too, as the failure names none: change both together
       # - whatever its reading_status: a skipped position is that day's entry
@@ -27,7 +27,7 @@ models:
       - unique_business_key_in_load_and_silver:
           config:
             meta:
-              description: another journal entry in this file has the same local_date and absolute_position
+              description: another journal entry has the same local_date and absolute_position
       - warn_overwritten_rows
       # a skipped room has no values: the web app writes them n.a, which becomes null
       - elementary.expression_is_true_with_context:

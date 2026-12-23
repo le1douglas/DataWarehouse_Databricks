@@ -155,13 +155,13 @@ The only code written for one source. `docs/CODING_STANDARDS.md` (Naming) holds 
 - a `dd/mm/yyyy` date: reordered to ISO before the cast, as `reorder_dates`. `docs/REMINDERS.md` says this becomes a macro when a second dataset needs it: decide then.
 - last: `{{ cast_select("<last cte>") }}`, which keeps only the yml's columns, cast to their types.
 
-`models/staging/stg_<dataset>.yml`: every column the model returns, which can differ from bronze's, each with its `data_type` (`string`, `int`, `date`, `timestamp`), and every decimal `decimal(10,2)`: a bare `decimal` or `numeric` is `decimal(10,0)` on Databricks, whole numbers, and a value with more decimals is rounded before the data tests see it, so a range's end is judged rounded (`10.004` passes "between 0 and 10"). The contract is enforced, so the build fails on a column left out. Then the data tests of the form's rules table, each with `config.meta.description`, the message the sender reads:
+`models/staging/stg_<dataset>.yml`: every column the model returns, which can differ from bronze's, each with its `data_type` (`string`, `int`, `date`, `timestamp`), and every decimal `decimal(10,2)`: a bare `decimal` or `numeric` is `decimal(10,0)` on Databricks, whole numbers, and a value with more decimals is rounded before the data tests see it, so a range's end is judged rounded (`10.004` passes "between 0 and 10"). The contract is enforced, so the build fails on a column left out. Then the data tests of the form's rules table, each with `config.meta.description`, the message the sender reads: on a draft at Submit for a web app's dataset, so it says `there must be 40 journal entries`, never `the file`:
 - on the model:
   - the row count: `dbt_expectations.expect_table_row_count_to_equal` or `_to_be_between`.
   - `unique_business_key_in_load_and_silver` and `warn_overwritten_rows`, which read the key from silver's yml (step 2.5). The key's fields are written in the description too: change both together.
   - other columns unique together: `unique_columns_in_load_and_silver`.
   - date ranges that must not overlap: `non_overlapping_dates_in_load_and_silver`.
-  - rules across columns: `elementary.expression_is_true_with_context` (with a `where:` when the rule holds for some rows only), `elementary.expect_column_pair_values_A_to_be_greater_than_B_with_context`.
+  - rules across columns: `elementary.expression_is_true_with_context` (with a `where:` when the rule holds for some rows only), `elementary.expect_column_pair_values_A_to_be_greater_than_B_with_context`. A rule on the model names its columns only in its expression, so a web app shows its failure on the row, on no cell (journal entries' and GroSens' skipped rows): a rule that must point at a cell is a column test.
 - on each column:
   - `unique_with_context` on `row_id` (`tests/generic/`), as on every staging model: ingest gives it, so a duplicate is the pipeline's bug, never the file's. Not Elementary's unique test, which cannot compile on the `ephemeral` staging of a draft's check.
   - `elementary.not_null_with_context` on every required column. A value that cannot be cast is null too, so its message names both: `ml is missing or not a whole number`.
@@ -233,7 +233,7 @@ A value that passes and should not: a new rule in the form, its test, and its ro
 
 ## Phase 3: Web app
 
-Only for a dataset a web app writes, as `journal_entries` by the drip and drain web app. Built on phase 2: bronze gives the app its columns, staging makes a Submit on dev a real load. Gate: you try the page, and a Submit on dev ends `published`, and `refused` with its failures on the right cells.
+Only for a dataset a web app writes, as `journal_entries` by the drip and drain web app. Built on phase 2: bronze gives the app its columns, staging makes a Submit on dev a real load. Gate: you try the page, a Submit on dev with a bad value is stopped by the check, its failures on the right cells and nothing sent, and once corrected it ends `published`.
 
 The folders and their rules are in `docs/CODING_STANDARDS.md` (Web apps), NiceGUI's own in `docs/NICEGUI_STANDARDS.md`; the paths below are from `python/src`.
 
@@ -259,7 +259,7 @@ Anything of an existing app the new one needs moves to `_shared/` first, as a st
 ### 3.3 Its tests on dev
 
 - the page and its edits, in Chrome on dev (`localhost:8080`, the `webapps` container, once it runs the new code), then on the Databricks App, once the bundle is deployed and the app is run again (`databricks/README.md`, step 6).
-- a real Submit on dev: one `published`, one `refused` with its failures shown on the cells.
+- a real Submit on dev: one stopped by the check, its failures shown on the cells and no run started, then the same draft corrected and `published`.
 - step 2.8's odd input, typed at the page: what the app refuses at the keystroke, and what it lets through to staging.
 
 ## Phase 4: Gold
@@ -330,6 +330,7 @@ To work out when a dataset needs it, then added here:
 
 What following this guide changed, newest first: the date, the dataset, the step, what was wrong.
 
+- 2026-12-23, `journal_entries` and `grosens_readings`, steps 2.4 and 3: a refused load sent its failures back to the web app, and the tests' messages said `this file`. Now Submit checks the draft with staging's own tests and sends nothing when one fails, and a web app's dataset words its messages for a draft as for a file.
 - 2026-12-21, no dataset, steps 1.1, 2.2, 2.7, 3.2 and 6.3: a web app's Submit wrote a csv to the landing volume, the load's parameter was `landing_file_name`, and a business key already in silver was replaced with a warning. Now a walk is a table in the web apps' database, read by the load through Unity Catalog (`source`, `source_name`), and a row already in silver refuses the load unless it allows overwrites (`allow_overwrite`).
 - 2026-12-20, no dataset, steps 2.1, 2.4, 2.6, 2.7, 3.2, 6.2 and 6.3: Airflow is gone. The loads and the setup are jobs of the bundle, which run its deployed copy, so a deploy comes before each run that needs a change.
 - 2026-12-14, `journal_entries` and `grosens_readings` on Databricks, steps 1.1, 2.4, 2.5, 2.6 and 4.1: Postgres' types and tools. Staging's types are Databricks' (`string`, `int`, `timestamp`), its decimals `decimal(10,2)`, as a bare `numeric` rounded `1.5` to `2`; silver has no index; `dbt lint` replaces `sqlfluff`; in gold, today in the timezone var and `max` in a pivot, as `any_value` on Databricks gave a daily sheet with readings missing.
