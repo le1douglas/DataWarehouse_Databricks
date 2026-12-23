@@ -12,7 +12,8 @@ What a tooltip shows:
 - a block per failure, a line between two: ⚠ and its status in its color, the test's message, then a grid per
   staging column it names
 - the grid: a column per walk column the staging column comes from, its name over the text the walk sent, then →,
-  then the staging column over the value staging judged
+  then the staging column over the value staging judged. a staging column from one walk column of its own name
+  alone, over its value
 - every staging column of a failure, not only the cell's: absolute_position names room, bench and spot together
 - a value no text stands for in italics: null, and an empty text as empty. a text "null" upright, as any text
 - a whole row's failure: its status and message only, it names no column
@@ -69,8 +70,11 @@ def _build_failure(failure: FailuresFeedbackRow) -> None:
 
 
 def _build_lineage(staging_column: str, lineage: FailuresFeedbackLineage) -> None:
-    """spot | room → absolute_position over their values. without walk columns, the staging column alone."""
+    """spot | room → absolute_position over their values. the staging column alone without walk columns, or when
+    it comes from one walk column of its own name."""
     sent = list(lineage.sent.items())
+    if [file_column for file_column, _ in sent] == [staging_column]:
+        sent = []
     # the walk columns, →, the staging column
     columns = len(sent) + 2 if sent else 1
     with ui.grid(columns=" ".join(["auto"] * columns)).classes("gap-0 mt-1"):
