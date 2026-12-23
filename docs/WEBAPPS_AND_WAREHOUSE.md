@@ -1,6 +1,6 @@
 # The web apps and the warehouse: who judges the data
 
-A proposal, not a decision. It concerns only how the web apps and the warehouse divide the work.
+Decided (D44, 2026-12-23). The sections up to "How it is built" are the architecture: how the web apps and the warehouse divide the work. The last section is the plan.
 
 ## The problem
 
@@ -107,6 +107,74 @@ Quarantine or flagging pays off only for a dataset where being late costs more t
 ## Settled (owner, 2026-12-23)
 
 - **A web app's load still refuses when it fails.** After the check at Submit a failure is rare, and it means a structural mistake for the engineer to address. Refusing keeps it out of silver and gold. The user is told only that the load did not go through.
-- **Elementary has no use left.** It stays installed but idle, its models and uploads off, in case a dataset ever chooses to flag and needs warnings and monitoring, its intended use.
+- **Elementary stays for its tests.** Its `*_with_context` tests return each failing row whole, whatever the rule, which is what lets a failure name its row. Its tables and uploads have no use left and are switched off, until a dataset chooses to flag and needs its warnings and monitoring.
+- **The web apps no longer read the warehouse's control tables.** A draft that passes is assumed published: a load's end is read from its run.
 - **Every Submit wakes the warehouse.** A few walks a day fit Free Edition's quota.
 - **Files put in the volume by hand get no check before the load.** Only the engineer puts them there, while debugging or experimenting. A refused file is diagnosed from the load's log, which names the failing tests and how many rows failed each. Nothing extra is kept in the warehouse for it, as it is rarely needed. The file is fixed and put there again.
+
+## How it is built
+
+The technical plan, for the engineer. The roadmap continues here: `docs/DATABRICKS_ROADMAP.md` covered the migration from Postgres. The decision is D44 in `docs/DATABRICKS_DECISIONS.md`.
+
+### Ground rules (owner, 2026-12-23)
+
+- **A system, not a fix for today's datasets.** Every choice is a standard that holds for any dataset, any test and any web app, not a solution for the ones there are.
+- **No hand-kept lists.** What the system needs to know about a dataset, a test or a column is derived from what is already there (the models, the tests, dbt's own artifacts), never declared a second time in a list or a `meta`.
+- **What only the advisory loop needs lives only there.** The load loop knows nothing of drafts but one switch, staging's input. Everything that turns a failure into something on the user's screen (the check's assembly, the rows, the columns, the lineage) is the web apps', read from artifacts the warehouse compiles for them.
+
+- **GroSens readings first, then journal entries.** One try in `dev` when GroSens readings is done, before journal entries starts; one more when journal entries is done. No other loads or trials: a load costs minutes. A probe that settles an assumption the docs leave open is fine, kept to a few. pytest, which touches no Databricks, runs as usual.
+- **Remove first.** Everything that carried a load's failures back to the user goes in the first step, even if the web apps' failure display is broken until the check at Submit replaces it. Anything needed again is in git.
+- **The API is a later feature.** Until then every dataset refuses, as today.
+- **No handling of a load refused after its check passed.** The check and the load use the same rules, so the web apps assume a draft that passes is published. Only the engineer looks into a refusal.
+
+### Step 1: remove the way back after a load
+
+- **dbt:** the views `ctl_failures`, `ctl_failures__rows`, `ctl_failures__load` and `ctl_failures__ingest`, their yml included.
+- **Elementary idle:** kept installed, for its `*_with_context` tests. Its models disabled in `dbt_project.yml` and its uploads off for every command (the `disable_*` vars `setup_warehouse.job.yml` already uses for its compile), so it builds no table and writes nothing. That its tests still compile so is settled by one `dbt compile` in the dev container.
+- **`ctl_loads`:** `state_description` dropped, from the table, `ctl_loads__current`, ingest's `ctl_loads.py` and `record_outcome.sql`. Why ingest refused goes to the `ingest` task's log. `state`, `uri`, `content_hash` and `recorded_at` stay, for the loaded-before check and the engineer. The web apps no longer read `control` at all: a load's end comes from its run (the Jobs API).
+- **`record_index` out of bronze:** dropped from `brnz_grosens_readings` and `brnz_journal_entries`. It stays the key of a walk's table, which is where the check at Submit reads it. `ingest_lakebase.py` leaves the walk's `record_index` out of the columns it compares with bronze, and still orders the rows by it for the content hash.
+- **Dropping a column** of a Delta table needs column mapping (`delta.columnMapping.mode = 'name'`): both changes are `alter table`s next to each table's `create` in `create_tables.sql`, so that prod gets them with its next `setup_warehouse`. That this works on an append-only table is read in Databricks' docs before it is written.
+- **The staging lineage's way to the view:** `ctl_failures__rows`' read of the volume `staging_lineage`, and the grants on the `ctl_failures` views. dbt's lineage itself stays, and moves to step 4's compile: the web apps read it there.
+- **The web apps:** the failure feedback read from the views (`load_outcome.py`'s failures, `failures_feedback_*.py`, `sql/failures_*.sql`, the failures in `load_report_box.py`). `load_state.sql` too, and the web apps' grants on `control` and `ctl_loads__current`.
+- **Docs:** CLAUDE.md, `CODING_STANDARDS.md` and `ADDING_A_DATASET.md` lose what describes the removed parts.
+
+### Step 2: staging judges a draft (GroSens readings)
+
+- **A second input.** The macro `is_selected_load()` becomes the input of staging as a whole: with the var `load_id`, bronze's rows of that load, as today; with the var `walk`, the walk's table in `webapps_<catalog>.<dataset>`, named by a SQL parameter, `identifier(:walk_table)`, so that one compile serves every walk. Without either, no row, as today.
+- **One identity column.** A draft has no `row_id`: staging selects `record_index as row_id`. Every test that names `row_id` then runs unchanged on a draft, and a failure's `row_id` is the row on the user's screen. `row_id`'s uniqueness test runs too, and passes, the walk's key.
+- **History checks on a draft.** `unique_business_key_in_load_and_silver` and `warn_overwritten_rows` compare the draft with silver. Their `latest.row_id <> replaced.row_id` holds for every match, since a `record_index` is never a silver `row_id`: every key already in silver counts as a row the load would replace, which is right.
+- **The field the user typed.** A failure names a staging column. Which of the walk's columns it is made from is dbt's column lineage of staging (step 4), as `ctl_failures__rows` reads it today: `local_date` from `date_time`, the others their own. Nothing is declared.
+
+### Step 3: a failure finds its row from what the test returns
+
+- **Nothing is declared about a test.** No list, no `meta`, no guard: each test's own result says whether it named rows.
+- **A test that returns the failing rows whole**, `row_id` included, places its failures on those rows: Elementary's `*_with_context` tests, `dbt_utils.accepted_range`, and ours that select the row (`warn_overwritten_rows`, `relationships_where_with_context`).
+- **A test that returns no `row_id`**, such as a row count, or a test that returns only a value, fails the draft as a whole, with its message.
+- **The convention, the engineer's to follow:** a rule about rows is written as a test that returns them, a `*_with_context` test where there is one. A rule written otherwise still works: its message shows on the draft instead of on the row, which is the hint to change it.
+- `meta.description` stays each test's message to the user.
+- Checked by compiling only (`dbt compile` in the dev container), never by a load: one test of each kind is read for what it returns.
+
+### Step 4: the checks compiled where the web apps read them
+
+- `setup_warehouse`'s dbt task compiles staging and its tests with the var `walk` and staging as `ephemeral`, so that each test's compiled SQL holds staging inline, with no view in between: two walks checked at once share nothing. The project's target written to a volume, `control.webapp_checks` (`--target-path`). Its `manifest.json` holds each test's compiled SQL, its column, its description and its severity. The same compile writes dbt's column lineage of staging there (`--static-analysis strict`, `--generate-info-schema`, as `setup_warehouse` does today): whether the two flags go with an `ephemeral` compile is settled by that compile in the dev container. The volume `staging_lineage` is renamed `webapp_checks`: one volume of the web apps' artifacts.
+- An `ephemeral` model takes no contract ([model contracts](https://docs.getdbt.com/docs/mesh/govern/model-contracts), read 2026-12-23): staging's contract is off for that compile only, never for a load. That a test on an `ephemeral` model inlines it is read in dbt's docs before it is relied on.
+- Grants to the web apps' service principal (`grant_webapps.sql`): read on the volume, select on the silver tables the history checks read, and select on `webapps_<catalog>`, which the warehouse reads for them.
+- After a change to a staging model or its yml: deploy, then `setup_warehouse`, as today. The web apps read the manifest as they start: `databricks bundle run -t dev webapps` after `setup_warehouse`.
+
+### Step 5: Submit checks the draft (GroSens readings)
+
+- The order: the walk's last run read (one not ended is followed, as today), the draft made ready (`prepare_for_submit`), the check, then the load.
+- **The check:** one statement on the SQL warehouse (`databricks_api.query`), the walk's table as its parameter. It is assembled from the manifest: every test of `stg_<dataset>`, each wrapped so that whatever it returns becomes one JSON value, `to_json(struct(*))`, beside its description, its column and its severity, then all joined with `union all`. The same shape for every test, whatever it selects.
+- **Failures** (severity `error`): the app reads `row_id` in each failing row's JSON. There, the failure shows on that row, which is the `record_index`, in its column when the test names one (through the lineage for a column the user did not type as such), otherwise on the row as a whole. Missing, it shows on the draft as a whole, in the report box. Nothing is sent: the user corrects and submits again.
+- **Rows that would be replaced** (`warn_overwritten_rows`'s rows): the overwrite question is asked only then, with how many rows and which days. No such row, no question, and the load runs with `allow_overwrite=false`.
+- **Passed:** the load starts and is followed as today, and the walk is locked meanwhile. Its end is read from the run, as today: the walk stays locked until then, so that no edit changes what `ingest` copies. Then the user sees it submitted.
+- Whatever the failure display needs from step 1's removals is rewritten here, its lineage read from the volume, not from a view.
+- **The one try in `dev`:** deploy, `setup_warehouse`, the app run again; a GroSens walk with one bad value submitted, corrected, submitted again and published.
+
+### Step 6: journal entries
+
+Steps 2, 3 and 5 for `stg_journal_entries`: its columns' `entered_as`, its tests checked for `row_id`, its pages' Submit. One try in `dev` at the end, as for GroSens readings.
+
+### Step 7: the docs
+
+As each step lands, CLAUDE.md, `CODING_STANDARDS.md` (Web apps; Drafts and the web apps' database), `ADDING_A_DATASET.md` (a web app's dataset) and `docs/datasets/GROSENS_READINGS.md`, then the journal entries' doc.

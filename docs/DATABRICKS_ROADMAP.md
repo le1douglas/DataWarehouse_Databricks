@@ -6,6 +6,8 @@ The plan builds up in phases. Each phase ends with something that runs end to en
 
 This is a portfolio project on Databricks Free Edition: its limits are accepted, and "prod" is not a real production environment (D3).
 
+**The roadmap continues in `docs/WEBAPPS_AND_WAREHOUSE.md` (owner, 2026-12-23).** This file covered the migration from Postgres, and is kept as its record. The next work, the web apps' drafts judged by the warehouse at Submit (D44), is planned there, under "How it is built".
+
 ## Handoff (for a new session)
 Read this section, then **Progress** below, then the decisions a step names. The owner lets the migration run without a stop after each step (2026-12-14), except: stop when a decided assumption breaks, when only an undocumented workaround is left, and after each phase, for a handoff. Before each handoff, add the phase's risks and what needs the owner's attention to **To review (owner)**, and name them in the closing message (owner, 2026-12-14).
 
