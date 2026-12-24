@@ -3,7 +3,7 @@ from unittest.mock import MagicMock
 import pytest
 from databricks.sdk.service.postgres import Endpoint, EndpointHosts, EndpointStatus
 
-from webapps_tables import create_webapps_tables
+from _shared.lakebase_connection import connect
 
 
 @pytest.mark.parametrize("status", [None, EndpointStatus(), EndpointStatus(hosts=EndpointHosts())])
@@ -13,5 +13,5 @@ def test_a_database_without_a_host_is_refused_before_it_connects(monkeypatch, st
     connect_to_postgres = MagicMock()
     monkeypatch.setattr("psycopg.connect", connect_to_postgres)
     with pytest.raises(RuntimeError, match="no host for projects/webapps-dev/branches/main/endpoints/primary"):
-        create_webapps_tables(client, "projects/webapps-dev/branches/main", "a-principal")
+        connect(client, "projects/webapps-dev/branches/main")
     connect_to_postgres.assert_not_called()

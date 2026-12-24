@@ -1,3 +1,3 @@
 # its pypi package downloads the binary and checks its sha256: this version pins the binary too
-# the jobs' dbt tasks install the same version (databricks/resources/): they move together
+# the jobs' dbt tasks install the same version (dbt_version in databricks/databricks.yml): they move together
 dbt==2.0.20

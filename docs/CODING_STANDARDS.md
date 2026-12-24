@@ -51,7 +51,7 @@ How code in this repository is named and written. Domain terms are defined in `d
 - Before writing SQL or Jinja for a common pattern (pivot, unpivot, date spine, surrogate key, union of relations, deduplication, a column list from a relation), check the installed packages (`packages.yml`) for a macro that does it, dbt_utils first, and use it. Write it by hand only when no macro fits, and say why in a comment (such as `pivot` writing its own alias, so nothing can wrap it). Example: `fct_journal_entries__daily` pivots with `dbt_utils.pivot`. The same holds for data tests (dbt_expectations, dbt_utils, Elementary, above) before a test in `tests/generic/`.
 - Repeated column lists go in a Jinja `{% set %}` list and a loop.
 - Hand-written DDL (`databricks/src/setup_warehouse/create_tables/create_tables.sql`): uppercase keywords, `CREATE TABLE IF NOT EXISTS`, never `CREATE OR REPLACE` (append-only tables refuse it). It is not formatted by any tool.
-- A bronze table declares the load metadata columns first (`docs/GLOSSARY.md`), then only the columns the source sends, every one `STRING`, with `TBLPROPERTIES ('delta.appendOnly' = 'true')`. Databricks has no table inheritance and enforces no key. The list of the load metadata columns is declared three times, once per language, each naming the other two: bronze's DDL, `LOAD_METADATA_COLUMNS` in `databricks/src/load_dataset/ingest/ingest_delivery.py` and the `load_metadata_columns` var in `data_build_tool/dbt_project.yml`.
+- A bronze table declares the load metadata columns first (`docs/GLOSSARY.md`), then only the columns the source sends, every one `STRING`, with `TBLPROPERTIES ('delta.appendOnly' = 'true')`. Databricks has no table inheritance and enforces no key. The list of the load metadata columns is declared three times, once per language, each naming the other two: bronze's DDL, `LOAD_METADATA_COLUMNS` in `databricks/src/load_dataset/ingest/s1_check_request/check_request.py` and the `load_metadata_columns` var in `data_build_tool/dbt_project.yml`.
 - `dbt format` (layout) and `dbt lint` (every rule, reported) are the only SQL tools, run from `data_build_tool/`: do not add another formatter next to them. They read `data_build_tool/.sqlfluff`, SQLFluff's format and rule codes, as SQLFluff does not run on dbt v2 (D21). A cast is `::`, not `cast()`; `group by` and `order by` name their columns, never a number. The hand-written DDL is not formatted by any tool.
 
 
@@ -60,7 +60,7 @@ How code in this repository is named and written. Domain terms are defined in `d
 - Database errors are caught per exception type, printed with context, and re-raised.
 - A function used only inside its module starts with `_`.
 - A function is named with a verb, where one fits: `get_bronze_column_names`, `read_query`, `draw_walk_page`.
-- A job's query is a `.sql` file of its own in a `sql/` folder next to the module that runs it, read once at import with the task's own `read_query` (`databricks/src/load_dataset/ingest/queries.py`). Values are bound to named markers, `:name`, never pasted into the text; a table is `identifier(:schema_prefix || '_bronze.…')`. Only what SQL cannot bind is a `{name}` the code fills, such as the column list of `insert_bronze.sql`, taken from bronze's own columns. No tool lints them: `dbt lint` reads only the dbt project. A web app's few queries, short ones, are a constant in the module that runs them, bound the same way (`_shared/core/warehouse/rooms/rooms.py`).
+- A job's query is a `.sql` file of its own in a `sql/` folder next to the module that runs it, read once at import with `read_query` (`databricks/src/_shared/sql_text.py`). Values are bound to named markers, `:name`, never pasted into the text; a table is `identifier(:schema_prefix || '_bronze.…')`. Only what SQL cannot bind is a `{name}` the code fills, such as the column list of `insert_bronze.sql`, taken from bronze's own columns. No tool lints them: `dbt lint` reads only the dbt project. A web app's few queries, short ones, are a constant in the module that runs them, bound the same way (`_shared/core/warehouse/rooms/rooms.py`).
 
 ## The Databricks jobs
 
@@ -68,22 +68,31 @@ Everything the bundle deploys is in `databricks/`:
 
 ```
 databricks/
-    databricks.yml                  the targets, the variables, the schemas and the landing volumes
+    databricks.yml                  the targets and the variables, the jobs' package versions included
     resources/<job>.job.yml         a job: its tasks, their order, parameters, retries and packages
-    src/<job>/<task>/<task>.py      what a task runs, a script or a notebook, or <task>.sql
-                     <module>.py    what only that task uses
+              warehouse.*.yml       the schemas and the volumes
+              webapps.*.yml         the web apps' app and database
+    src/run_task.py                 starts every python task, by its module's name
+        <job>/<task>/<task>.py      what a task runs, or <task>.sql
                      sql/           the queries its python runs
-    tests/<job>/test_<module>.py    the unit tests
+                     s1_<step>/     a step of a big python task: <step>.py, and its queries in sql/
+                     _shared/       what the task's steps share
+              _shared/              what the job's tasks share
+        _shared/                    what the jobs share: modules, and whole tasks, <task>/<task>.py
+    tests/<job>/test_<module>.py    the unit tests, _shared/ alike
 ```
 
-- A job has one name, its `.job.yml`, its key there and its folder in `src/`: `load_dataset`.
-- A task is named with a verb: `ingest`, `audit`, `record_outcome`. Its folder has its name, and so does the file it runs: `record_outcome/record_outcome.sql`. Several tasks that run one file with other parameters share a folder, named after what it does.
-- The `.job.yml` holds no logic, only what is around a task. A dbt task is the one without a folder: Databricks takes its commands from the yml only, and its code is the dbt project.
-- A task's Python imports only the modules of its own folder, by their bare name: Databricks puts no other folder on the import path, and a script has no `__file__` there (an imported module has). What two tasks need is kept small enough to write in each.
-- A whole task that more than one job runs is in `src/_shared/<task>/`.
+- `src/` has three levels, the same in every job: job, task, step. Only `run_task.py` is directly in `src/`, and no file is directly in a job's folder.
+- **A job** has one name, its `.job.yml`, its key there and its folder in `src/`: `load_dataset`. Everything only that job runs is in its folder, Python and SQL alike.
+- **A task** always has a folder, even for one file, named after its `task_key`, a verb: `record_outcome/`. The file it runs has the same name, `record_outcome.sql`, and is the only `.sql` directly in it: a query a Python task runs is in `sql/`. A task more than one job runs has its folder in `src/_shared/`: `refuse_during_load/`.
+- **A step** is optional, for a Python task too big for one file: `ingest.py` calls its steps in order, all in the one task, and each has a folder next to it, numbered in that order, `s1_check_request/` to `s5_record_state/` (an `s` first, as a Python name cannot start with a digit). A step's module and function have its name without the number, `check_request`. A step never calls another: what one gives the next goes through `ingest.py`.
+- **What is shared** is in the `_shared/` of the lowest level that covers all who use it: a task's for its steps, a job's for its tasks, `src/_shared/` for the jobs. It is written once, and a change to it is tested in all that import it.
+- The `.job.yml` holds no logic, only what is around a task. A task without code of its own has no folder: a dbt task, as Databricks takes its commands from the yml only and its code is the dbt project, and a Run Job task. So the yml, not the folders, lists all of a job's tasks.
+- A Python task is a module with a `main()` that reads its arguments. Its `python_file` is always `src/run_task.py`, its first parameter the module, `load_dataset.ingest.ingest`: Databricks puts only the script's own folder on the import path, so a script inside a job's folder could not import `_shared/`.
+- A module is imported by its full name, `from _shared.schema_prefix import SchemaPrefix`. A job imports from `src/_shared/` and its own folder, never another job's, and a task never from another task's. A module imports only the packages its tasks install: `ingest` has Spark and nothing else, so nothing it imports may need `psycopg`.
 - A job that ends with what another job does runs that job, with a Run Job task (`run_job_task`, the job's id as `${resources.jobs.<job>.id}`), never a copy of its tasks: `reset_database` ends with `run_setup_warehouse`. A job of one target only is declared under that target in its `.job.yml`.
 - A notebook is a `.py` file with `# Databricks notebook source` as its first line, never an `.ipynb`: it reads in a diff and ruff checks it.
-- The tests run in the jobs' own venv: `/opt/venvs/databricks/bin/python -m pytest databricks/tests`. A task folder with Python is added to `pythonpath` and ruff's `src` in `pyproject.toml`, so a module's name is used once across the tasks.
+- The tests run in the jobs' own venv: `/opt/venvs/databricks/bin/python -m pytest databricks/tests`. A test file's name is used once across the folders.
 
 ## Web apps
 
@@ -156,7 +165,7 @@ landing volume (/Volumes/<catalog>/<catalog>_landing)
 
 - The web apps read and write their drafts' rows in Postgres, and start and follow their loads through the Jobs API. The job gets a dataset and a draft's name, and reads the rows through Unity Catalog: never through the app.
 - The sign-in: the Databricks App's is a service principal of its own, which Databricks puts in its environment; the local server's is the pipeline's, `DATABRICKS_*` in the env file.
-- The tables are made by the job `setup_warehouse` (`databricks/src/setup_warehouse/create_webapps_tables/`), whose service principal owns them. The app only reads and writes rows; a server makes no table. A new walk is a new table there, with its grant.
+- The tables are made by the job `setup_warehouse` (`databricks/src/setup_warehouse/create_webapps_tables/sql/create_webapps_tables.sql`), whose service principal owns them. The app only reads and writes rows; a server makes no table. A new walk is a new table there, with its grant.
 - The database is never read on a timer or in a binding (`lakebase_connection.py`): that would hold the page at each read, and keep the database from going to sleep. What such a place needs is kept in memory.
 - A save writes its own row, by its key (`draft_rows.py`). Making the draft new and making it ready for Submit write every row in one transaction.
 - Submit asks, every time, whether the rows may replace what was already submitted (Cancel, Don't overwrite, Overwrite): only the warehouse knows what was sent, by whom or by hand. The answer is the load's `allow_overwrite`. Then the rows are made ready and `load_dataset` started with `{dataset, source: lakebase, source_name: <walk>, allow_overwrite}`.

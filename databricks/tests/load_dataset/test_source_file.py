@@ -1,8 +1,8 @@
 import pytest
 
-import ingest_file
-from delivery import RefusedAtIngest
-from queries import SchemaPrefix
+from _shared.schema_prefix import SchemaPrefix
+from load_dataset.ingest._shared.delivery import RefusedAtIngest
+from load_dataset.ingest.s2_read_delivery import file
 
 
 @pytest.mark.parametrize(
@@ -16,11 +16,11 @@ from queries import SchemaPrefix
     ],
 )
 def test_parse_header(line, header):
-    assert ingest_file.parse_header(line) == header
+    assert file.parse_header(line) == header
 
 
 def test_get_path_names_the_environments_volume():
-    path = ingest_file.get_path(SchemaPrefix("prod", "prod"), "plants_batches", "2026-12-13 batches.csv")
+    path = file.get_path(SchemaPrefix("prod", "prod"), "plants_batches", "2026-12-13 batches.csv")
     assert path == "/Volumes/prod/prod_landing/plants_batches/2026-12-13 batches.csv"
 
 
@@ -39,4 +39,4 @@ def test_get_path_names_the_environments_volume():
 )
 def test_get_path_refuses_a_name_that_is_not_a_bare_one(file_name, reason):
     with pytest.raises(RefusedAtIngest, match=reason):
-        ingest_file.get_path(SchemaPrefix("dev", "dev"), "plants_batches", file_name)
+        file.get_path(SchemaPrefix("dev", "dev"), "plants_batches", file_name)

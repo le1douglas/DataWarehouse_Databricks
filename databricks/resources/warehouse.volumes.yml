@@ -1,0 +1,35 @@
+# a new dataset adds its volume here
+resources:
+  volumes:
+    plants_batches:
+      name: plants_batches
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.landing.name}
+      volume_type: MANAGED
+      comment: plants_batches' files, /Volumes/<catalog>/<catalog>_landing/plants_batches/<file_name>
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+    journal_entries:
+      name: journal_entries
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.landing.name}
+      volume_type: MANAGED
+      comment: journal_entries' files, /Volumes/<catalog>/<catalog>_landing/journal_entries/<file_name>
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+    grosens_readings:
+      name: grosens_readings
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.landing.name}
+      volume_type: MANAGED
+      comment: grosens_readings' files, /Volumes/<catalog>/<catalog>_landing/grosens_readings/<file_name>
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}
+    webapps_tests:
+      name: webapps_tests
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.control.name}
+      volume_type: MANAGED
+      comment: the checks of a draft, dbt's target of staging compiled for a draft (target/manifest.json), and dbt's column lineage of staging (info_schema/)
+      lifecycle:
+        prevent_destroy: ${var.prevent_destroy}

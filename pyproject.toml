@@ -1,22 +1,15 @@
 [tool.pytest.ini_options]
 testpaths = ["python/tests"]
 # the databricks jobs' tests run in their own venv: /opt/venvs/databricks/bin/python -m pytest databricks/tests
-# - a job's script imports the modules of its own folder by name
 pythonpath = [
-    "databricks/src/load_dataset/ingest",
-    "databricks/src/reset_database/delete_landing_files",
-    "databricks/src/reset_database/empty_webapps_tables",
-    "databricks/src/setup_warehouse/create_webapps_tables",
+    "databricks/src",
 ]
 
 [tool.ruff]
 src = [
     "python/src",
     "python/tests",
-    "databricks/src/load_dataset/ingest",
-    "databricks/src/reset_database/delete_landing_files",
-    "databricks/src/reset_database/empty_webapps_tables",
-    "databricks/src/setup_warehouse/create_webapps_tables",
+    "databricks/src",
 ]
 line-length = 120
 
@@ -40,10 +33,7 @@ executionEnvironments = [
     # first match wins. the jobs' venv before the web apps' packages, which still back it: a package only the web apps
     # have would resolve here too
     { root = "databricks", pythonVersion = "3.12", extraPaths = [
-        "databricks/src/load_dataset/ingest",
-        "databricks/src/reset_database/delete_landing_files",
-        "databricks/src/reset_database/empty_webapps_tables",
-        "databricks/src/setup_warehouse/create_webapps_tables",
+        "databricks/src",
         "/opt/venvs/databricks/lib/python3.12/site-packages",
     ] },
     { root = "python", extraPaths = ["python/src"] },

@@ -14,7 +14,7 @@ sources:
                      submission. Written by the grosens_readings web app.
   - name: control
     schema: "{{ target.schema }}_control"
-    description: The state of the pipeline, written only by the job load_dataset (databricks/src/load_dataset/).
+    description: The state of the pipeline, written only by the job load_dataset (databricks/resources/).
     tables:
       - name: ctl_loads
         description: one row per state a load reaches (landed, accepted, refused, published, failed), append only,

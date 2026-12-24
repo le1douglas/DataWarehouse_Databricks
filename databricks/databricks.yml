@@ -36,6 +36,16 @@ variables:
   prevent_destroy:
     description: true in prod
     default: false
+  # the versions of docker/pipeline/requirements-dbt.txt and requirements-databricks.txt: they move together
+  dbt_version:
+    description: the dbt the jobs install
+    default: 2.0.20
+  databricks_sdk_version:
+    description: the databricks-sdk the jobs install
+    default: 0.178.0
+  psycopg_version:
+    description: the psycopg the jobs install
+    default: 3.3.10
 
 # development mode: only the deployer named in the prefix, the service principal dev, may deploy
 # and it would let a job run 4 at a time
@@ -74,84 +84,3 @@ targets:
           permissions:
             - group_name: cultivation_team
               level: CAN_USE
-
-resources:
-  # declared so that a deploy alone gives a complete, empty environment
-  schemas:
-    bronze:
-      name: bronze
-      catalog_name: ${var.catalog}
-      comment: the raw data as it arrived, append only, and staging's views
-      lifecycle:
-        prevent_destroy: ${var.prevent_destroy}
-    silver:
-      name: silver
-      catalog_name: ${var.catalog}
-      comment: each dataset's rows that passed their data tests, and the ref views
-      lifecycle:
-        prevent_destroy: ${var.prevent_destroy}
-    gold:
-      name: gold
-      catalog_name: ${var.catalog}
-      comment: the data model, for the readers
-      lifecycle:
-        prevent_destroy: ${var.prevent_destroy}
-    seeds:
-      name: seeds
-      catalog_name: ${var.catalog}
-      comment: reference data kept by hand, as dbt seeds
-      lifecycle:
-        prevent_destroy: ${var.prevent_destroy}
-    control:
-      name: control
-      catalog_name: ${var.catalog}
-      comment: the loads and their states (ctl_loads, append only), and the web apps' checks of a draft
-      lifecycle:
-        prevent_destroy: ${var.prevent_destroy}
-    elementary:
-      name: elementary
-      catalog_name: ${var.catalog}
-      comment: elementary's tables, every test result of every run
-      lifecycle:
-        prevent_destroy: ${var.prevent_destroy}
-    landing:
-      name: landing
-      catalog_name: ${var.catalog}
-      comment: the files to load, one volume per dataset. a file stays where it was put, loaded or refused
-      lifecycle:
-        prevent_destroy: ${var.prevent_destroy}
-
-  # a new dataset adds its volume here
-  volumes:
-    plants_batches:
-      name: plants_batches
-      catalog_name: ${var.catalog}
-      schema_name: ${resources.schemas.landing.name}
-      volume_type: MANAGED
-      comment: plants_batches' files, /Volumes/<catalog>/<catalog>_landing/plants_batches/<file_name>
-      lifecycle:
-        prevent_destroy: ${var.prevent_destroy}
-    journal_entries:
-      name: journal_entries
-      catalog_name: ${var.catalog}
-      schema_name: ${resources.schemas.landing.name}
-      volume_type: MANAGED
-      comment: journal_entries' files, /Volumes/<catalog>/<catalog>_landing/journal_entries/<file_name>
-      lifecycle:
-        prevent_destroy: ${var.prevent_destroy}
-    grosens_readings:
-      name: grosens_readings
-      catalog_name: ${var.catalog}
-      schema_name: ${resources.schemas.landing.name}
-      volume_type: MANAGED
-      comment: grosens_readings' files, /Volumes/<catalog>/<catalog>_landing/grosens_readings/<file_name>
-      lifecycle:
-        prevent_destroy: ${var.prevent_destroy}
-    webapps_tests:
-      name: webapps_tests
-      catalog_name: ${var.catalog}
-      schema_name: ${resources.schemas.control.name}
-      volume_type: MANAGED
-      comment: the checks of a draft, dbt's target of staging compiled for a draft (target/manifest.json), and dbt's column lineage of staging (info_schema/)
-      lifecycle:
-        prevent_destroy: ${var.prevent_destroy}

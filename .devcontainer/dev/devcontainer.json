@@ -17,9 +17,9 @@
     // dev, written at each rebuild from docker/.env's values. after a new secret: docker/.env, then a rebuild
     "databrickscfg": "umask 077 && printf '[dev]\\nhost = %s\\nauth_type = oauth-m2m\\nclient_id = %s\\nclient_secret = %s\\n' \"$DATABRICKS_HOST\" \"$DATABRICKS_CLIENT_ID\" \"$DATABRICKS_CLIENT_SECRET\" > ~/.databrickscfg",
     // the altimate-code cli, which the plugin altimate-code (.claude/settings.json) runs as its mcp server. here, not in
-    // the image: node comes from the feature below. pinned, the version the plugin's readme was tested with: changed
+    // the image: node comes from the feature below. pinned, 0.12.15 or later for the plugin's /savings: changed
     // here by hand
-    "altimate-code": "npm install -g @altimateai/altimate-code@0.12.14",
+    "altimate-code": "npm install -g @altimateai/altimate-code@0.12.16",
     // the plugin reads dbt's artifacts only from the project's target/ and the packages only from its dbt_packages/,
     // never from DBT_ENGINE_TARGET_PATH or DBT_PACKAGES_INSTALL_PATH: both become links to where dbt writes them. a
     // target/ folder there holds only local dbt output, ignored by git, so it is replaced

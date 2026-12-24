@@ -14,7 +14,3 @@ def main() -> None:
         pages = "\n".join(run.run_page_url or str(run.run_id) for run in runs)
         raise RuntimeError(f"{len(runs)} run(s) of load_dataset queued or running, try again after:\n{pages}")
     print("no run of load_dataset is queued or running")
-
-
-if __name__ == "__main__":
-    main()

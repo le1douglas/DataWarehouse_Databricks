@@ -9,19 +9,18 @@ resources:
       # a person waits for the result
       performance_target: PERFORMANCE_OPTIMIZED
 
-      # the versions of docker/pipeline/requirements-*.txt: they move together
       environments:
         - environment_key: python
           spec:
             environment_version: "6"
             dependencies:
-              - databricks-sdk==0.178.0
-              - psycopg[binary]==3.3.10
+              - databricks-sdk==${var.databricks_sdk_version}
+              - psycopg[binary]==${var.psycopg_version}
         - environment_key: dbt
           spec:
             environment_version: "6"
             dependencies:
-              - dbt==2.0.20
+              - dbt==${var.dbt_version}
 
       tasks:
         - task_key: refuse_during_load
@@ -29,8 +28,9 @@ resources:
           max_retries: 0
           disable_auto_optimization: true
           spark_python_task:
-            python_file: ../src/_shared/refuse_during_load/refuse_during_load.py
+            python_file: ../src/run_task.py
             parameters:
+              - _shared.refuse_during_load.refuse_during_load
               - --load-job-id
               - ${resources.jobs.load_dataset.id}
 
@@ -41,8 +41,9 @@ resources:
           max_retries: 0
           disable_auto_optimization: true
           spark_python_task:
-            python_file: ../src/setup_warehouse/create_webapps_tables/create_webapps_tables.py
+            python_file: ../src/run_task.py
             parameters:
+              - setup_warehouse.create_webapps_tables.create_webapps_tables
               - --database-branch
               - ${resources.postgres_projects.webapps_database.name}/branches/main
               - --webapps-principal

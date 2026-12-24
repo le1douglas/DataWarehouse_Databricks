@@ -3,7 +3,7 @@
 -- column mapping by name lets a column be dropped from an append-only table (probed in dev, 2026-12-23)
 
 -- every column a nullable string: a dbt test reports the row instead of the insert failing
--- the load metadata columns first: also LOAD_METADATA_COLUMNS in ingest_delivery.py and dbt's load_metadata_columns var
+-- the load metadata columns first: also LOAD_METADATA_COLUMNS in check_request.py and dbt's load_metadata_columns var
 CREATE TABLE IF NOT EXISTS IDENTIFIER(:schema_prefix || '_bronze.brnz_journal_entries') (
     row_id STRING NOT NULL COMMENT 'given by ingest, uuid(): see brnz_plants_batches',
     load_id STRING NOT NULL COMMENT 'the load that brought the row, the run id of the job load_dataset',

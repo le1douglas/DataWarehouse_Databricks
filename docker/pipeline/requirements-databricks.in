@@ -1,4 +1,4 @@
-# a job installs its own packages, at this lock's versions: one that moves here moves in the job's file too
+# a job installs its own packages, at this lock's versions: one that moves here moves in databricks/databricks.yml too
 # the versions of serverless environment 6
 -c constraints-databricks.txt
 # what databricks environments setup-local installs to match that environment

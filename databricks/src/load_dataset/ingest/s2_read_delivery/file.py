@@ -4,11 +4,13 @@ import re
 from pyspark.errors import PySparkException
 from pyspark.sql import DataFrame, SparkSession
 
-from delivery import Delivery, RefusedAtIngest
-from queries import SchemaPrefix, quote, read_query
+from _shared.schema_prefix import SchemaPrefix
+from _shared.sql_text import quote, read_query
+from load_dataset.ingest._shared.delivery import Delivery, RefusedAtIngest
+from load_dataset.ingest._shared.load_request import LoadRequest
 
-_READ_FILE = read_query("read_file")
-_READ_FILE_ROWS = read_query("read_file_rows")
+_READ_FILE = read_query(__file__, "read_file")
+_READ_FILE_ROWS = read_query(__file__, "read_file_rows")
 
 # a / or \ would reach another folder, and read_files takes * ? [ ] { } as a glob
 _FORBIDDEN = re.compile(r"[/\\*?\[\]{}]")
@@ -18,8 +20,8 @@ _NOT_PARSABLE = "FAILED_READ_FILE"
 _NO_FILE = "CF_PATH_DOES_NOT_EXIST_FOR_READ_FILES"
 
 
-def read_delivery(spark: SparkSession, schema_prefix: SchemaPrefix, dataset: str, file_name: str) -> Delivery:
-    path = get_path(schema_prefix, dataset, file_name)
+def read_delivery(spark: SparkSession, request: LoadRequest) -> Delivery:
+    path = get_path(request.schema_prefix, request.dataset, request.source_name)
     content_hash, header_line = _read_file(spark, path)
     if header_line is None:
         raise RefusedAtIngest(f"{path} is not utf-8 text, cannot be parsed", uri=path, content_hash=content_hash)

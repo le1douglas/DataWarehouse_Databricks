@@ -3,7 +3,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from delete_landing_files import delete_landing_files
+from reset_database.delete_landing_files.delete_landing_files import delete_landing_files
 
 LANDING = "/Volumes/dev/dev_landing"
 

@@ -1,6 +1,6 @@
 # Setting up an environment in Databricks
 
-How a catalog, `dev` or `prod`, is made ready for the pipeline: once per environment, and again only in a new workspace. Why it is done this way is in `docs/DATABRICKS_DECISIONS.md`.
+The manual setup of a new workspace, once per environment, `dev` and `prod`. How the code is laid out is in `docs/CODING_STANDARDS.md` (The Databricks jobs), and why it is done this way in `docs/DATABRICKS_DECISIONS.md`.
 
 | Step | Who | `dev` | `prod` |
 |---|---|---|---|
@@ -13,6 +13,21 @@ How a catalog, `dev` or `prod`, is made ready for the pipeline: once per environ
 | 7. Connect the readers | the owner | the UI, the grants from the dev container, then Windows | the UI, the SQL editor, then Windows |
 
 Prod is never deployed or run from the dev container: the dev container signs in as `dev`, which has no right on `prod`, and the bundle refuses its deploy (step 3). The owner's part is steps 1 and 2, the approval of each release, and prod's sign-in in GitHub (Prod's deploy, below).
+
+## Before step 1: the identities and the workspace's own values
+
+Each environment's pipeline runs as a service principal of its own, `dev` and `prod`, made by the owner (Settings > Identity and access > Service principals > **Manage** > **Add service principal** > **Add new**). Each has an OAuth secret (its page > **Secrets** > **Generate secret**), shown only once.
+
+A new workspace has its own host, SQL warehouse and application IDs. The ones written here are the current workspace's. They are also in:
+
+| Value | Where |
+|---|---|
+| The workspace's host | `databricks.yml` (both targets), `.github/workflows/deploy.yml`, `docker/.env` |
+| The SQL warehouse | `databricks.yml` finds it by its name, `Serverless Starter Warehouse`; its HTTP path is in `docker/.env` |
+| `dev`'s application ID and secret | `docker/.env` |
+| `prod`'s application ID | `databricks.yml` (`run_as` and `root_path`), `.github/workflows/deploy.yml` |
+| `prod`'s secret | GitHub, the environment `prod`'s secret `DATABRICKS_CLIENT_SECRET` |
+| `analytics`' application ID and secret (step 7) | `docker/.env`, the DSN, Power BI |
 
 ## 1. Create the catalog (the UI)
 
@@ -27,12 +42,12 @@ The bundle cannot do this: on Free Edition's default storage, only the UI or SQL
 ## 2. Grant the catalog (the SQL editor)
 
 Two identities on each catalog, by name:
-- **The owner, all privileges on `dev`:** uploading files to the landing volumes and querying every layer. On `prod`, reading and uploading only: `USE SCHEMA`, `SELECT`, `READ VOLUME` and `WRITE VOLUME`, on the catalog, so on every schema, table and volume in it, those a later release makes too. Owning the catalog is not enough: its owner may grant on what is in it, but has no right on a schema prod's service principal owns, and every schema is its ("Requires permission USE_SCHEMA on SCHEMA 'prod.prod_bronze'", 2026-12-22; [ownership](https://docs.databricks.com/aws/en/data-governance/unity-catalog/manage-privileges/ownership), updated 2026-12-01). Day to day the owner only reads `prod`, and uploads a file to a landing volume only for a load by hand: a convention, which nothing enforces (owner, 2026-12-20).
+- **The owner, all privileges on `dev`:** uploading files to the landing volumes and querying every layer. On `prod`, reading and uploading only: `USE SCHEMA`, `SELECT`, `READ VOLUME` and `WRITE VOLUME`, on the catalog, so on every schema, table and volume in it, those a later release makes too. Owning the catalog is not enough: its owner may grant on what is in it, but has no right on a schema prod's service principal owns, and every schema is its ([ownership](https://docs.databricks.com/aws/en/data-governance/unity-catalog/manage-privileges/ownership)).
 - **The environment's service principal, all privileges and `MANAGE`:** the pipeline's. `MANAGE`, which `ALL PRIVILEGES` does not include, lets `setup_warehouse` give the web apps' identity its part of the catalog. Each environment has its own: `dev`'s is named `dev`, `prod`'s `prod`. The UI's grant dialog does not offer a service principal by name: in SQL it is named by its application ID, in backticks.
 
 `account users` gets nothing: it covers the web apps' identity and anyone added later. A new catalog may come with it, so the statements take it off.
 
-The web apps' identity needs no grant by hand: `setup_warehouse` gives it all it has in the catalog, `ref_rooms` (`src/setup_warehouse/grant_webapps/grant_webapps.sql`), each time it runs. None comes from the app's resources: Databricks gives those only when no wider grant covers them at that moment.
+The web apps' identity needs no grant by hand: `setup_warehouse` gives it all it has in the catalog, silver and the volume `control.webapps_tests` (`src/setup_warehouse/grant_webapps/grant_webapps.sql`), each time it runs.
 
 In the left sidebar, click **SQL Editor**, open a new tab, pick the SQL warehouse, paste the statements for the catalog, select all of them and click **Run selected** (Ctrl+Shift+Enter):
 
@@ -58,7 +73,7 @@ The people who enter data open `webapps-prod` through the group `cultivation_tea
 
 ## 3. Deploy the bundle (the dev container)
 
-It creates the schemas (`bronze`, `silver`, `gold`, `seeds`, `control`, `elementary`, `landing`, each with the environment's prefix; `elementary` stays empty, its models disabled) and one landing volume per dataset, the volume `control.webapps_tests`, owned by the service principal, the jobs (`resources/`, their code in `src/`, and the dbt project, uploaded with them), and the web apps as a Databricks App, stopped (step 6). It can be done while a load runs: each deploy is a new read-only folder (`sync_mode: immutable`), and a run keeps the code it started with.
+It creates the schemas (`bronze`, `silver`, `gold`, `seeds`, `control`, `elementary`, `landing`, each with the environment's prefix; `elementary` stays empty) and one landing volume per dataset, the volume `control.webapps_tests`, owned by the service principal, the jobs (`resources/`, their code in `src/`, and the dbt project, uploaded with them), and the web apps as a Databricks App, stopped (step 6). It can be done while a load runs: each deploy is a new read-only folder (`sync_mode: immutable`), and a run keeps the code it started with.
 
 The prefix is each target's `name_prefix` in `databricks.yml`, `[dev] ` or `[prod] `: a schema is `dev_bronze` or `prod_bronze`, a job `[dev] <name>` or `[prod] <name>`, and the volumes keep their names, in `dev_landing` or `prod_landing`. Dev is also in development mode (`mode: development`), so only the service principal `dev` can deploy it: the mode wants the deployer's name in the prefix.
 
@@ -74,13 +89,13 @@ databricks bundle plan -t dev      # after a deploy: nothing to add, change or d
 
 Prod's is refused from the dev container: only prod's own service principal may deploy it (`run_as` in `databricks.yml`), and only GitHub signs in as it (Prod's deploy, below).
 
-Prod's schemas and volumes have `prevent_destroy`: a deploy that would drop one, such as a volume removed from `databricks.yml`, fails instead.
+Prod's schemas and volumes have `prevent_destroy`: a deploy that would drop one, such as a volume removed from `resources/warehouse.volumes.yml`, fails instead.
 
-A new dataset adds its volume to `databricks.yml`, then a deploy.
+A new dataset adds its volume to `resources/warehouse.volumes.yml`, then a deploy.
 
 ### The web apps' catalog (the owner, the UI, after the first deploy)
 
-`ingest` reads a web app's rows from the web apps' Lakebase database, registered in Unity Catalog as a read-only catalog (`docs/DATABRICKS_DECISIONS.md`, D42): `webapps_dev` or `webapps_prod`. The owner registers it once per environment, after the deploy that made the Lakebase project (`resources/webapps.database.yml`), as registering creates a catalog, which only the owner can (step 1).
+`ingest` reads a web app's rows from the web apps' Lakebase database, registered in Unity Catalog as a read-only catalog: `webapps_dev` or `webapps_prod`. The owner registers it once per environment, after the deploy that made the Lakebase project (`resources/webapps.database.yml`), as registering creates a catalog, which only the owner can (step 1).
 
 1. In the left sidebar, click **Catalog**, then **+** and **Create a catalog**.
 2. **Catalog name:** `webapps_dev` (or `webapps_prod`).
@@ -88,7 +103,7 @@ A new dataset adds its volume to `databricks.yml`, then a deploy.
 4. **Project:** `webapps-dev` (or `webapps-prod`), **branch:** `main`, **database:** `databricks_postgres`.
 5. Click **Create**.
 
-Then, in the SQL editor, the environment's service principal reads it, and the last statement lists the web apps' tables:
+Then, in the SQL editor, the environment's service principal reads it, and the last statement lists the web apps' tables, once step 5 has made them:
 
 ```sql
 -- dev
@@ -100,16 +115,7 @@ GRANT USE CATALOG, USE SCHEMA, SELECT ON CATALOG webapps_prod TO `aa8818db-1d3c-
 SHOW TABLES IN webapps_prod.webapps;
 ```
 
-The web apps do not read it: at Submit, a draft's check sends the draft's rows with its statement (`docs/WEBAPPS_AND_WAREHOUSE.md`, step 9), so the app's own service principal needs no grant on it. The one given to `webapps-dev`'s before can go, by the owner, who gave it:
-
-```sql
--- dev: webapps-dev's service principal
-REVOKE USE CATALOG, USE SCHEMA, SELECT ON CATALOG webapps_dev FROM `c182f5d0-1a2b-4f08-8716-6fde68cd55da`;
-```
-
-`SHOW TABLES` lists `settings`, and `drafts` in a prod still on a release before the drafts' tables; the drafts' own schemas, such as `journal_entries`, come with the `setup_warehouse` of the release that makes them.
-
-**A disabled compute.** Registering, or the web apps, may fail with "Endpoint … is disabled" or "The endpoint has been disabled. Enable it using the API and retry": each project's compute was found disabled after about a day without a connection (`webapps-dev` and `webapps-prod`, 2026-12-21), cause unknown. The UI has no switch for it: the owner enables it with the CLI, signed in as themselves (`databricks auth login --host https://dbc-8b830ee2-a067.cloud.databricks.com --profile owner`, once), here in PowerShell on Windows (in bash, `--json '{"spec": {"disabled": false}}'`):
+**A disabled compute.** Registering, or the web apps, may fail with "Endpoint … is disabled" or "The endpoint has been disabled. Enable it using the API and retry": a project's compute can be found disabled after about a day without a connection, cause unknown. The UI has no switch for it: the owner enables it with the CLI, signed in as themselves (`databricks auth login --host https://dbc-8b830ee2-a067.cloud.databricks.com --profile owner`, once), here in PowerShell on Windows (in bash, `--json '{"spec": {"disabled": false}}'`):
 
 ```powershell
 databricks postgres update-endpoint projects/webapps-prod/branches/main/endpoints/primary spec.disabled --json '{\"spec\": {\"disabled\": false}}' --profile owner
@@ -177,7 +183,7 @@ Its log: `databricks apps logs webapps-dev`.
 
 ## 7. Connect the readers (the owner)
 
-Excel, through the Databricks ODBC driver, and Power BI Desktop read gold, and nothing else, as a service principal of their own, `analytics`, the same on `dev` and `prod`. Not as the owner: the owner owns the catalogs, and no grant narrows an owner's rights. One for both, not one per environment: Power BI Desktop keeps one sign-in per SQL warehouse, by its hostname and HTTP path, and both catalogs are on the same warehouse, so a file of `dev` and one of `prod` cannot sign in as two identities (owner, 2026-12-21). So each report is one file, in `analytics/` (`report.xlsx`, `report.pbix`), reading either catalog: its Power Query parameter `Environment`, `dev` or `prod`, names the catalog, and a query `Gold` builds the schema from it, which every table's query reads. Nothing else names an environment.
+Excel, through the Databricks ODBC driver, and Power BI Desktop read gold, and nothing else, as a service principal of their own, `analytics`, the same on `dev` and `prod`. Not as the owner: the owner owns the catalogs, and no grant narrows an owner's rights. One for both, not one per environment: Power BI Desktop keeps one sign-in per SQL warehouse, by its hostname and HTTP path, and both catalogs are on the same warehouse, so a file of `dev` and one of `prod` cannot sign in as two identities. Each report is one file, in `analytics/` (`report.xlsx`, `report.pbix`), reading either catalog: its Power Query parameter `Environment`, `dev` or `prod`, names the catalog, and a query `Gold` builds the schema from it, which every table's query reads. Nothing else names an environment.
 
 1. **The service principal** (the UI): Settings > Identity and access > Service principals > **Manage** > **Add service principal** > **Add new**, named `analytics`. Its entitlements: **Databricks SQL access** only, **Workspace access** off. Copy its **Application ID**: `8409257b-661e-4fdc-a7f7-9db3ea72d341`, kept in `docker/.env` as `ANALYTICS_DATABRICKS_CLIENT_ID`. It needs no right of its own on the SQL warehouse: the group `users` can use it.
 2. **Its secret** (the same page): the service principal > **Secrets** > **Generate secret**, a lifetime of 730 days (the most until 2027-03-15; 365 from then), the scope `sql` at the access level **Full access**. One secret, for the DSN and for Power BI. Power BI asks for the scope `sql` and cannot be told otherwise, so a secret at **Restricted query** (`sql:restricted-query`) is refused there ("Scopes 'sql' are not assigned to the client … the client has scope(s) [sql:restricted-query]"), though the DSN works with it. Full access still reads gold only: the grants allow nothing else. Scopes cannot be changed once a secret is made.

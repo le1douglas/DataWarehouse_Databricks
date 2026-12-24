@@ -11,14 +11,13 @@ targets:
           # a person waits for the result
           performance_target: PERFORMANCE_OPTIMIZED
 
-          # the versions of docker/pipeline/requirements-databricks.txt: they move together
           environments:
             - environment_key: python
               spec:
                 environment_version: "6"
                 dependencies:
-                  - databricks-sdk==0.178.0
-                  - psycopg[binary]==3.3.10
+                  - databricks-sdk==${var.databricks_sdk_version}
+                  - psycopg[binary]==${var.psycopg_version}
 
           tasks:
             - task_key: refuse_during_load
@@ -26,8 +25,9 @@ targets:
               max_retries: 0
               disable_auto_optimization: true
               spark_python_task:
-                python_file: ../src/_shared/refuse_during_load/refuse_during_load.py
+                python_file: ../src/run_task.py
                 parameters:
+                  - _shared.refuse_during_load.refuse_during_load
                   - --load-job-id
                   - ${resources.jobs.load_dataset.id}
 
@@ -39,8 +39,9 @@ targets:
               max_retries: 0
               disable_auto_optimization: true
               spark_python_task:
-                python_file: ../src/reset_database/delete_landing_files/delete_landing_files.py
+                python_file: ../src/run_task.py
                 parameters:
+                  - reset_database.delete_landing_files.delete_landing_files
                   - --schema-prefix
                   - ${var.schema_prefix}
 
@@ -52,8 +53,9 @@ targets:
               max_retries: 0
               disable_auto_optimization: true
               spark_python_task:
-                python_file: ../src/reset_database/empty_webapps_tables/empty_webapps_tables.py
+                python_file: ../src/run_task.py
                 parameters:
+                  - reset_database.empty_webapps_tables.empty_webapps_tables
                   - --database-branch
                   - ${resources.postgres_projects.webapps_database.name}/branches/main
 

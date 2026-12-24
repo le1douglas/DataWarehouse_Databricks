@@ -24,12 +24,11 @@ resources:
           spec:
             # no dependencies: they would be installed at each run
             environment_version: "6"
-        # the version of docker/pipeline/requirements-dbt.in: they move together
         - environment_key: dbt
           spec:
             environment_version: "6"
             dependencies:
-              - dbt==2.0.20
+              - dbt==${var.dbt_version}
 
       tasks:
         # never retried or repaired: a second try could write the rows twice. send the delivery again, as a new run
@@ -38,8 +37,9 @@ resources:
           max_retries: 0
           disable_auto_optimization: true
           spark_python_task:
-            python_file: ../src/load_dataset/ingest/ingest.py
+            python_file: ../src/run_task.py
             parameters:
+              - load_dataset.ingest.ingest
               - --schema-prefix
               - ${var.schema_prefix}
               - --dataset
