@@ -21,10 +21,10 @@ def keep_as_typed(text: str) -> str:
     return text
 
 
-class DraftGrid(ui.aggrid):
+class DraftGrid[Row: DraftRow](ui.aggrid):
     """Never sorted, and the draft's rows never added or moved: a row's grid row id, its place, is its record_index."""
 
-    def __init__(self, draft: Draft[DraftRow], read_cell_input: CellInput = keep_as_typed) -> None:
+    def __init__(self, draft: Draft[Row], read_cell_input: CellInput = keep_as_typed) -> None:
         self._draft = draft
         self._read_cell_input = read_cell_input
         self._tooltip = FailureTooltip()

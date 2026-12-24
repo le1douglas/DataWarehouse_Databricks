@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import asdict, fields
 from datetime import date, datetime
 
@@ -24,7 +25,7 @@ class Draft[Row: DraftRow](ABC):
         return tuple(field.name for field in fields(cls.ROW))
 
     @abstractmethod
-    def get_keys(self) -> list[tuple[str, ...]]: ...
+    def get_keys(self) -> Sequence[tuple[str, ...]]: ...
 
     def has_rows(self) -> bool:
         return draft_rows.has_rows(self.DATASET, self.name)

@@ -2,6 +2,7 @@ import pytest
 
 import ingest_file
 from delivery import RefusedAtIngest
+from queries import SchemaPrefix
 
 
 @pytest.mark.parametrize(
@@ -19,7 +20,7 @@ def test_parse_header(line, header):
 
 
 def test_get_path_names_the_environments_volume():
-    path = ingest_file.get_path("prod.prod", "plants_batches", "2026-12-13 batches.csv")
+    path = ingest_file.get_path(SchemaPrefix("prod", "prod"), "plants_batches", "2026-12-13 batches.csv")
     assert path == "/Volumes/prod/prod_landing/plants_batches/2026-12-13 batches.csv"
 
 
@@ -38,4 +39,4 @@ def test_get_path_names_the_environments_volume():
 )
 def test_get_path_refuses_a_name_that_is_not_a_bare_one(file_name, reason):
     with pytest.raises(RefusedAtIngest, match=reason):
-        ingest_file.get_path("dev.dev", "plants_batches", file_name)
+        ingest_file.get_path(SchemaPrefix("dev", "dev"), "plants_batches", file_name)

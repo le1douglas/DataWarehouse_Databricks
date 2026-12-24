@@ -1,10 +1,23 @@
+from enum import Enum
+
 from _shared.core import clock
 from _shared.core.draft_row import NOT_AVAILABLE
-from journal_entries.core.journal_entry.journal_entry import DECIMALS, METRICS, AbsolutePosition, JournalEntry
+from journal_entries.core.journal_entry.journal_entry import (
+    DECIMALS,
+    METRICS,
+    AbsolutePosition,
+    JournalEntry,
+    Metric,
+)
 from journal_entries.core.journal_entry.journal_entry_draft import JournalEntryDraft
 
-# by the grid of two columns. one column, on a narrow screen, is not followed: a keyboard means a wide one
-DIRECTION_STEPS = {"left": -1, "right": 1, "up": -2, "down": 2}
+
+class Direction(Enum):
+    # its step, by the grid of two columns. one column, on a narrow screen, is not followed: a keyboard means a wide one
+    LEFT = -1
+    RIGHT = 1
+    UP = -2
+    DOWN = 2
 
 
 def get_walk_title(name: str) -> str:
@@ -22,7 +35,7 @@ class Walk:
     def __init__(self, draft: JournalEntryDraft) -> None:
         self.draft = draft
         # one dict for the page, changed in place: the selected card shows it (bind_text_from)
-        self.live_values = dict.fromkeys(METRICS, "")
+        self.live_values: dict[Metric, str] = dict.fromkeys(METRICS, "")
         self.open_room = ""
         self.selected: AbsolutePosition | None = None
         # for is_confirm_allowed only, asked several times a second
@@ -50,11 +63,11 @@ class Walk:
         self.selected = position
         self._selected_entry = entry
 
-    def move(self, direction: str) -> bool:
+    def move(self, direction: Direction) -> bool:
         """Left and right go round the room. Up and down stop at its edge: going round would change column."""
         if self.selected is None:
             return False
-        step = DIRECTION_STEPS[direction]
+        step = direction.value
         position = self._find_selectable(self._get_selected_index(), step, wrap=abs(step) == 1)
         if position is None:
             return False
@@ -80,7 +93,7 @@ class Walk:
     def get_room_index(self) -> int:
         return self.get_rooms().index(self.open_room)
 
-    def receive_live_value(self, metric: str, value: float | None) -> None:
+    def receive_live_value(self, metric: Metric, value: float | None) -> None:
         if self.selected is not None:
             self.live_values[metric] = NOT_AVAILABLE if value is None else f"{value:.{DECIMALS[metric]}f}"
 

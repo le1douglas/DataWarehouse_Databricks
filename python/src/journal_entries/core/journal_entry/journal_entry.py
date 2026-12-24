@@ -3,16 +3,18 @@ and written again as it is. Staging judges it."""
 
 from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import ClassVar
+from typing import ClassVar, Literal, Self
 
-from _shared.core.draft_row import MEASURED, NOT_AVAILABLE, SKIPPED, DraftRow, is_set
+from _shared.core.draft_row import NOT_AVAILABLE, DraftRow, ReadingStatus, is_set
 
-METRICS = ("ph", "ec", "temperature")
+type Metric = Literal["ph", "ec", "temperature"]
+
+METRICS: tuple[Metric, ...] = ("ph", "ec", "temperature")
 # up to 9999, so staging's range test still judges it
 ML_DIGITS = 4
-DECIMALS = {"ph": 2, "ec": 2, "temperature": 1}
+DECIMALS: dict[Metric, int] = {"ph": 2, "ec": 2, "temperature": 1}
 
-type AbsolutePosition = tuple[str, ...]
+type AbsolutePosition = tuple[str, str, str]
 
 
 @dataclass
@@ -31,6 +33,10 @@ class JournalEntry(DraftRow):
     temperature: str
     remarks: str
 
+    def get_key(self) -> AbsolutePosition:
+        room, bench, spot = super().get_key()
+        return room, bench, spot
+
     def is_ready(self) -> bool:
         if not self.has_reading():
             return True
@@ -38,9 +44,9 @@ class JournalEntry(DraftRow):
         return all(is_set(value) for value in values)
 
     def has_reading(self) -> bool:
-        return self.reading_status != SKIPPED
+        return self.reading_status != ReadingStatus.SKIPPED
 
-    def make_skipped(self, timestamp: datetime) -> "JournalEntry":
+    def make_skipped(self, timestamp: datetime) -> Self:
         """A copy, so it is unchanged should the write fail."""
         skipped = replace(
             self,
@@ -49,14 +55,14 @@ class JournalEntry(DraftRow):
             ml=NOT_AVAILABLE,
             **dict.fromkeys(METRICS, NOT_AVAILABLE),
         )
-        skipped.mark(SKIPPED, timestamp)
+        skipped.mark(ReadingStatus.SKIPPED, timestamp)
         return skipped
 
-    def with_live_values(self, live_values: dict[str, str]) -> "JournalEntry":
+    def with_live_values(self, live_values: dict[Metric, str]) -> Self:
         return replace(self, **live_values)
 
-    def make_confirmed(self, device: str, timestamp: datetime) -> "JournalEntry":
+    def make_confirmed(self, device: str, timestamp: datetime) -> Self:
         """A copy, so it is unchanged should the write fail."""
         confirmed = replace(self, device=device, remarks=self.remarks.strip())
-        confirmed.mark(MEASURED, timestamp)
+        confirmed.mark(ReadingStatus.MEASURED, timestamp)
         return confirmed

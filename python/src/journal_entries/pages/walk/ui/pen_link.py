@@ -4,6 +4,7 @@ from pathlib import Path
 from nicegui import ui
 from nicegui.events import GenericEventArguments
 
+from journal_entries.core.journal_entry.journal_entry import Metric
 from journal_entries.core.pens.mock_pen import SEND_INTERVAL, MockPen
 from journal_entries.core.pens.one_pen import OnePen
 from journal_entries.core.pens.pen import Pen
@@ -14,7 +15,7 @@ type AttachConnect = Callable[[ui.button], None]
 
 
 def link_pen(
-    use_mock_pen: bool, on_live: Callable[[str, float | None], None], on_error: Callable[[str], None]
+    use_mock_pen: bool, on_live: Callable[[Metric, float | None], None], on_error: Callable[[str], None]
 ) -> tuple[Pen, AttachConnect]:
     if use_mock_pen:
         mock_pen = MockPen(on_live=on_live, on_error=on_error)

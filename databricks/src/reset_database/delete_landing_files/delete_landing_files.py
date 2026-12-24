@@ -21,8 +21,10 @@ def delete_contents(client: WorkspaceClient, folder: str) -> int:
 def delete_landing_files(client: WorkspaceClient, schema_prefix: str) -> int:
     if schema_prefix != "dev.dev":
         raise ValueError(f"schema_prefix {schema_prefix}: only dev is reset")
-    volumes = list(client.volumes.list(catalog_name="dev", schema_name="dev_landing"))
-    return sum(delete_contents(client, f"/Volumes/dev/dev_landing/{volume.name}") for volume in volumes)
+    catalog, schema_start = schema_prefix.split(".")
+    landing = f"{schema_start}_landing"
+    volumes = list(client.volumes.list(catalog_name=catalog, schema_name=landing))
+    return sum(delete_contents(client, f"/Volumes/{catalog}/{landing}/{volume.name}") for volume in volumes)
 
 
 def main() -> None:

@@ -57,6 +57,8 @@
         "terminal.integrated.detectLocale": "off",
         // the web apps' python, where pytest is
         "python.defaultInterpreterPath": "/opt/venvs/webapps/bin/python",
+        // pylance's checks: standard also reports an override or a generic that does not fit, which basic does not
+        "python.analysis.typeCheckingMode": "standard",
         // the dbt of docker/pipeline/requirements-dbt.txt, the jobs' version: without it the extension downloads its own
         // into ~/.local/bin. a python script, not the binary: its "dbt lsp" is the language server the extension starts
         // - dbtPath, not the fusionPath of dbt's docs: the setting extension 0.132.0 declares

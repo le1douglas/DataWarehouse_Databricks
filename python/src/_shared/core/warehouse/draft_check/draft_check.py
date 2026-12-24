@@ -16,6 +16,7 @@ from _shared.core.warehouse.draft_check.compiled_draft_tests import (
     CompiledDraftTest,
     CompiledDraftTests,
     CompiledDraftTestsError,
+    Severity,
 )
 from _shared.core.warehouse.draft_check.failure_status import FailureStatus
 from _shared.core.warehouse.draft_check.failures_feedback_draft import FailuresFeedbackDraft
@@ -26,7 +27,6 @@ OVERWRITE_TEST = "warn_overwritten_rows"
 # a draft row's record_index, as staging reads a draft
 _ROW_ID = "row_id"
 _LOCAL_DATE = "local_date"
-_ERROR = "error"
 
 
 class DraftCheckError(RuntimeError): ...
@@ -133,4 +133,4 @@ def _make_row_failure(
 
 
 def _read_status(test: CompiledDraftTest) -> FailureStatus:
-    return FailureStatus.FAIL if test.severity == _ERROR else FailureStatus.WARN
+    return FailureStatus.FAIL if test.severity == Severity.ERROR else FailureStatus.WARN

@@ -2,12 +2,22 @@
 
 import asyncio
 import logging
+from dataclasses import dataclass
 from functools import cache
+from typing import cast
 
 from _shared.core import databricks_api
 from _shared.core.databricks_api import DatabricksApiError
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class Room:
+    room: str
+    room_time: str
+    assigned_stage: str
+
 
 # ref_rooms without a schema: the caller names it, silver's
 _ROOMS_QUERY = """
@@ -22,19 +32,21 @@ order by record_index
 
 def get_room_names(assigned_stage: str, room_time: str | None = None) -> list[str]:
     return [
-        row["room"]
-        for row in _read_rows()
-        if row["assigned_stage"] == assigned_stage and (room_time is None or row["room_time"] == room_time)
+        room.room
+        for room in _read_rooms()
+        if room.assigned_stage == assigned_stage and (room_time is None or room.room_time == room_time)
     ]
 
 
 async def read_ahead() -> None:
     try:
-        await asyncio.to_thread(_read_rows)
+        await asyncio.to_thread(_read_rooms)
     except DatabricksApiError as error:
         logger.warning("the rooms not read at the start, read again when needed: %r", error)
 
 
 @cache
-def _read_rows() -> list[dict[str, str]]:
-    return databricks_api.query(_ROOMS_QUERY, "silver")
+def _read_rooms() -> tuple[Room, ...]:
+    # never null: ref_rooms' tests
+    rows = cast(list[dict[str, str]], databricks_api.query(_ROOMS_QUERY, "silver"))
+    return tuple(Room(**row) for row in rows)

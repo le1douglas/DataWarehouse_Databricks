@@ -3,11 +3,12 @@ git at 842c7a5)."""
 
 from collections.abc import Callable
 
+from journal_entries.core.journal_entry.journal_entry import Metric
 from journal_entries.core.pens.pen import Pen
 
 LIVE_CHARACTERISTICS = {f"983dd3da-d46f-bc05-0100-{number:02d}c278b6b50a" for number in (1, 2, 3)}
 # byte 0 of a live value is a tag that says which metric it is
-LIVE_TAGS = {ord("P"): "ph", ord("E"): "ec", ord("T"): "temperature"}
+LIVE_TAGS: dict[int, Metric] = {ord("P"): "ph", ord("E"): "ec", ord("T"): "temperature"}
 # a value the pen has not got, such as ec with the probe dry
 NO_READING = -9999
 
@@ -15,7 +16,7 @@ NO_READING = -9999
 class OnePen(Pen):
     def __init__(
         self,
-        on_live: Callable[[str, float | None], None],
+        on_live: Callable[[Metric, float | None], None],
         on_error: Callable[[str], None],
     ) -> None:
         self.on_live = on_live

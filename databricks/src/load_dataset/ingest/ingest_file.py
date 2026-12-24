@@ -5,7 +5,7 @@ from pyspark.errors import PySparkException
 from pyspark.sql import DataFrame, SparkSession
 
 from delivery import Delivery, RefusedAtIngest
-from queries import quote, read_query
+from queries import SchemaPrefix, quote, read_query
 
 _READ_FILE = read_query("read_file")
 _READ_FILE_ROWS = read_query("read_file_rows")
@@ -18,7 +18,7 @@ _NOT_PARSABLE = "FAILED_READ_FILE"
 _NO_FILE = "CF_PATH_DOES_NOT_EXIST_FOR_READ_FILES"
 
 
-def read_delivery(spark: SparkSession, schema_prefix: str, dataset: str, file_name: str) -> Delivery:
+def read_delivery(spark: SparkSession, schema_prefix: SchemaPrefix, dataset: str, file_name: str) -> Delivery:
     path = get_path(schema_prefix, dataset, file_name)
     content_hash, header_line = _read_file(spark, path)
     if header_line is None:
@@ -35,15 +35,14 @@ def read_delivery(spark: SparkSession, schema_prefix: str, dataset: str, file_na
     )
 
 
-def get_path(schema_prefix: str, dataset: str, file_name: str) -> str:
+def get_path(schema_prefix: SchemaPrefix, dataset: str, file_name: str) -> str:
     if not file_name.strip():
         raise RefusedAtIngest("the file name is empty")
     if found := sorted(set(_FORBIDDEN.findall(file_name))):
         raise RefusedAtIngest(f"the file name {file_name!r} holds {' '.join(found)}: give the name of a file alone")
     if file_name.startswith(("_", ".")):
         raise RefusedAtIngest(f"the file name {file_name!r} starts with {file_name[0]}: such a file reads as empty")
-    catalog, schema_start = schema_prefix.split(".")
-    return f"/Volumes/{catalog}/{schema_start}_landing/{dataset}/{file_name}"
+    return f"/Volumes/{schema_prefix.catalog}/{schema_prefix.schema_start}_landing/{dataset}/{file_name}"
 
 
 def parse_header(line: str) -> list[str]:

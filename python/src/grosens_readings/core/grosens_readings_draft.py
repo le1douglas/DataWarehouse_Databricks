@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from _shared.core.draft import Draft
-from _shared.core.draft_row import MEASURED, SKIPPED
+from _shared.core.draft_row import ReadingStatus
 from _shared.core.warehouse.rooms.rooms import get_room_names
 from grosens_readings.core.grosens_reading import GrosensReading
 from grosens_readings.settings import ROOM_STAGE
@@ -26,4 +26,4 @@ class GrosensReadingsDraft(Draft[GrosensReading]):
     def _prepare_for_submit_custom_rules(self, rows: list[GrosensReading], now: datetime) -> None:
         """One moment on every row, so a draft sent is always one day."""
         for row in rows:
-            row.mark(MEASURED if row.has_value() else SKIPPED, now)
+            row.mark(ReadingStatus.MEASURED if row.has_value() else ReadingStatus.SKIPPED, now)

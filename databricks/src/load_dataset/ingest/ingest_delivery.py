@@ -1,3 +1,5 @@
+from enum import StrEnum
+
 from pyspark.errors import PySparkException
 from pyspark.sql import SparkSession
 
@@ -5,11 +7,15 @@ import ctl_loads
 import ingest_file
 import ingest_lakebase
 from delivery import Delivery, RefusedAtIngest
-from queries import quote_all, read_columns, read_query
+from queries import SchemaPrefix, quote_all, read_columns, read_query
 
 _INSERT_BRONZE = read_query("insert_bronze")
 
-SOURCES = ("file", "lakebase")
+
+class Source(StrEnum):
+    FILE = "file"
+    LAKEBASE = "lakebase"
+
 
 # also in bronze's DDL and dbt's load_metadata_columns var: change all three
 LOAD_METADATA_COLUMNS = ("row_id", "load_id")
@@ -19,7 +25,7 @@ _ROWS_VIEW = "delivery_rows"
 
 def ingest(
     spark: SparkSession,
-    schema_prefix: str,
+    schema_prefix: SchemaPrefix,
     webapps_catalog: str,
     dataset: str,
     load_id: str,
@@ -27,11 +33,13 @@ def ingest(
     source_name: str,
     allow_overwrite: str,
 ) -> None:
-    # allow_overwrite: true or false as text, as a job parameter is
+    # source and allow_overwrite: any text, as a job parameter is
     delivery = None
     try:
-        bronze, is_overwrite_allowed = check_parameters(spark, schema_prefix, dataset, source, allow_overwrite)
-        delivery = _read_delivery(spark, schema_prefix, webapps_catalog, dataset, source, source_name)
+        bronze, is_overwrite_allowed, known_source = check_parameters(
+            spark, schema_prefix, dataset, source, allow_overwrite
+        )
+        delivery = _read_delivery(spark, schema_prefix, webapps_catalog, dataset, known_source, source_name)
         _check_delivery(spark, schema_prefix, dataset, bronze, delivery, is_overwrite_allowed)
         rows = _copy_to_bronze(spark, schema_prefix, dataset, load_id, delivery)
     except RefusedAtIngest as refusal:
@@ -46,15 +54,15 @@ def ingest(
 
 
 def check_parameters(
-    spark: SparkSession, schema_prefix: str, dataset: str, source: str, allow_overwrite: str
-) -> tuple[list[str], bool]:
+    spark: SparkSession, schema_prefix: SchemaPrefix, dataset: str, source: str, allow_overwrite: str
+) -> tuple[list[str], bool, Source]:
     # the dataset first: a uri is made from its name
     bronze = _read_bronze_columns(spark, schema_prefix, dataset)
     if allow_overwrite.lower() not in ("true", "false"):
         raise RefusedAtIngest(f"allow_overwrite is {allow_overwrite!r}: give true or false")
-    if source not in SOURCES:
-        raise RefusedAtIngest(f"unknown source {source!r}: give one of {', '.join(SOURCES)}")
-    return bronze, allow_overwrite.lower() == "true"
+    if source not in Source:
+        raise RefusedAtIngest(f"unknown source {source!r}: give one of {', '.join(Source)}")
+    return bronze, allow_overwrite.lower() == "true", Source(source)
 
 
 def check_columns(bronze: list[str], dataset: str, columns: list[str]) -> None:
@@ -69,9 +77,9 @@ def check_columns(bronze: list[str], dataset: str, columns: list[str]) -> None:
         raise RefusedAtIngest(f"the columns do not match brnz_{dataset}: " + "; ".join(problems))
 
 
-def _read_bronze_columns(spark: SparkSession, schema_prefix: str, dataset: str) -> list[str]:
-    catalog, schema_start = schema_prefix.split(".")
-    columns = read_columns(spark, catalog, f"{schema_start}_bronze", f"brnz_{dataset}") or []
+def _read_bronze_columns(spark: SparkSession, schema_prefix: SchemaPrefix, dataset: str) -> list[str]:
+    bronze_schema = f"{schema_prefix.schema_start}_bronze"
+    columns = read_columns(spark, schema_prefix.catalog, bronze_schema, f"brnz_{dataset}") or []
     bronze = [name for name in columns if name not in LOAD_METADATA_COLUMNS]
     if not bronze:
         raise RefusedAtIngest(f"unknown dataset {dataset!r}: no bronze table brnz_{dataset}")
@@ -79,16 +87,23 @@ def _read_bronze_columns(spark: SparkSession, schema_prefix: str, dataset: str) 
 
 
 def _read_delivery(
-    spark: SparkSession, schema_prefix: str, webapps_catalog: str, dataset: str, source: str, source_name: str
+    spark: SparkSession,
+    schema_prefix: SchemaPrefix,
+    webapps_catalog: str,
+    dataset: str,
+    source: Source,
+    source_name: str,
 ) -> Delivery:
-    if source == "file":
-        return ingest_file.read_delivery(spark, schema_prefix, dataset, source_name)
-    return ingest_lakebase.read_delivery(spark, webapps_catalog, dataset, source_name)
+    match source:
+        case Source.FILE:
+            return ingest_file.read_delivery(spark, schema_prefix, dataset, source_name)
+        case Source.LAKEBASE:
+            return ingest_lakebase.read_delivery(spark, webapps_catalog, dataset, source_name)
 
 
 def _check_delivery(
     spark: SparkSession,
-    schema_prefix: str,
+    schema_prefix: SchemaPrefix,
     dataset: str,
     bronze: list[str],
     delivery: Delivery,
@@ -101,9 +116,11 @@ def _check_delivery(
     check_columns(bronze, dataset, delivery.columns)
 
 
-def _copy_to_bronze(spark: SparkSession, schema_prefix: str, dataset: str, load_id: str, delivery: Delivery) -> int:
+def _copy_to_bronze(
+    spark: SparkSession, schema_prefix: SchemaPrefix, dataset: str, load_id: str, delivery: Delivery
+) -> int:
     delivery.make_rows().createOrReplaceTempView(_ROWS_VIEW)
-    parameters = {"schema_prefix": schema_prefix, "dataset": dataset, "load_id": load_id, "rows_view": _ROWS_VIEW}
+    parameters = {"schema_prefix": str(schema_prefix), "dataset": dataset, "load_id": load_id, "rows_view": _ROWS_VIEW}
     text = _INSERT_BRONZE.format(columns=quote_all(delivery.columns))
     try:
         (result,) = spark.sql(text, args=parameters).collect()

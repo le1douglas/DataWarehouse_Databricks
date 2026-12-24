@@ -7,6 +7,7 @@ import argparse
 from databricks.connect import DatabricksSession
 
 from ingest_delivery import ingest
+from queries import SchemaPrefix
 
 
 def main() -> None:
@@ -24,7 +25,7 @@ def main() -> None:
     spark = DatabricksSession.builder.getOrCreate()
     ingest(
         spark,
-        arguments.schema_prefix,
+        SchemaPrefix.parse(arguments.schema_prefix),
         arguments.webapps_catalog,
         arguments.dataset,
         arguments.load_id,

@@ -3,14 +3,15 @@ from collections.abc import Callable
 from nicegui import ui
 
 from _shared.core.draft import Draft
+from _shared.core.draft_row import DraftRow
 from _shared.ui.draft_grid.draft_grid import CellInput, DraftGrid, keep_as_typed
 from _shared.ui.page_layout import fill_screen_height
 from _shared.ui.status_bar import StatusBar
 from _shared.ui.submit.submit_flow import SubmitFlow, do_nothing
 
 
-def draw_submit_page(
-    draft: Draft,
+def draw_submit_page[Row: DraftRow](
+    draft: Draft[Row],
     *,
     title: str,
     back_url: str,

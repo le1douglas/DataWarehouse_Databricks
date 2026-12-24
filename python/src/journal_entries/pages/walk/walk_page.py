@@ -7,7 +7,7 @@ from _shared.ui.status_bar import StatusBar
 from journal_entries import page_urls
 from journal_entries.core.journal_entry.journal_entry import AbsolutePosition, JournalEntry
 from journal_entries.core.journal_entry.journal_entry_draft import JournalEntryDraft
-from journal_entries.core.walk.walk import Walk, get_walk_title, is_review_allowed
+from journal_entries.core.walk.walk import Direction, Walk, get_walk_title, is_review_allowed
 from journal_entries.pages.walk.ui.connect_dialog import ConnectDialog
 from journal_entries.pages.walk.ui.journal_entry_card import JournalEntryCard, format_bench_spot_label
 from journal_entries.pages.walk.ui.pen_link import link_pen
@@ -17,7 +17,12 @@ from journal_entries.pages.walk.ui.walk_complete_dialog import WalkCompleteDialo
 from journal_entries.settings import ALWAYS_ALLOW_REVIEW, USE_MOCK_PEN, WALKS
 
 # outside the fields and from the ml alike
-ARROW_DIRECTIONS = {"ArrowLeft": "left", "ArrowRight": "right", "ArrowUp": "up", "ArrowDown": "down"}
+ARROW_DIRECTIONS = {
+    "ArrowLeft": Direction.LEFT,
+    "ArrowRight": Direction.RIGHT,
+    "ArrowUp": Direction.UP,
+    "ArrowDown": Direction.DOWN,
+}
 ROOM_STEPS = {"PageUp": -1, "PageDown": 1}
 CONFIRM_KEY = "Enter"
 SKIP_KEY = "s"
@@ -120,7 +125,7 @@ class WalkPage:
         if self._walk.move_room(step):
             self._show_room()
 
-    def _move(self, direction: str) -> None:
+    def _move(self, direction: Direction) -> None:
         if self._walk.move(direction):
             self._show_room()
 

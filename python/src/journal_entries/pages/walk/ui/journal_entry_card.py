@@ -3,7 +3,7 @@ from typing import Any, Protocol
 
 from nicegui import ui
 
-from journal_entries.core.journal_entry.journal_entry import METRICS, ML_DIGITS, AbsolutePosition, JournalEntry
+from journal_entries.core.journal_entry.journal_entry import METRICS, ML_DIGITS, AbsolutePosition, JournalEntry, Metric
 
 # n.a, not taken, is shown as it is
 NOT_FILLED = "–"
@@ -42,7 +42,7 @@ class JournalEntryCard(ui.card):
         self,
         entry: JournalEntry,
         is_selected: bool,
-        live_values: dict[str, str],
+        live_values: dict[Metric, str],
         actions: CardActions,
     ) -> None:
         super().__init__()
@@ -116,7 +116,7 @@ class JournalEntryCard(ui.card):
         for field in self._fields:
             field.on_value_change(lambda: on_change(entry))
 
-    def _bind_live_values(self, live_values: dict[str, str]) -> None:
+    def _bind_live_values(self, live_values: dict[Metric, str]) -> None:
         for metric, value in self._values.items():
             value.bind_text_from(live_values, metric, backward=_format_shown_value)
 

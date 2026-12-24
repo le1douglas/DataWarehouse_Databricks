@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 from dataclasses import dataclass
+from enum import StrEnum
 from functools import cache
 from typing import Any
 
@@ -30,6 +31,11 @@ where lineage.parent_node_unique_id like 'source.%'
 class CompiledDraftTestsError(RuntimeError): ...
 
 
+class Severity(StrEnum):
+    ERROR = "error"
+    WARN = "warn"
+
+
 @dataclass(frozen=True)
 class CompiledDraftTest:
     """columns: the staging columns it names, its column and any argument that is one, in staging's order."""
@@ -37,7 +43,7 @@ class CompiledDraftTest:
     name: str
     sql: str
     description: str
-    severity: str
+    severity: Severity
     columns: tuple[str, ...]
 
 
@@ -77,7 +83,8 @@ def read_compiled_draft_tests(
             for node in manifest["nodes"].values()
             if node["resource_type"] == "test" and staging_id in node["depends_on"]["nodes"]
         )
-    except (KeyError, StopIteration, TypeError) as error:
+    # ValueError: a severity dbt does not write
+    except (KeyError, StopIteration, TypeError, ValueError) as error:
         raise CompiledDraftTestsError(f"no compiled tests of {dataset} in {_MANIFEST}: {error!r}") from error
     if not tests:
         raise CompiledDraftTestsError(f"no compiled tests of {dataset} in {_MANIFEST}")
@@ -98,7 +105,7 @@ def _read_test(node: dict[str, Any], staging_columns: tuple[str, ...]) -> Compil
         name=node.get("test_metadata", {}).get("name", node["name"]),
         sql=node["compiled_code"],
         description=node["config"].get("meta", {}).get("description") or node["name"],
-        severity=str(node["config"].get("severity", "error")).lower(),
+        severity=Severity(str(node["config"].get("severity", "error")).lower()),
         columns=tuple(column for column in staging_columns if column in named),
     )
 

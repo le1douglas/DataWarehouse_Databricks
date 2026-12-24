@@ -90,6 +90,12 @@ def test_read_checks_refuses_a_dataset_without_tests():
         read_compiled_draft_tests(MANIFEST, LINEAGE, "nothing")
 
 
+def test_read_checks_refuses_a_severity_dbt_does_not_write():
+    manifest = {"nodes": MANIFEST["nodes"] | {"test.a": make_test("not_null_with_context", "room", severity="fatal")}}
+    with pytest.raises(CompiledDraftTestsError, match="fatal"):
+        read_compiled_draft_tests(manifest, LINEAGE, "readings")
+
+
 def test_make_statement_wraps_every_test_as_json():
     statement = make_statement(read_compiled_draft_tests(MANIFEST, LINEAGE, "readings"))
     assert statement.count("union all") == 4

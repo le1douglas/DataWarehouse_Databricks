@@ -2,6 +2,10 @@ import pytest
 
 import ingest_delivery
 from delivery import RefusedAtIngest
+from ingest_delivery import Source
+from queries import SchemaPrefix
+
+DEV = SchemaPrefix("dev", "dev")
 
 
 def test_check_columns_takes_them_in_any_order():
@@ -56,11 +60,12 @@ def SparkWithBronze():
 
 @pytest.mark.parametrize(("text", "allowed"), [("true", True), ("false", False), ("True", True), ("FALSE", False)])
 def test_check_parameters_reads_allow_overwrite(text, allowed):
-    bronze, is_overwrite_allowed = ingest_delivery.check_parameters(
-        SparkWithBronze(), "dev.dev", "plants_batches", "file", text
+    bronze, is_overwrite_allowed, source = ingest_delivery.check_parameters(
+        SparkWithBronze(), DEV, "plants_batches", "file", text
     )
     assert bronze == ["room", "strain"]
     assert is_overwrite_allowed is allowed
+    assert source is Source.FILE
 
 
 @pytest.mark.parametrize(
@@ -76,7 +81,7 @@ def test_check_parameters_reads_allow_overwrite(text, allowed):
 )
 def test_check_parameters_refuses_and_says_why(source, allow_overwrite, reason):
     with pytest.raises(RefusedAtIngest, match=reason):
-        ingest_delivery.check_parameters(SparkWithBronze(), "dev.dev", "plants_batches", source, allow_overwrite)
+        ingest_delivery.check_parameters(SparkWithBronze(), DEV, "plants_batches", source, allow_overwrite)
 
 
 def _record(monkeypatch) -> list:
@@ -98,11 +103,9 @@ def test_ingest_refuses_an_unknown_dataset_before_it_reads_the_delivery(monkeypa
     _never_read(monkeypatch)
 
     with pytest.raises(RefusedAtIngest, match="unknown dataset '../x'"):
-        ingest_delivery.ingest(
-            SparkWithoutTables(), "dev.dev", "webapps_dev", "../x", "a-load", "file", "a.csv", "false"
-        )
+        ingest_delivery.ingest(SparkWithoutTables(), DEV, "webapps_dev", "../x", "a-load", "file", "a.csv", "false")
 
-    assert recorded == [("dev.dev", "a-load", "../x", "refused_at_ingest", "a.csv", None)]
+    assert recorded == [(DEV, "a-load", "../x", "refused_at_ingest", "a.csv", None)]
 
 
 def test_ingest_refuses_an_unknown_source_before_it_reads_the_delivery(monkeypatch):
@@ -110,9 +113,7 @@ def test_ingest_refuses_an_unknown_source_before_it_reads_the_delivery(monkeypat
     _never_read(monkeypatch)
 
     with pytest.raises(RefusedAtIngest, match="unknown source 'api'"):
-        ingest_delivery.ingest(
-            SparkWithBronze(), "dev.dev", "webapps_dev", "plants_batches", "a-load", "api", "a", "true"
-        )
+        ingest_delivery.ingest(SparkWithBronze(), DEV, "webapps_dev", "plants_batches", "a-load", "api", "a", "true")
 
     assert [values[3:5] for values in recorded] == [("refused_at_ingest", "a")]
 
@@ -127,7 +128,7 @@ def test_a_refusal_of_the_source_is_recorded_with_the_uri_and_the_hash_it_read(m
     monkeypatch.setattr(ingest_delivery.ingest_file, "read_delivery", read_delivery)
     with pytest.raises(RefusedAtIngest, match="not utf-8"):
         ingest_delivery.ingest(
-            SparkWithBronze(), "dev.dev", "webapps_dev", "plants_batches", "a-load", "file", "a.csv", "true"
+            SparkWithBronze(), DEV, "webapps_dev", "plants_batches", "a-load", "file", "a.csv", "true"
         )
 
-    assert recorded == [("dev.dev", "a-load", "plants_batches", "refused_at_ingest", uri, "a-hash")]
+    assert recorded == [(DEV, "a-load", "plants_batches", "refused_at_ingest", uri, "a-hash")]

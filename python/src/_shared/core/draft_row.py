@@ -1,11 +1,16 @@
 from abc import ABC
 from dataclasses import dataclass, fields
 from datetime import datetime
+from enum import StrEnum
 from typing import ClassVar, Self
 
-IN_PROGRESS = "in_progress"
-MEASURED = "measured"
-SKIPPED = "skipped"
+
+class ReadingStatus(StrEnum):
+    IN_PROGRESS = "in_progress"
+    MEASURED = "measured"
+    SKIPPED = "skipped"
+
+
 # null from staging on. in the draft, empty is not filled yet
 NOT_AVAILABLE = "n.a"
 STATE_COLUMNS = ("reading_status", "date_time")
@@ -33,7 +38,7 @@ class DraftRow(ABC):
         values = (
             dict.fromkeys((field.name for field in fields(cls)), "")
             | dict(zip(cls.KEY_COLUMNS, key, strict=True))
-            | {"reading_status": IN_PROGRESS}
+            | {"reading_status": ReadingStatus.IN_PROGRESS.value}
         )
         return cls(**values)
 
@@ -41,16 +46,17 @@ class DraftRow(ABC):
     def get_value_columns(cls) -> tuple[str, ...]:
         return tuple(field.name for field in fields(cls) if field.name not in (*cls.KEY_COLUMNS, *STATE_COLUMNS))
 
-    def mark(self, status: str, timestamp: datetime) -> None:
+    def mark(self, status: ReadingStatus, timestamp: datetime) -> None:
         """Always to the microsecond: isoformat without timespec drops them when they are 0."""
-        self.reading_status = status
+        # the value, a plain str, as every field is
+        self.reading_status = status.value
         self.date_time = timestamp.isoformat(timespec="microseconds")
 
     def get_key(self) -> tuple[str, ...]:
         return tuple(getattr(self, column) for column in self.KEY_COLUMNS)
 
     def is_in_progress(self) -> bool:
-        return self.reading_status == IN_PROGRESS
+        return self.reading_status == ReadingStatus.IN_PROGRESS
 
     def has_value(self) -> bool:
         return any(is_set(getattr(self, column)) for column in self.get_value_columns())
