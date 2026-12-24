@@ -1,5 +1,5 @@
 """The growing rooms, from the warehouse's ref_rooms (seed_rooms.csv), read with a query on the SQL warehouse
-(databricks_api.py): the rooms a draft is made with, in the order they are walked. A web app finds its rooms by what
+(databricks_api.py): the rooms a draft is made with, in seed_rooms' order. A web app finds its rooms by what
 they are, their assigned_stage and room_time, never by a list of its own.
 
 - read once per process, kept until the server stops: started in the background as the server starts (read_ahead), so
@@ -23,8 +23,8 @@ _ROOMS_QUERY = (Path(__file__).parent / "sql" / "rooms.sql").read_text(encoding=
 
 
 def get_room_names(assigned_stage: str, room_time: str | None = None) -> list[str]:
-    """The names of the rooms of the stage, and of the room_time when given, such as morning, in the order they are
-    walked.
+    """The names of the rooms of the stage, and of the room_time when given, such as morning, in seed_rooms'
+    order.
 
     - DatabricksApiError: the rooms could not be read
     """
@@ -46,5 +46,5 @@ async def read_ahead() -> None:
 
 @cache
 def _read_rows() -> list[dict[str, str]]:
-    """Every room, in walk order, read at the first call of the process, kept after."""
+    """Every room, in seed_rooms' order, read at the first call of the process, kept after."""
     return databricks_api.query(_ROOMS_QUERY, "silver")

@@ -5,7 +5,7 @@ from nicegui import ui
 
 from _shared.core.warehouse.failures_feedback_load import FailuresFeedbackLoad
 
-# each status of a failure of the walk as a whole: its icon and its color
+# each status of a failure of the draft as a whole: its icon and its color
 _STATUS_ICONS = {
     "error": ("report", "negative"),
     "fail": ("error", "negative"),

@@ -24,12 +24,12 @@ def is_set(value: str) -> bool:
 
 
 @dataclass
-class WorkInProgressRow(ABC):
+class DraftRow(ABC):
     """One row of a draft, every field text, as in its table: the table's row is ROW(**row), the object's row
     asdict(row), nothing converted. What every row shares is here, a dataset's rules are its subclass's methods.
 
     - a subclass per dataset, a dataclass: one field per column of its bronze table, the same names, in its order,
-      but record_index, the table's own, every field str. the draft's columns (Draft.get_columns): its walk's table
+      but record_index, the table's own, every field str. the draft's columns (Draft.get_columns): its table
       has the same (databricks/src/setup_warehouse/create_webapps_tables/), and a load refuses one that differs from
       bronze, at ingest
     - reading_status and date_time its own fields, first, as in the bronze table: every web app's dataset has them,

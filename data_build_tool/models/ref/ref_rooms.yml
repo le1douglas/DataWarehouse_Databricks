@@ -44,7 +44,7 @@ models:
               config:
                 meta:
                   description: benches_total is missing
-      # the room's row in seed_rooms, 0 for the first: the order the rooms are walked in, as a table keeps no order of
+      # the room's row in seed_rooms, 0 for the first: the order the rooms are measured in, as a table keeps no order of
       # its own. the web apps read it (python/src/_shared/core/warehouse/rooms.py); gold leaves it out
       - name: record_index
         data_tests:

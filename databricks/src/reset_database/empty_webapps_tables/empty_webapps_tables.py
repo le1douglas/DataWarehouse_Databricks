@@ -1,7 +1,7 @@
 # a task of the job reset_database (databricks/resources/reset_database.job.yml): every table of dev's web apps'
-# database emptied, the walks' rows, but the settings
+# database emptied, the drafts' rows and what is kept of each draft, but the settings
 # - the tables stay, with their grants: they are made by setup_warehouse (create_webapps_tables.sql). found by their
-#   owner, the pipeline's service principal, in any schema, so a new web app's or walk's table is emptied too
+#   owner, the pipeline's service principal, in any schema, so a new web app's or draft's table is emptied too
 # - for good: postgres keeps nothing of a truncated table
 # - in python: a sql task runs on the sql warehouse, which does not reach that database
 # - signs in as whoever runs the job, the pipeline's service principal, which owns the tables
@@ -12,12 +12,12 @@ from databricks.sdk import WorkspaceClient
 from psycopg import sql
 
 # what a person chose in the settings dialog, not data: schema.table
-# - each walk's last run id is kept with them: the walk, without rows, starts again as a page opens, which deletes it
+# - webapps.drafts_metadata is emptied with the drafts: a draft's last Submit goes with its rows
 KEPT_TABLES = ["webapps.settings"]
 
 
 def connect(client: WorkspaceClient, database_branch: str) -> psycopg.Connection:
-    # to dev's project, its only branch. refused for any other: webapps-prod has prod's walks
+    # to dev's project, its only branch. refused for any other: webapps-prod has prod's drafts
     if database_branch != "projects/webapps-dev/branches/main":
         raise ValueError(f"database_branch {database_branch}: only dev is reset")
     # primary: the compute that comes with the branch

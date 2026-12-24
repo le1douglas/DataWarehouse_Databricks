@@ -107,7 +107,7 @@ The web apps do not read it: at Submit, a draft's check sends the draft's rows w
 REVOKE USE CATALOG, USE SCHEMA, SELECT ON CATALOG webapps_dev FROM `c182f5d0-1a2b-4f08-8716-6fde68cd55da`;
 ```
 
-`SHOW TABLES` lists `settings`, and `drafts` in a prod still on a release before the walks' tables; the walks' own schemas, such as `journal_entries`, come with the `setup_warehouse` of the release that makes them.
+`SHOW TABLES` lists `settings`, and `drafts` in a prod still on a release before the drafts' tables; the drafts' own schemas, such as `journal_entries`, come with the `setup_warehouse` of the release that makes them.
 
 **A disabled compute.** Registering, or the web apps, may fail with "Endpoint … is disabled" or "The endpoint has been disabled. Enable it using the API and retry": each project's compute was found disabled after about a day without a connection (`webapps-dev` and `webapps-prod`, 2026-12-21), cause unknown. The UI has no switch for it: the owner enables it with the CLI, signed in as themselves (`databricks auth login --host https://dbc-8b830ee2-a067.cloud.databricks.com --profile owner`, once), here in PowerShell on Windows (in bash, `--json '{"spec": {"disabled": false}}'`):
 

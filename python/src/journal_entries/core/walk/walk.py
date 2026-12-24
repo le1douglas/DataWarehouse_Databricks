@@ -1,7 +1,7 @@
 """The walk through the rooms, such as the morning walk: no UI, so it is tested without a browser."""
 
 from _shared.core import clock
-from _shared.core.work_in_progress_row import NOT_AVAILABLE
+from _shared.core.draft_row import NOT_AVAILABLE
 from journal_entries.core.journal_entry.journal_entry import DECIMALS, METRICS, AbsolutePosition, JournalEntry
 from journal_entries.core.journal_entry.journal_entry_draft import JournalEntryDraft
 

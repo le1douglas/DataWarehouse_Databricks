@@ -4,7 +4,16 @@
       "mcp__claude-in-chrome__tabs_context_mcp"
     ]
   },
+  "extraKnownMarketplaces": {
+    "altimate-claude-plugin": {
+      "source": {
+        "source": "github",
+        "repo": "AltimateAI/altimate-claude-plugin"
+      }
+    }
+  },
   "enabledPlugins": {
-    "databricks@claude-plugins-official": true
+    "databricks@claude-plugins-official": true,
+    "altimate-code@altimate-claude-plugin": true
   }
 }

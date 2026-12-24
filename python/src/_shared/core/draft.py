@@ -1,9 +1,10 @@
-"""A web app's draft: one walk of its dataset, such as the morning walk or the day's GroSens readings, every row of the
-walk from the start, in a table of its own in the web apps' database (core/database/walk_rows.py). The table is the
-source of truth: a row object is a view of a row, read from it, changed and written back to its row by its key.
+"""A web app's draft: what its user sees and works on, such as journal entries' morning walk or the day's GroSens
+readings, every row from the start, in a table of its own in the web apps' database (core/database/draft_rows.py).
+The table is the source of truth: a row object is a view of a row, read from it, changed and written back to its row by
+its key.
 
-Here the mechanics, the same for every dataset: the columns, its rows as objects (WorkInProgressRow,
-work_in_progress_row.py), each row read and written, the rows it is made with, and the draft made ready for Submit.
+Here the mechanics, the same for every dataset: the columns, its rows as objects (DraftRow,
+draft_row.py), each row read and written, the rows it is made with, and the draft made ready for Submit.
 What a dataset fills its rows with is its subclasses': its row class and its draft class.
 """
 
@@ -11,17 +12,17 @@ from abc import ABC, abstractmethod
 from dataclasses import asdict, fields
 from datetime import date, datetime
 
-from _shared.core.database import walk_rows
-from _shared.core.work_in_progress_row import NOT_AVAILABLE, WorkInProgressRow
+from _shared.core.database import draft_rows
+from _shared.core.draft_row import NOT_AVAILABLE, DraftRow
 
 
-class Draft[Row: WorkInProgressRow](ABC):
+class Draft[Row: DraftRow](ABC):
     """The draft of the dataset and the name, such as grosens_readings' grosens, each row a ROW.
 
-    - in the web apps' database, one row per position (walk_rows.py): it outlives a refresh and the server, and dev
+    - in the web apps' database, one row per position (draft_rows.py): it outlives a refresh and the server, and dev
       and prod each have their own. its table is <DATASET>.<name>
-    - its last Submit: the day of its latest Submit whose load started, forgotten as it starts again (walk_rows.py)
-    - the walk's latest version: Submit sends it as it is, and leaves it there, what bronze got. a load reads it itself
+    - its last Submit: the day of its latest Submit whose load started, forgotten as it starts again (draft_rows.py)
+    - the draft's latest version: Submit sends it as it is, and leaves it there, what bronze got. a load reads it itself
       (submission.py)
     - started new (start), with one row per key of the unit (get_keys), in their order: its key,
       in_progress, every other value empty (ROW.initial). by the page as it opens (submission.open_draft), and by a
@@ -55,28 +56,33 @@ class Draft[Row: WorkInProgressRow](ABC):
 
     def has_rows(self) -> bool:
         """Whether the draft has rows: none before its first start, or after a reset."""
-        return walk_rows.has_rows(self.DATASET, self.name)
+        return draft_rows.has_rows(self.DATASET, self.name)
 
     def read_last_submitted_on(self) -> date | None:
         """The day of its latest Submit whose load started. None when it was not sent since it started."""
-        return walk_rows.read_last_submitted_on(self.DATASET, self.name)
+        return draft_rows.read_last_submitted_on(self.DATASET, self.name)
 
     def write_last_submitted_on(self, day: date) -> None:
         """Saves the day of the Submit whose load has just started."""
-        walk_rows.write_last_submitted_on(self.DATASET, self.name, day)
+        draft_rows.write_last_submitted_on(self.DATASET, self.name, day)
 
     def start(self) -> None:
         """Starts the draft again: one row per key of the unit, new, in place of every row it had, its last
         Submit forgotten.
 
         - DatabricksApiError: the rooms not read, nothing made. the page fails with why, and the next read tries again
+        - ValueError: no keys, such as no room of ref_rooms with the unit's stage after a seed change, nothing made: a
+          draft without rows would be started again at every read and write, the event loop held for every page
         """
-        rows = [asdict(self.ROW.initial(key)) for key in self.get_keys()]
-        walk_rows.start(self.DATASET, self.name, rows)
+        keys = self.get_keys()
+        if not keys:
+            raise ValueError(f"{self.DATASET}.{self.name}: no rows to make, no room of its unit in ref_rooms")
+        rows = [asdict(self.ROW.initial(key)) for key in keys]
+        draft_rows.start(self.DATASET, self.name, rows)
 
     def read_rows(self) -> list[Row]:
         """Every row as it is in the database, in its order, every value as text. Made when it has none."""
-        while not (rows := walk_rows.read(self.DATASET, self.name, self.get_columns())):
+        while not (rows := draft_rows.read(self.DATASET, self.name, self.get_columns())):
             self.start()
         return [self.ROW(**row) for row in rows]
 
@@ -99,7 +105,7 @@ class Draft[Row: WorkInProgressRow](ABC):
         - ValueError: no row of its key
         """
         key = dict(zip(self.ROW.KEY_COLUMNS, row.get_key(), strict=True))
-        while not walk_rows.write(self.DATASET, self.name, key, asdict(row)):
+        while not draft_rows.write(self.DATASET, self.name, key, asdict(row)):
             if self.has_rows():
                 raise ValueError(f"no row for {self._describe_key(row.get_key())}")
             self.start()
@@ -123,7 +129,7 @@ class Draft[Row: WorkInProgressRow](ABC):
             for column in self.ROW.get_value_columns():
                 if getattr(row, column) == "":
                     setattr(row, column, NOT_AVAILABLE)
-        walk_rows.write_all(self.DATASET, self.name, [asdict(row) for row in rows])
+        draft_rows.write_all(self.DATASET, self.name, [asdict(row) for row in rows])
 
     def _prepare_for_submit_custom_rules(self, rows: list[Row], now: datetime) -> None:
         """The dataset's changes to its rows, in place, as the draft is made ready for Submit, before n.a: none,

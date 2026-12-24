@@ -8,10 +8,10 @@ from nicegui import events, ui
 
 from _shared.core.database.lakebase import DatabaseError
 from _shared.core.draft import Draft
+from _shared.core.draft_row import DraftRow
 from _shared.core.warehouse.databricks_api import DatabricksApiError
 from _shared.core.warehouse.failures_feedback_cell import read_failures_feedback_cells, read_whole_row_statuses
 from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow
-from _shared.core.work_in_progress_row import WorkInProgressRow
 from _shared.ui.failure_status_classes import CELL_CLASSES, ROW_CLASSES
 from _shared.ui.failure_tooltip import FailureTooltip
 
@@ -24,9 +24,9 @@ def keep_as_typed(text: str) -> str:
     return text
 
 
-class WorkInProgressGrid(ui.aggrid):
+class DraftGrid(ui.aggrid):
     """One line per row of the draft, in its order, every column of the draft in its order, every value as text: a
-    faithful picture of the walk's table. Its rows go to the browser as the row objects they are, rowData.
+    faithful picture of the draft's table. Its rows go to the browser as the row objects they are, rowData.
 
     - not sorted, columns not moved: the draft's order
     - a row's grid row id, AG Grid's name for it, not the warehouse's row_id: its place in the draft, from 0, AG
@@ -46,7 +46,7 @@ class WorkInProgressGrid(ui.aggrid):
       getRowClass and FailureTooltip
     """
 
-    def __init__(self, draft: Draft[WorkInProgressRow], read_cell_input: CellInput = keep_as_typed) -> None:
+    def __init__(self, draft: Draft[DraftRow], read_cell_input: CellInput = keep_as_typed) -> None:
         self._draft = draft
         self._read_cell_input = read_cell_input
         self._tooltip = FailureTooltip()

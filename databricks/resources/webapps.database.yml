@@ -1,4 +1,4 @@
-# the web apps' database, lakebase's postgres: their walks' rows and the settings a person changes
+# the web apps' database, lakebase's postgres: their drafts' rows and the settings a person changes
 # (python/src/_shared/core/database/)
 # - a project per environment, webapps-dev or webapps-prod: who deploys it made it, and no other environment's service
 #   principal manages it

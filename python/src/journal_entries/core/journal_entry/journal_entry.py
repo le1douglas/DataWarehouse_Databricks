@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import ClassVar
 
-from _shared.core.work_in_progress_row import MEASURED, NOT_AVAILABLE, SKIPPED, WorkInProgressRow, is_set
+from _shared.core.draft_row import MEASURED, NOT_AVAILABLE, SKIPPED, DraftRow, is_set
 
 # the live values, by the name the pen gives them
 METRICS = ("ph", "ec", "temperature")
@@ -27,7 +27,7 @@ type AbsolutePosition = tuple[str, ...]
 
 
 @dataclass
-class JournalEntry(WorkInProgressRow):
+class JournalEntry(DraftRow):
     """One reading at a spot of a room.
 
     - live values (ph, ec, temperature): the pen's, set at confirm (with_live_values), n.a when skipped. until then

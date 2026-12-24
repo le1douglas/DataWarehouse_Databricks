@@ -6,7 +6,7 @@ How the parts work together:
 - StatusBar: Back, the title, Submit
 - SubmitFlow (submit_flow.py): what Submit starts, the draft's check, the submit dialog, the report box above the
   grid
-- WorkInProgressGrid (work_in_progress_grid.py): the draft, and the failures of each check (show_failures)
+- DraftGrid (draft_grid.py): the draft, and the failures of each check (show_failures)
 """
 
 from collections.abc import Callable
@@ -14,10 +14,10 @@ from collections.abc import Callable
 from nicegui import ui
 
 from _shared.core.draft import Draft
+from _shared.ui.draft_grid import CellInput, DraftGrid, keep_as_typed
 from _shared.ui.page_layout import fill_screen_height
 from _shared.ui.status_bar import StatusBar
 from _shared.ui.submit_flow import SubmitFlow, do_nothing
-from _shared.ui.work_in_progress_grid import CellInput, WorkInProgressGrid, keep_as_typed
 
 
 def draw_submit_page(
@@ -52,4 +52,4 @@ def draw_submit_page(
         on_user_done=on_user_done,
         on_failures=lambda failures: grid.show_failures(failures),
     )
-    grid = WorkInProgressGrid(draft, read_cell_input).classes("w-full grow")
+    grid = DraftGrid(draft, read_cell_input).classes("w-full grow")

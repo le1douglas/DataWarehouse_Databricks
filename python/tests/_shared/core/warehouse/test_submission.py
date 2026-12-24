@@ -7,16 +7,16 @@ import pytest
 
 from _shared.core.database.lakebase import DatabaseError
 from _shared.core.draft import Draft
+from _shared.core.draft_row import DraftRow
 from _shared.core.warehouse import submission
 from _shared.core.warehouse.databricks_api import DatabricksApiError
-from _shared.core.work_in_progress_row import WorkInProgressRow
 
 TODAY = date(2026, 12, 21)
 YESTERDAY = date(2026, 12, 20)
 
 
 @dataclass
-class Reading(WorkInProgressRow):
+class Reading(DraftRow):
     KEY_COLUMNS: ClassVar[tuple[str, ...]] = ("room",)
 
     room: str
@@ -31,61 +31,61 @@ class ReadingsDraft(Draft[Reading]):
         return [("1.1",)]
 
 
-def _with_rows(walks, submitted_on: date | None = None) -> ReadingsDraft:
-    walks.start("readings", "morning", [{"reading_status": "measured", "date_time": "", "room": "1.1", "ph": "6"}])
+def _with_rows(drafts, submitted_on: date | None = None) -> ReadingsDraft:
+    drafts.start("readings", "morning", [{"reading_status": "measured", "date_time": "", "room": "1.1", "ph": "6"}])
     if submitted_on is not None:
-        walks.write_last_submitted_on("readings", "morning", submitted_on)
+        drafts.write_last_submitted_on("readings", "morning", submitted_on)
     return ReadingsDraft("morning")
 
 
 def _start_runs(monkeypatch) -> list:
     started = []
 
-    async def start_run(dataset, walk, allow_overwrite):
-        started.append((dataset, walk, allow_overwrite))
+    async def start_run(dataset, draft, allow_overwrite):
+        started.append((dataset, draft, allow_overwrite))
         return 42
 
     monkeypatch.setattr(submission.load_dataset, "start_run", start_run)
     return started
 
 
-def test_a_draft_without_rows_is_started(walks):
+def test_a_draft_without_rows_is_started(drafts):
     draft = ReadingsDraft("morning")
     submission.open_draft(draft, TODAY)
     assert draft.read_row(("1.1",)).ph == ""
 
 
-def test_rows_never_sent_are_kept(walks):
-    draft = _with_rows(walks)
+def test_rows_never_sent_are_kept(drafts):
+    draft = _with_rows(drafts)
     submission.open_draft(draft, TODAY)
     assert draft.read_row(("1.1",)).ph == "6"
 
 
-def test_rows_sent_before_today_are_started_again(walks):
-    draft = _with_rows(walks, submitted_on=YESTERDAY)
+def test_rows_sent_before_today_are_started_again(drafts):
+    draft = _with_rows(drafts, submitted_on=YESTERDAY)
     submission.open_draft(draft, TODAY)
     assert draft.read_row(("1.1",)).ph == ""
     assert draft.read_last_submitted_on() is None
 
 
-def test_rows_sent_today_are_kept(walks):
-    draft = _with_rows(walks, submitted_on=TODAY)
+def test_rows_sent_today_are_kept(drafts):
+    draft = _with_rows(drafts, submitted_on=TODAY)
     submission.open_draft(draft, TODAY)
     assert draft.read_row(("1.1",)).ph == "6"
     assert draft.read_last_submitted_on() == TODAY
 
 
-def test_a_started_load_saves_the_day_of_its_submit(walks, monkeypatch):
+def test_a_started_load_saves_the_day_of_its_submit(drafts, monkeypatch):
     started = _start_runs(monkeypatch)
-    draft = _with_rows(walks, submitted_on=YESTERDAY)
+    draft = _with_rows(drafts, submitted_on=YESTERDAY)
     assert asyncio.run(submission.start_load(draft, allow_overwrite=True, today=TODAY)) == 42
     assert started == [("readings", "morning", True)]
     assert draft.read_last_submitted_on() == TODAY
 
 
-def test_a_day_not_saved_leaves_the_load_started(walks, monkeypatch):
+def test_a_day_not_saved_leaves_the_load_started(drafts, monkeypatch):
     _start_runs(monkeypatch)
-    draft = _with_rows(walks)
+    draft = _with_rows(drafts)
 
     def write_last_submitted_on(*_):
         raise DatabaseError("not reached")
@@ -94,12 +94,12 @@ def test_a_day_not_saved_leaves_the_load_started(walks, monkeypatch):
     assert asyncio.run(submission.start_load(draft, allow_overwrite=False, today=TODAY)) == 42
 
 
-def test_a_load_not_started_saves_no_day(walks, monkeypatch):
+def test_a_load_not_started_saves_no_day(drafts, monkeypatch):
     async def start_run(*_):
         raise DatabricksApiError("refused")
 
     monkeypatch.setattr(submission.load_dataset, "start_run", start_run)
-    draft = _with_rows(walks)
+    draft = _with_rows(drafts)
     with pytest.raises(DatabricksApiError):
         asyncio.run(submission.start_load(draft, allow_overwrite=False, today=TODAY))
     assert draft.read_last_submitted_on() is None

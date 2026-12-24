@@ -11,8 +11,8 @@ the draft holds and what staging made of it. One box for every cell, next to the
 What a tooltip shows:
 - a block per failure, a line between two: ⚠ and its status in its color, the test's message, then a grid per
   staging column it names
-- the grid: a column per walk column the staging column comes from, its name over the text the walk sent, then →,
-  then the staging column over the value staging judged. a staging column from one walk column of its own name
+- the grid: a column per draft column the staging column comes from, its name over the text the draft sent, then →,
+  then the staging column over the value staging judged. a staging column from one draft column of its own name
   alone, over its value
 - every staging column of a failure, not only the cell's: absolute_position names room, bench and spot together
 - a value no text stands for in italics: null, and an empty text as empty. a text "null" upright, as any text
@@ -27,7 +27,7 @@ from _shared.core.warehouse.failures_feedback_lineage import FailuresFeedbackLin
 from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow
 from _shared.ui.failure_status_classes import TEXT_CLASSES
 
-# the lines of a grid: under its names, and between two walk columns. the text's own color, faded, so they show
+# the lines of a grid: under its names, and between two draft columns. the text's own color, faded, so they show
 # on the tooltip's background in light and dark mode
 _LINE = "1px solid color-mix(in srgb, currentColor 40%, transparent)"
 
@@ -70,12 +70,12 @@ def _build_failure(failure: FailuresFeedbackRow) -> None:
 
 
 def _build_lineage(staging_column: str, lineage: FailuresFeedbackLineage) -> None:
-    """spot | room → absolute_position over their values. the staging column alone without walk columns, or when
-    it comes from one walk column of its own name."""
+    """spot | room → absolute_position over their values. the staging column alone without draft columns, or when
+    it comes from one draft column of its own name."""
     sent = list(lineage.sent.items())
     if [file_column for file_column, _ in sent] == [staging_column]:
         sent = []
-    # the walk columns, →, the staging column
+    # the draft columns, →, the staging column
     columns = len(sent) + 2 if sent else 1
     with ui.grid(columns=" ".join(["auto"] * columns)).classes("gap-0 mt-1"):
         # the names

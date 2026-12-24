@@ -9,7 +9,7 @@ vars:
   # - TZ is set in docker/compose.yaml. the default is for a job, where nothing sets it
   timezone: "{{ env_var('TZ', 'Europe/Amsterdam') }}"
   # a value the source did not take on purpose: null from staging on (cast_select). the same as NOT_AVAILABLE in
-  # python/src/_shared/core/work_in_progress_row.py
+  # python/src/_shared/core/draft_row.py
   not_available: "n.a"
   # the load metadata columns (docs/GLOSSARY.md): every bronze table declares them, the source never sends them
   # - the same list as bronze's ddl (databricks/src/setup_warehouse/create_tables/create_tables.sql) and

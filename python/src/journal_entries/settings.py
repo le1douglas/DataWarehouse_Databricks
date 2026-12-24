@@ -7,7 +7,7 @@ page, their defaults here. What every web app shares is in python/src/_shared/se
 
 from dataclasses import dataclass
 
-from _shared.persistent_setting import PersistentSetting
+from _shared.core.database.persistent_setting import PersistentSetting
 
 # the app's name for people: at /, and in its pages' titles
 TITLE = "Journal entries"

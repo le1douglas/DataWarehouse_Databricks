@@ -12,9 +12,15 @@
   "overrideCommand": true,
   // closing the window leaves the containers running: the web apps' is shared with the windows side
   "shutdownAction": "none",
-  // the databricks extension's sign-in, which it reads from this file only, never from the environment: the profile dev,
-  // written at each rebuild from docker/.env's values. after a new secret: docker/.env, then a rebuild
-  "postCreateCommand": "umask 077 && printf '[dev]\\nhost = %s\\nauth_type = oauth-m2m\\nclient_id = %s\\nclient_secret = %s\\n' \"$DATABRICKS_HOST\" \"$DATABRICKS_CLIENT_ID\" \"$DATABRICKS_CLIENT_SECRET\" > ~/.databrickscfg",
+  "postCreateCommand": {
+    // the databricks extension's sign-in, which it reads from this file only, never from the environment: the profile
+    // dev, written at each rebuild from docker/.env's values. after a new secret: docker/.env, then a rebuild
+    "databrickscfg": "umask 077 && printf '[dev]\\nhost = %s\\nauth_type = oauth-m2m\\nclient_id = %s\\nclient_secret = %s\\n' \"$DATABRICKS_HOST\" \"$DATABRICKS_CLIENT_ID\" \"$DATABRICKS_CLIENT_SECRET\" > ~/.databrickscfg",
+    // the altimate-code cli, which the plugin altimate-code (.claude/settings.json) runs as its mcp server. here, not in
+    // the image: node comes from the feature below. pinned, the version the plugin's readme was tested with: changed
+    // here by hand
+    "altimate-code": "npm install -g @altimateai/altimate-code@0.12.14"
+  },
   // Claude Code's command line needs node
   "features": {
     "ghcr.io/devcontainers/features/node:1": {},

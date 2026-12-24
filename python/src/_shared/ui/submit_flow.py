@@ -21,7 +21,7 @@ from _shared.core.warehouse.submission import start_load
 from _shared.ui.load_report_box import LoadReportBox
 from _shared.ui.submit_dialog import SubmitDialog
 
-# one set of texts for every dataset: they name no part of one, such as a walk
+# one set of texts for every dataset: they name no part of one, such as a draft
 _OVERWRITE_NOTE = "Overwritten readings cannot be brought back. Don't overwrite: nothing is submitted"
 _NOT_PASSED = "Not submitted: correct the highlighted readings, then submit again"
 _NOT_CHECKED = "Not submitted, the readings could not be checked: try again later"

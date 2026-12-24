@@ -1,4 +1,4 @@
-# the load of one delivery of one dataset: a file put in the dataset's landing volume by a person, or a walk of a web
+# the load of one delivery of one dataset: a file put in the dataset's landing volume by a person, or a draft of a web
 # app, its table in the web apps' database, by its Submit
 # - ingest writes the delivery to bronze, dbt audits the load, and only an accepted load is published to silver and gold
 # - each step's outcome is a state in ctl_loads: ingest writes landed or refused_at_ingest, record_outcome the states
@@ -23,7 +23,7 @@ resources:
           default: ""
         # where the delivery comes from, and which one: ingest refuses any other source
         # - file: source_name is a file's bare name in the dataset's landing volume
-        # - lakebase: source_name is a table's name, such as a walk's, in the web apps' database (the catalog webapps_<catalog>)
+        # - lakebase: source_name is a table's name, such as a draft's, in the web apps' database (the catalog webapps_<catalog>)
         - name: source
           default: ""
         - name: source_name

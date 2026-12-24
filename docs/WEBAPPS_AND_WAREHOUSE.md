@@ -204,7 +204,7 @@ Steps 2, 3 and 5 for `stg_journal_entries`: its tests checked for `row_id`, its 
   - The row count's `40` is written in the yml, where GroSens' is read from `ref_rooms`. A load does not say its walk (morning or afternoon), so the rooms cannot be counted for it: a change of `seed_rooms.csv` would fail every journal entries Submit as a whole until the yml follows.
   - The check takes 12 to 18 s: each test reads the draft through Unity Catalog on its own. Step 9.
   - Prod's first deploy of this branch deletes the volume `staging_lineage`, which has `prevent_destroy`: whether that is refused, the docs do not say.
-  - The shared web app code says `walk` where it means a draft (`walk_rows.py`, CLAUDE.md's "A draft is a walk"): Walk is journal entries' term (`docs/GLOSSARY.md`), a cleanup of its own.
+  - The shared web app code says `walk` where it means a draft (`walk_rows.py`, CLAUDE.md's "A draft is a walk"): Walk is journal entries' term (`docs/GLOSSARY.md`), a cleanup of its own. *Done (2026-12-24):* walk is journal entries' word only (`docs/GLOSSARY.md`, Draft and Walk); the shared code, the jobs and the docs say draft: `draft_rows.py`, `draft_row.py` (`DraftRow`, was `WorkInProgressRow`), `webapps.drafts_metadata`.
 
 ### Step 7: the docs
 

@@ -37,11 +37,11 @@ The place in the real world where a journal entry was measured: its room, its be
 _Avoid_: Spot, position, location
 
 **Walk**:
-One pass through a set of rooms, in a fixed order, to measure the journal entries of each: the room open in the drip and drain web app, and every journal entry confirmed on the way. The walk is chosen before the pen is connected, and each walk has its own table in the web apps' database, which holds one pass, its latest version. A walk submitted again the same day replaces that day's readings when the user answers Overwrite. There are three:
+The journal entries web app's draft, and only its: the word belongs to that web app, never to what every web app shares, which is a draft. One pass through a set of rooms, in a fixed order, to measure the journal entries of each: the room open in the web app, and every journal entry confirmed on the way. The walk is chosen before the pen is connected, and each walk is a draft of its own, its own table in the web apps' database, which holds one pass, its latest version. A walk submitted again the same day replaces that day's readings when the user answers Overwrite. There are three:
 - the morning walk and the afternoon walk, through the rooms whose room time is morning or afternoon: 4 journal entries per room, all at bench 4, one at each of its relative positions measured
 - the mother walk, through the two mother rooms: 2 journal entries at each of the 10 benches of a room
 
-_Avoid_: Daily walk, as there is more than one a day; round, session, visit
+_Avoid_: Daily walk, as there is more than one a day; round, session, visit; walk for another web app's draft, or for drafts in general
 
 **Room time**:
 The part of the day a room is measured in: `morning`, `afternoon`, or `all_day` for the mother rooms. It decides which walk a room is in.
@@ -124,12 +124,16 @@ One state of a row in a snapshot, valid from the build that first saw it until t
 A check on the content of the data that must pass before silver is published.
 _Avoid_: Test on its own, which can also mean a unit or integration test of the code
 
+**Draft**:
+What a web app's user sees and works on directly: its rows, saved in the web apps' database, Lakebase's Postgres, in a table of its own, `<dataset>.<draft>`, such as `journal_entries.morning` or `grosens_readings.grosens`. A web app has one or more, each named. A draft lives only in the web apps: when it is submitted, what it holds enters the warehouse, where it is a load. What a web app's draft is to its user is the web app's own word, such as a walk in journal entries.
+_Avoid_: Walk, which is journal entries' only; form, submission
+
 **Check**:
 A web app's draft judged at Submit by the warehouse's own data tests of its staging, on the warehouse's engine, before anything is sent: each failing row shown on the draft, the draft as a whole for a test that names no row. Only a draft that passes becomes a load, which judges it again with the same tests. It advises; the load decides.
 _Avoid_: Validation, which suggests rules of the web app's own
 
 **Load**:
-One delivery of one dataset going into the warehouse, a file in its landing volume or a web app's walk: it is landed in bronze, judged, and either accepted or refused. Each load has a `load_id`, and its states are in `control.ctl_loads`, one row each: the latest is its current state, in `control.ctl_loads__current`.
+One delivery of one dataset going into the warehouse, a file in its landing volume or a web app's draft: it is landed in bronze, judged, and either accepted or refused. Each load has a `load_id`, and its states are in `control.ctl_loads`, one row each: the latest is its current state, in `control.ctl_loads__current`.
 _Avoid_: Upload
 
 **Load metadata columns**:
@@ -137,7 +141,7 @@ The columns bronze adds to every row of every dataset, which the source never se
 _Avoid_: Generated columns, system columns (Postgres terms for something else), audit columns, load columns
 
 **Refused**:
-What happens to a delivery that fails a data test: none of it reaches silver, and it is fixed where it came from. A web app's draft was checked first, so its refusal is a bug for the engineer, and its user is not told. One bad row refuses the whole delivery. Bronze keeps it, as the record of what arrived. A delivery ingest cannot take (a name that is not a file in the dataset's landing volume or a walk's table, content sent before, a file not parsable, columns that do not match bronze) is refused before bronze, state `refused_at_ingest`: it has a `load_id` and no rows, the reason in the `ingest` task's log.
+What happens to a delivery that fails a data test: none of it reaches silver, and it is fixed where it came from. A web app's draft was checked first, so its refusal is a bug for the engineer, and its user is not told. One bad row refuses the whole delivery. Bronze keeps it, as the record of what arrived. A delivery ingest cannot take (a name that is not a file in the dataset's landing volume or a draft's table, content sent before, a file not parsable, columns that do not match bronze) is refused before bronze, state `refused_at_ingest`: it has a `load_id` and no rows, the reason in the `ingest` task's log.
 _Avoid_: Rejected, flagged
 
 **File failure**:

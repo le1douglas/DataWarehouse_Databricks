@@ -1,6 +1,6 @@
 # dev's warehouse back to new: emptied, then set up again by a run of setup_warehouse (setup_warehouse.job.yml)
 # - everything in dev's tables is lost, bronze and ctl_loads too, every file of the landing volumes, and the web apps'
-#   walks. their settings stay
+#   drafts. their settings stay
 # - it starts with the same guard as setup_warehouse: it fails while a run of load_dataset is queued or running.
 #   nothing stops a load started after it, or it and setup_warehouse from meeting: one at a time, by hand
 # - started by hand from the dev container, in this folder: databricks bundle run -t dev reset_database
@@ -50,7 +50,7 @@ targets:
                   - --schema-prefix
                   - ${var.schema_prefix}
 
-            # the walks' rows: an open page makes its walk new, today's
+            # the drafts' rows: an open page makes its draft new, today's
             - task_key: empty_webapps_tables
               depends_on:
                 - task_key: delete_landing_files

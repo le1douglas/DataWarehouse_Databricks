@@ -1,5 +1,5 @@
 # the source of a table in the web apps' database, read through unity catalog, where it is the read-only catalog
-# webapps_<catalog>: one schema per web app, named after its dataset, its tables in it, such as a walk's
+# webapps_<catalog>: one schema per web app, named after its dataset, its tables in it, such as a draft's
 # - the table's rows as they are when the load reads them: its web app sends none while its load runs
 # - every column is sent but record_index: they are bronze's, as a file's (ingest_delivery.check_columns)
 # - record_index, which every web app's table has: its key, the order of its rows, which its web app decides. not

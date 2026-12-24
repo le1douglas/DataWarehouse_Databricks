@@ -61,7 +61,7 @@ Claude copies the form to `docs/datasets/<DATASET>.md`, fills in what the sample
   - a person (`plants_batches`): only what is unambiguous is mapped (`PP000366` to `PP-000366`, `dd/mm/yyyy` to ISO), anything else refused and fixed in the file.
   - a program that is not ours and cannot be fixed at its end: fixed in staging with code instead of refused. Not built yet (see [Not covered yet](#not-covered-yet)).
 - **Format** (a file): a csv with a header row, `,` as delimiter, UTF-8, `"` as quote (`databricks/src/load_dataset/ingest/`). Anything else is not covered yet.
-- **How it arrives**: a person drops it in the dataset's landing volume and starts `load_dataset` by hand (`plants_batches`), or a web app keeps it as a walk in its own database and its Submit starts the load, which reads the walk's table (`journal_entries`).
+- **How it arrives**: a person drops it in the dataset's landing volume and starts `load_dataset` by hand (`plants_batches`), or a web app keeps it as a draft in its own database and its Submit starts the load, which reads the draft's table (`journal_entries`).
 - **How often and how big**: files per day or month, rows per file.
 
 #### The content
@@ -80,9 +80,9 @@ Claude copies the form to `docs/datasets/<DATASET>.md`, fills in what the sample
 
 #### The web app (a dataset a web app writes)
 
-- What one screen shows, and what one Submit sends (a walk, a day).
+- What one screen shows, and what one Submit sends (the draft: a walk, a day).
 - What the app maps without a word (GroSens: `,` to `.`), and what it does with a keystroke it refuses.
-- **The row's status, `reading_status`**: every dataset a web app writes has one, the first column of its own bronze table, so the first of its walk's values (CLAUDE.md, Data rules). The draft holds every row of what one Submit sends from the start, each `in_progress` until it is done, and Submit sends no `in_progress` row (`.scratch/webapps-shared-code/01_csv_base_class.md`). Decided per dataset, with you:
+- **The row's status, `reading_status`**: every dataset a web app writes has one, the first column of its own bronze table, so the first of its draft's values (CLAUDE.md, Data rules). The draft holds every row of what one Submit sends from the start, each `in_progress` until it is done, and Submit sends no `in_progress` row (`.scratch/webapps-shared-code/01_csv_base_class.md`). Decided per dataset, with you:
   - its values besides `in_progress`, `measured` and `skipped` (journal entries: `unreliable`), and what makes a row each.
   - what each requires of the other columns (skipped: no values), each a rule of the rules table, with `reading_status` `measured` or `skipped` and the others.
   - what the app does before Submit with a row still `in_progress` (GroSens: skipped), or whether Submit waits for none (journal entries: Review waits for a complete walk).
@@ -246,15 +246,15 @@ Anything of an existing app the new one needs moves to `_shared/` first, as a st
 - the web app's own folder, `<dataset>/`, named after its dataset: a new web app is a new folder with its `web_app.py`, which the server finds (`_shared/main.py`).
 - the draft class names its dataset, `DATASET` (`journal_entries/core/journal_entry/journal_entry_draft.py`), and its row class (`journal_entries/core/journal_entry/journal_entry.py`) declares the walk's columns, one field per column of the bronze table, in its order (`Draft.get_columns`). A row class that drifts from bronze is caught by the load: ingest refuses columns that are not bronze's, and the page shows why.
 - its bronze table (2.1) has `reading_status` first, as every web app's dataset (`create_tables.sql`), and no `record_index`: that is the draft's table's key, the row's place in the draft, which staging reads as a draft row's `row_id` when the web app checks the draft at Submit, so the grid finds the failing row.
-- one table per walk in the web apps' database, its latest version, a row written on every edit (`_shared/core/draft.py`, `_shared/core/database/walk_rows.py`): a schema named after the dataset, a table per walk, named after it, `record_index` (the key), then bronze's columns, every one text, and the app's grants, all in `databricks/src/setup_warehouse/create_webapps_tables/create_webapps_tables.sql`; then a deploy and `setup_warehouse`. Unity Catalog sees the new table in the catalog `webapps_<catalog>` at once, nothing to grant there. Submit makes the rows ready (`prepare_for_submit`), checks the draft with the dataset's own staging tests, asks whether to overwrite only when rows of silver would be replaced, and starts the load with `source=lakebase` and the walk's name; the rows stay (`docs/CODING_STANDARDS.md`, Drafts and the web apps' database).
+- one table per draft in the web apps' database, its latest version, a row written on every edit (`_shared/core/draft.py`, `_shared/core/database/draft_rows.py`): a schema named after the dataset, a table per draft, named after it, `record_index` (the key), then bronze's columns, every one text, and the app's grants, all in `databricks/src/setup_warehouse/create_webapps_tables/create_webapps_tables.sql`; then a deploy and `setup_warehouse`. Unity Catalog sees the new table in the catalog `webapps_<catalog>` at once, nothing to grant there. Submit makes the rows ready (`prepare_for_submit`), checks the draft with the dataset's own staging tests, asks whether to overwrite only when rows of silver would be replaced, and starts the load with `source=lakebase` and the draft's name; the rows stay (`docs/CODING_STANDARDS.md`, Drafts and the web apps' database).
 - the check at Submit: every test of `stg_<dataset>`, as `setup_warehouse` compiled them, run in one query on the draft's rows, sent with it as JSON (`_shared/core/warehouse/draft_check.py`), its failures shown row by row and field by field: nothing to write for a new dataset, its staging and yml are the check. After its first deploy and `setup_warehouse`, the web apps run again, to read its checks.
 - the load is a run of the job `load_dataset`, started through the Jobs API (`_shared/core/warehouse/load_dataset.py`), and never read by the web app: a draft that passed its check is assumed published, and the user's part ends there.
 - what the app reuses:
-  - `submission.py` (`_shared/core/warehouse/`): the draft made new or kept as a page opens (`open_draft`), and the load started with the answer to the question. Only the day of the last Submit is kept, in `webapps.settings`.
+  - `submission.py` (`_shared/core/warehouse/`): the draft made new or kept as a page opens (`open_draft`), and the load started with the answer to the question. Only the day of the last Submit is kept, in `webapps.drafts_metadata`.
   - in `_shared/ui/`: `SubmitFlow` (`submit_flow.py`, the check, the question, the submit dialog and the report box of every Submit), `FailureTooltip`, `StatusBar`, `ConfirmDialog`. The dialog ends at Submitted once the load has started; a second tab on the same draft is not guarded (`docs/CODING_STANDARDS.md`, One tab per draft).
 - what the app writes itself (GroSens' in `grosens_readings/`):
   - its draft class, `core/<dataset>_draft.py`: `DATASET`, its keys, the rows, how they are made ready for Submit.
-  - its grid or form: the shared `WorkInProgressGrid` (`_shared/ui/`), with what a cell takes and how it is written (`read_cell_input`). A row's grid row id is its place in the draft, AG Grid's own, the same as its `record_index`.
+  - its grid or form: the shared `DraftGrid` (`_shared/ui/`), with what a cell takes and how it is written (`read_cell_input`). A row's grid row id is its place in the draft, AG Grid's own, the same as its `record_index`.
 
 ### 3.3 Its tests on dev
 
@@ -322,7 +322,7 @@ The first real file in `/Volumes/prod/prod_landing/<dataset>/` (or the first Sub
 
 To work out when a dataset needs it, then added here:
 - **A file that is not a csv**, such as Excel (`docs/REMINDERS.md`, Source 2): another `read_files` format in `databricks/src/load_dataset/ingest/sql/read_file_rows.sql`, and a way for `load_dataset` to pick it: today every dataset is read as csv.
-- **A delivery other than the landing volume or a walk**, such as an API: another source of `ingest`, a module next to `ingest_file.py` and `ingest_lakebase.py` (`databricks/src/load_dataset/ingest/`), its name in the job's `source`. Its rows' order is the source's: a row number, when it has one, is a column it sends.
+- **A delivery other than the landing volume or a draft**, such as an API: another source of `ingest`, a module next to `ingest_file.py` and `ingest_lakebase.py` (`databricks/src/load_dataset/ingest/`), its name in the job's `source`. Its rows' order is the source's: a row number, when it has one, is a column it sends.
 - **A source whose faults are fixed in staging**, not refused (`docs/REMINDERS.md`, Source 3).
 - **Changing a dataset already in prod**: a column added or renamed (bronze is `IF NOT EXISTS`, silver has `on_schema_change: fail` and `full_refresh: false`), a new business key (journal entries' on 2026-12-08). A deleted or renamed model leaves its relation behind (`docs/REMINDERS.md`).
 

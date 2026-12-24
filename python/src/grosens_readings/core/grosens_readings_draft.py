@@ -9,8 +9,8 @@ mechanics are the shared Draft's.
 from datetime import datetime
 
 from _shared.core.draft import Draft
+from _shared.core.draft_row import MEASURED, SKIPPED
 from _shared.core.warehouse.rooms import get_room_names
-from _shared.core.work_in_progress_row import MEASURED, SKIPPED
 from grosens_readings.core.grosens_reading import GrosensReading
 from grosens_readings.settings import ROOM_STAGE
 
@@ -25,7 +25,7 @@ type RoomSide = tuple[str, str]
 
 class GrosensReadingsDraft(Draft[GrosensReading]):
     """The draft of the day, grosens_readings.grosens: 2 rows per flowering room (ROOM_STAGE), left then right,
-    in walk order.
+    in seed_rooms' order.
 
     - one draft, the one worked on: kept by Submit, so the day can be submitted again whole. the next day, once
       submitted, it starts empty
@@ -43,11 +43,12 @@ class GrosensReadingsDraft(Draft[GrosensReading]):
         super().__init__(DRAFT_NAME)
 
     def get_keys(self) -> list[RoomSide]:
-        """Every flowering room side, in the draft's order: each room of ROOM_STAGE in walk order, left then right."""
+        """Every flowering room side, in the draft's order: each room of ROOM_STAGE in seed_rooms' order, left then
+        right."""
         return [(room, side) for room in get_room_names(ROOM_STAGE) for side in ROOM_SIDES]
 
     def _prepare_for_submit_custom_rules(self, rows: list[GrosensReading], now: datetime) -> None:
         """Every row measured with a value, skipped without one (each empty or n.a), date_time the Submit's moment on
-        every row: one moment, so a walk sent is always one day."""
+        every row: one moment, so a draft sent is always one day."""
         for row in rows:
             row.mark(MEASURED if row.has_value() else SKIPPED, now)

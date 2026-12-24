@@ -1,5 +1,5 @@
 """The web apps' own database, Lakebase's Postgres: the one place a statement is sent from. What is kept there is
-walk_rows.py's and saved_settings.py's; the warehouse is another database (core/warehouse/databricks_api.py).
+draft_rows.py's and persistent_setting.py's; the warehouse is another database (core/warehouse/databricks_api.py).
 
 - sync: a call blocks the event loop until its answer, a few ms from an app in Databricks, about 30 ms from a local one.
   So never on a timer or in a binding, which would also keep the database awake
