@@ -42,9 +42,47 @@ system webapps "Web apps" {
     }
     system shared "Shared" {
       description: "[Group] What every web app uses."
-      submit = sys/workflow "Submit flow" {
-        subtitle: "[Component: NiceGUI]"
-        description: "Checks the draft, shows each failure on its row and cell, asks before overwriting, starts the load."
+      system submit "Submit flow" {
+        description: "[Component: NiceGUI] Checks the draft, asks before overwriting, starts the load."
+        icon: sys/workflow
+        // generated: webapps.server.shared.submit modules
+        submit_flow = sys/file-code "submit_flow.py" {
+          subtitle: "[Code: Python module]"
+          description: "What Submit starts, the same for every web app: the draft made ready, checked by the warehouse's own rules, the question when it would replace rows, then its …"
+          fields {
+            do_nothing  function
+            SubmitFlow  class
+            SubmitFlow.submit  method
+          }
+        }
+        submit_dialog = sys/file-code "submit_dialog.py" {
+          subtitle: "[Code: Python module]"
+          description: "The submit dialog of a page that submits a draft: over the page from the click on Submit, while the draft is checked, the question whether to overwrite, then, …"
+          fields {
+            SubmitDialog  class
+            SubmitDialog.show_checking  method
+            SubmitDialog.ask  method
+            SubmitDialog.show_submitted  method
+          }
+        }
+        load_report_box = sys/file-code "load_report_box.py" {
+          subtitle: "[Code: Python module]"
+          description: "The load report box of a page that submits a draft: above its grid, why it was not sent, its check's failures of the draft as a whole, or why its load was not …"
+          fields {
+            LoadReportBox  class
+            LoadReportBox.show_failures  method
+            LoadReportBox.show_problem  method
+          }
+        }
+        submission = sys/file-code "submission.py" {
+          subtitle: "[Code: Python module]"
+          description: "A draft's submissions: its walk sent to the warehouse, a run of load_dataset that reads the walk's table itself, and the draft made new once a submitted …"
+          fields {
+            open_draft  function
+            start_load  async_function
+          }
+        }
+        // end generated: webapps.server.shared.submit modules
       }
       dims = sys/building-2 "Dimensions" {
         subtitle: "[Component: Python]"
@@ -130,6 +168,18 @@ apis -> dw "Sends records to" { tags: #planned }
 files -> dw "Uploads files to" { tags: #planned }
 excel -> dw "Reads gold from" { subtitle: "ODBC" }
 powerbi -> dw "Reads gold from" { subtitle: "Databricks connector" }
+
+// the code level's arrows, from each module to what it imports: generate_code.py writes them
+// generated: code arrows
+webapps.server.shared.submit.submit_flow -> webapps.server.shared.drafts "Uses" { subtitle: "DatabaseError, Draft" }
+webapps.server.shared.submit.submit_flow -> webapps.server.shared.check "Uses" { subtitle: "DraftCheck, DraftCheckError, …" }
+webapps.server.shared.submit.submit_flow -> webapps.server.shared.submit.submission "Uses" { subtitle: "start_load" }
+webapps.server.shared.submit.submit_flow -> webapps.server.shared.submit.load_report_box "Uses" { subtitle: "LoadReportBox" }
+webapps.server.shared.submit.submit_flow -> webapps.server.shared.submit.submit_dialog "Uses" { subtitle: "SubmitDialog" }
+webapps.server.shared.submit.load_report_box -> webapps.server.shared.check "Uses" { subtitle: "FailuresFeedbackLoad" }
+webapps.server.shared.submit.submission -> webapps.server.shared.drafts "Uses" { subtitle: "DatabaseError, Draft" }
+webapps.server.shared.submit.submission -> webapps.server.shared.load "Uses" { subtitle: "load_dataset" }
+// end generated: code arrows
 manager -> excel "Reads reports in"
 manager -> powerbi "Reads reports in"
 
@@ -216,6 +266,17 @@ view server {
     ->       "Request"
     ~>       "Stream of values"
     external "Not ours"
+    context  "Outside this diagram's scope"
+  }
+}
+
+view submit {
+  scope webapps.server.shared.submit
+  detail webapps.server.shared.drafts, webapps.server.shared.check, webapps.server.shared.load
+  title "Code diagram: Submit flow"
+  show descriptions
+  legend {
+    ->       "Request"
     context  "Outside this diagram's scope"
   }
 }
