@@ -1,0 +1,221 @@
+// the warehouse in C4, from the outside in: the landscape, each system's context, then its containers and components
+// render: squinch render docs/diagrams/architecture.squinch -o docs/diagrams/architecture.html
+
+person grower "Grower" {
+  description: "[Person] Grower or operator: enters the day's readings."
+}
+
+person manager "Manager" {
+  description: "[Person] Reads the reports."
+}
+
+sensors = sys/gauge "Sensors" external {
+  subtitle: "[Software System]"
+  description: "Measuring devices that stream live values; today, a Bluelab OnePen."
+}
+
+system webapps "Web apps" {
+  description: "[Software System] The forms the readings are entered and checked in."
+  icon: sys/app-window
+
+  system server "Web apps server" {
+    description: "[Container: Python, NiceGUI] One server hosting every web app."
+    icon: sys/app-window
+
+    system je "Journal entries web app" {
+      description: "[Group] The drip and drain walks."
+      walk = sys/app-window "Walk pages" {
+        subtitle: "[Component: NiceGUI]"
+        description: "Choose a walk, measure each journal entry of its rooms, review it, then Submit."
+      }
+      pen = sys/radio-tower "Pen link" {
+        subtitle: "[Component: Python, JS]"
+        description: "Decodes the pen's live values, which the browser receives over Web Bluetooth."
+      }
+    }
+    system gs "GroSens readings web app" {
+      description: "[Group] The day's GroSens readings."
+      readings = sys/app-window "Readings page" {
+        subtitle: "[Component: NiceGUI]"
+        description: "Today's readings of every flowering room side as a grid, then Submit."
+      }
+    }
+    system shared "Shared" {
+      description: "[Group] What every web app uses."
+      submit = sys/workflow "Submit flow" {
+        subtitle: "[Component: NiceGUI]"
+        description: "Checks the draft, shows each failure on its row and cell, asks before overwriting, starts the load."
+      }
+      dims = sys/building-2 "Dimensions" {
+        subtitle: "[Component: Python]"
+        description: "The rooms a draft is made with, in walking order, read once as the server starts."
+      }
+      drafts = sys/table "Drafts" {
+        subtitle: "[Component: psycopg]"
+        description: "A draft's latest rows, saved one row at a time, and the day of its last Submit."
+      }
+      check = sys/shield-check "Draft check" {
+        subtitle: "[Component: Python]"
+        description: "Runs the warehouse's compiled data tests on the draft's rows and traces each failure to its cells."
+      }
+      load = sys/play "Load starter" {
+        subtitle: "[Component: Python]"
+        description: "Starts a load of the draft, and never reads it again."
+      }
+    }
+
+
+    je.walk -> je.pen "Reads live values from"
+    je.walk -> shared.dims "Reads rooms from"
+    gs.readings -> shared.dims "Reads rooms from"
+    je.walk -> shared.drafts "Saves rows with"
+    gs.readings -> shared.drafts "Saves rows with"
+    je.walk -> shared.submit "Submits with"
+    gs.readings -> shared.submit "Submits with"
+    shared.submit -> shared.check "Checks the draft with"
+    shared.submit -> shared.load "Starts the load with"
+    shared.submit -> shared.drafts "Keeps the last Submit with"
+  }
+  lakebase = logos/postgres "Web apps' database" datastore {
+    subtitle: "[Container: Lakebase]"
+    description: "Postgres: each web app's drafts, and their settings."
+    badge: logos/databricks
+  }
+
+  server.shared.drafts -> lakebase "Saves drafts in" { subtitle: "Postgres protocol" }
+}
+
+apis = sys/api "External APIs" external {
+  subtitle: "[Software System]"
+  description: "Other sources of data, sending their records to the warehouse."
+  tags: #planned
+}
+
+files = sys/upload "File upload" external {
+  subtitle: "[Software System]"
+  description: "Files from other sources, uploaded to the warehouse."
+  tags: #planned
+}
+
+dw = sys/database "Data Warehouse" {
+  subtitle: "[Software System]"
+  description: "Takes each delivery, refuses one that fails its data tests, and keeps the rest as reports read it."
+  badge: logos/databricks
+}
+
+excel = sys/table "Excel" external {
+  subtitle: "[Software System]"
+  description: "Workbooks built on gold."
+}
+
+powerbi = azure/power-bi "Power BI" external {
+  subtitle: "[Software System]"
+  description: "Reports built on gold."
+}
+
+grower -> webapps.server.je.walk "Takes walks in" { subtitle: "HTTPS, browser" }
+grower -> webapps.server.gs.readings "Enters readings in" { subtitle: "HTTPS, browser" }
+// the same two, summed up for the container diagram, then for the context diagram
+grower -> webapps.server "Enters readings in" { subtitle: "HTTPS, browser" }
+grower -> webapps "Enters readings in" { subtitle: "HTTPS, browser" }
+sensors ~> webapps.server.je.pen "Sends live values to" { subtitle: "Bluetooth LE, via the browser" }
+webapps.server.shared.dims -> dw "Reads dimensions from" { subtitle: "SQL" }
+webapps.server.shared.check -> dw "Checks drafts against" { subtitle: "SQL, Files API" }
+webapps.server.shared.load -> dw "Starts loads in" { subtitle: "Jobs API" }
+dw -> webapps.lakebase "Reads submitted drafts from" { subtitle: "Unity Catalog" }
+// the same two, summed up for the context diagram
+webapps -> dw "Checks and submits drafts in" { subtitle: "Databricks APIs" }
+dw -> webapps "Reads submitted drafts from" { subtitle: "Unity Catalog" }
+apis -> dw "Sends records to" { tags: #planned }
+files -> dw "Uploads files to" { tags: #planned }
+excel -> dw "Reads gold from" { subtitle: "ODBC" }
+powerbi -> dw "Reads gold from" { subtitle: "Databricks connector" }
+manager -> excel "Reads reports in"
+manager -> powerbi "Reads reports in"
+
+view landscape {
+  title "System landscape"
+  include *
+  show descriptions
+  color #planned amber
+  layout {
+    direction right
+    rows [grower sensors] [webapps apis files] [dw] [excel powerbi] [manager]
+  }
+  legend {
+    #planned "Planned: not connected yet"
+    ->       "Request"
+    ~>       "Stream of values"
+    external "Not ours"
+  }
+}
+
+view context_webapps {
+  title "System context diagram: Web apps"
+  only grower, sensors, webapps, dw
+  context off
+  show descriptions
+  layout {
+    direction right
+  }
+  legend {
+    #planned "Planned: not connected yet"
+    ->       "Request"
+    ~>       "Stream of values"
+    external "Not ours"
+  }
+}
+
+view context_dw {
+  title "System context diagram: Data Warehouse"
+  only webapps, apis, files, dw, excel, powerbi, manager
+  context off
+  show descriptions
+  color #planned amber
+  layout {
+    direction right
+    rows [webapps apis files] [dw] [excel powerbi] [manager]
+  }
+  legend {
+    #planned "Planned: not connected yet"
+    ->       "Request"
+    ~>       "Stream of values"
+    external "Not ours"
+  }
+}
+
+view webapps {
+  scope webapps
+  title "Container diagram: Web apps"
+  show descriptions
+  layout {
+    direction right
+    rows [grower sensors] [server] [lakebase dw]
+  }
+  legend {
+    ->       "Request"
+    ~>       "Stream of values"
+    external "Not ours"
+    context  "Outside this diagram's scope"
+  }
+}
+
+view server {
+  scope webapps.server
+  expand je, gs, shared
+  detail webapps.lakebase
+  title "Component diagram: Web apps server"
+  show descriptions
+  layout {
+    // each web app reaches the same shared components: one trunk per target
+    channel je.walk, gs.readings -> shared.drafts
+    channel je.walk, gs.readings -> shared.submit
+    channel je.walk, gs.readings -> shared.dims
+  }
+  legend {
+    ->       "Request"
+    ~>       "Stream of values"
+    external "Not ours"
+    context  "Outside this diagram's scope"
+  }
+}
