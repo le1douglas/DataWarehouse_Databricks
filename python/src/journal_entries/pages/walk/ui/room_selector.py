@@ -1,4 +1,4 @@
-"""The room selector of the drip and drain page: the room shown, and buttons to the previous and the next."""
+"""The room selector of the walk page: the room shown, and buttons to the previous and the next."""
 
 from collections.abc import Callable
 from typing import Any

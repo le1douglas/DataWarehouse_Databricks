@@ -271,7 +271,7 @@ Airflow, dbt and the Databricks CLI sign in as one service principal, with an OA
 
 ## D37. A row's place is the source's to give (decided, 2026-12-14)
 The row number is a property of the source, and only the source can provide it (owner, 2026-12-14). `load_record_number` stops being a load metadata column: bronze's metadata is `row_id` and `load_id`, both given by the pipeline (D22).
-- **Why it existed:** to trace a failure back to the row it came from. The webapps place each failure on their grid by it (`python/src/_shared/ui/draft_grid.py`), and `ctl_failures__rows` and the failures report carry it for that.
+- **Why it existed:** to trace a failure back to the row it came from. The webapps place each failure on their grid by it (`python/src/_shared/ui/draft_grid/draft_grid.py`), and `ctl_failures__rows` and the failures report carry it for that.
 - **Why the pipeline cannot give it on Databricks:** `read_files` gives no row position for a CSV and documents no row order (Phase 2, question 1). Under D27 the file never passes through Python.
 - **Each source:**
   - a webapp knows its rows and sends the row number as a column of the dataset's own, as D22 allows for "an id the source has of its own". `plants_batches` included, once it has a webapp;

@@ -2,8 +2,8 @@
 question when it would replace rows, then its load started. The user's part ends there: the load is the engineer's,
 and the page never reads it.
 
-What it asks of the draft, its check and the submission is core (_shared/core/warehouse/draft_check.py,
-submission.py, load_dataset.py): here how it is shown.
+What it asks of the draft, its check and the submission is core (_shared/core/warehouse/draft_check/draft_check.py,
+submission.py): here how it is shown.
 """
 
 import logging
@@ -12,14 +12,14 @@ from collections.abc import Callable
 from nicegui import ui
 
 from _shared.core import clock
-from _shared.core.database.lakebase import DatabaseError
+from _shared.core.databricks_api import DatabricksApiError
 from _shared.core.draft import Draft
-from _shared.core.warehouse.databricks_api import DatabricksApiError
-from _shared.core.warehouse.draft_check import DraftCheck, DraftCheckError, check_draft
-from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow
-from _shared.core.warehouse.submission import start_load
-from _shared.ui.load_report_box import LoadReportBox
-from _shared.ui.submit_dialog import SubmitDialog
+from _shared.core.lakebase.lakebase_connection import DatabaseError
+from _shared.core.submission import start_load
+from _shared.core.warehouse.draft_check.draft_check import DraftCheck, DraftCheckError, check_draft
+from _shared.core.warehouse.draft_check.failures_feedback_row import FailuresFeedbackRow
+from _shared.ui.submit.draft_report_box import DraftReportBox
+from _shared.ui.submit.submit_dialog import SubmitDialog
 
 # one set of texts for every dataset: they name no part of one, such as a draft
 _OVERWRITE_NOTE = "Overwritten readings cannot be brought back. Don't overwrite: nothing is submitted"
@@ -64,13 +64,13 @@ class SubmitFlow:
         # one dialog for the page, from the click on Submit to Done: its question included
         self._submit_dialog = SubmitDialog(on_done=self._finish)
         # why the draft was not sent: hidden until then
-        self._report_box = LoadReportBox()
+        self._report_box = DraftReportBox()
 
     async def submit(self) -> None:
         """Submits the draft, in one order for every dataset:
 
-        1. the moment taken
-        2. the draft made ready with the moment
+        1. now taken: the Submit's moment
+        2. the draft made ready with it
         3. the draft checked by the warehouse (draft_check.py). Not checked: nothing sent, the user told to try again.
            Failures: shown, nothing sent
         4. rows the load would replace in silver: the question, overwrite or not, with how many and which days. Cancel
@@ -93,12 +93,13 @@ class SubmitFlow:
 
     async def _submit(self) -> bool:
         """True once the load has started, False when Submit stopped before."""
-        moment = clock.now()
-        submitted = self._describe_draft()
+        now = clock.now()
+        # what is submitted, in words: the draft's name, such as morning
+        submitted = self._draft.name
         self._submit_dialog.show_checking(submitted, "Checking the readings")
         try:
-            self._draft.prepare_for_submit(moment)
-        except (DatabaseError, DatabricksApiError, ValueError) as error:
+            self._draft.prepare_for_submit(now)
+        except (DatabaseError, ValueError) as error:
             ui.notify(f"Not submitted: {error}", type="negative")
             return False
         try:
@@ -112,11 +113,10 @@ class SubmitFlow:
             self._report_box.show_failures(_NOT_PASSED, check.failures_draft)
             return False
         self._report_box.set_visibility(False)
-        allow_overwrite = await self._ask_overwrite(check)
-        if allow_overwrite is not True:
+        if not await self._is_load_allowed(check):
             return False
         try:
-            await start_load(self._draft, allow_overwrite=bool(check.overwritten), today=moment.date())
+            await start_load(self._draft, allow_overwrite=bool(check.overwritten), today=now.date())
         except DatabricksApiError as error:
             logger.warning("%s: not loaded: %r", submitted, error)
             self._report_box.show_problem(f"Not loaded: {error}")
@@ -124,18 +124,14 @@ class SubmitFlow:
         self._submit_dialog.show_submitted(submitted)
         return True
 
-    async def _ask_overwrite(self, check: DraftCheck) -> bool | None:
-        """True when the load may start: no row to replace, or Overwrite answered. False for Don't overwrite, None for
-        Cancel."""
+    async def _is_load_allowed(self, check: DraftCheck) -> bool:
+        """Whether the load may start: no row to replace, or Overwrite answered. Don't overwrite and Cancel both send
+        nothing."""
         if not check.overwritten:
             return True
         days = ", ".join(check.get_overwritten_days()) or "these days"
         question = f"{len(check.overwritten)} readings of {days} were submitted already. Overwrite them?"
         return await self._submit_dialog.ask(question, _OVERWRITE_NOTE, "Don't overwrite", "Overwrite")
-
-    def _describe_draft(self) -> str:
-        """What is submitted, in words: the draft's name, such as morning."""
-        return self._draft.name
 
     def _finish(self) -> None:
         """Done, the load started: the dialog closed, then the page's on_user_done."""

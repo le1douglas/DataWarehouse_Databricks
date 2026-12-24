@@ -21,8 +21,8 @@ class SubmitDialog(ui.dialog):
     def __init__(self, on_done: Callable[[], None]) -> None:
         super().__init__()
         self.props("persistent")
-        # the answer to the question asked, None for Cancel: a future of its own each time it is asked
-        self._answer: asyncio.Future[bool | None] | None = None
+        # the answer to the question asked, True for yes only: a future of its own each time it is asked
+        self._answer: asyncio.Future[bool] | None = None
         with self, ui.card():
             self._message = ui.label().classes("text-lg")
             with ui.row().classes("items-center no-wrap") as self._checking_box:
@@ -32,7 +32,7 @@ class SubmitDialog(ui.dialog):
                 self._question = ui.label()
                 self._note = ui.label().classes("text-caption text-grey-7")
                 with ui.row().classes("w-full justify-end"):
-                    ui.button("Cancel", on_click=lambda: self._give_answer(None)).props("flat")
+                    ui.button("Cancel", on_click=lambda: self._give_answer(False)).props("flat")
                     self._no_button = ui.button(on_click=lambda: self._give_answer(False)).props("outline")
                     self._yes_button = ui.button(color="negative", on_click=lambda: self._give_answer(True))
             with ui.row().classes("w-full justify-end") as self._submitted_box:
@@ -48,9 +48,9 @@ class SubmitDialog(ui.dialog):
         self._submitted_box.set_visibility(False)
         self.open()
 
-    async def ask(self, question: str, note: str, no: str, yes: str) -> bool | None:
+    async def ask(self, question: str, note: str, no: str, yes: str) -> bool:
         """The question in place of the spinner, its note under it, with Cancel and its two answers: no outlined, yes
-        in red. True for yes, False for no, None for Cancel. Either way the dialog stays open, the spinner back: the
+        in red. True for yes, False for no and for Cancel. Either way the dialog stays open, the spinner back: the
         page closes it or shows it submitted."""
         self._checking_box.set_visibility(False)
         self._question.set_text(question)
@@ -72,7 +72,7 @@ class SubmitDialog(ui.dialog):
         self._checking_box.set_visibility(False)
         self._submitted_box.set_visibility(True)
 
-    def _give_answer(self, answer: bool | None) -> None:
+    def _give_answer(self, answer: bool) -> None:
         """Cancel or an answer clicked: ask returns it. A second click before it does changes nothing."""
         if self._answer is not None and not self._answer.done():
             self._answer.set_result(answer)

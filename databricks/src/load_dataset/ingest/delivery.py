@@ -17,10 +17,6 @@ class RefusedAtIngest(Exception):
         self.content_hash = content_hash
 
 
-def _explain_nothing(error: PySparkException) -> str | None:
-    return None
-
-
 @dataclass(frozen=True)
 class Delivery:
     # - uri: where it was read, a file's path or a table's name
@@ -28,9 +24,9 @@ class Delivery:
     # - columns: its column names as the source sends them, checked against bronze's
     # - make_rows: its rows, every value text, read only as bronze is written, in one statement
     # - explain_failure: why reading the rows failed, as a refusal's reason, when the delivery is at fault. none when
-    #   it is not, such as the compute down: the task fails
+    #   it is not, such as the compute down: the task fails. none at all for a source whose rows cannot be at fault
     uri: str
     content_hash: str
     columns: list[str]
     make_rows: Callable[[], DataFrame]
-    explain_failure: Callable[[PySparkException], str | None] = _explain_nothing
+    explain_failure: Callable[[PySparkException], str | None] | None = None

@@ -1,31 +1,29 @@
-"""The load report box of a page that submits a draft: above its grid, why it was not sent, its check's failures of the
-draft as a whole, or why its load was not published."""
+"""The draft report box of a page that submits a draft: above its grid, why the draft was not sent, its check's
+failures of the draft as a whole, or why its load did not start."""
 
 from nicegui import ui
 
-from _shared.core.warehouse.failures_feedback_load import FailuresFeedbackLoad
+from _shared.core.warehouse.draft_check.failure_status import FailureStatus
+from _shared.core.warehouse.draft_check.failures_feedback_draft import FailuresFeedbackDraft
 
 # each status of a failure of the draft as a whole: its icon and its color
 _STATUS_ICONS = {
-    "error": ("report", "negative"),
-    "fail": ("error", "negative"),
-    "warn": ("warning", "warning"),
-    "skipped": ("skip_next", "grey"),
+    FailureStatus.FAIL: ("error", "negative"),
+    FailureStatus.WARN: ("warning", "warning"),
 }
 
 
-class LoadReportBox(ui.card):
+class DraftReportBox(ui.card):
     """A headline, and below it each failure of the draft as a whole.
 
-    - hidden until a check fails or cannot run, or a load is not published: each one shows its own
-    - a published load is the load dialog's: it ends there
+    - hidden until a check fails or cannot run, or the load does not start: each one shows its own
     - the failures of the rows are the grid's: highlighted there, not listed here
     """
 
     def __init__(self) -> None:
         super().__init__()
         self.classes("w-full")
-        self._failures: list[FailuresFeedbackLoad] = []
+        self._failures: list[FailuresFeedbackDraft] = []
         with self:
             with ui.row().classes("items-center"):
                 self._icon = ui.icon("", size="md", color="negative")
@@ -33,15 +31,15 @@ class LoadReportBox(ui.card):
             self._draw_failures()
         self.set_visibility(False)
 
-    def show_failures(self, headline: str, failures: list[FailuresFeedbackLoad]) -> None:
+    def show_failures(self, headline: str, failures: list[FailuresFeedbackDraft]) -> None:
         """A check that failed: the headline, and its failures of the draft as a whole."""
         self._show("cancel", headline, failures)
 
     def show_problem(self, text: str) -> None:
-        """No failures to show: the check could not run, the load not started, or not published."""
+        """No failures to show: the check could not run, or the load did not start."""
         self._show("cloud_off", text, [])
 
-    def _show(self, icon: str, headline: str, failures: list[FailuresFeedbackLoad]) -> None:
+    def _show(self, icon: str, headline: str, failures: list[FailuresFeedbackDraft]) -> None:
         self._icon.set_name(icon)
         self._headline.set_text(headline)
         self._failures = failures

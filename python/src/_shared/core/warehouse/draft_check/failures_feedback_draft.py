@@ -5,14 +5,16 @@
 
 from dataclasses import dataclass
 
+from _shared.core.warehouse.draft_check.failure_status import FailureStatus
+
 
 @dataclass(frozen=True)
-class FailuresFeedbackLoad:
+class FailuresFeedbackDraft:
     """A test that judged the whole draft.
 
     - status: fail, a test of severity error, or warn
     - description: the test's message, meta.description
     """
 
-    status: str
+    status: FailureStatus
     description: str

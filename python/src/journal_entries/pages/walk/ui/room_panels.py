@@ -1,4 +1,4 @@
-"""The open room of the drip and drain page in two panels: another room slides in as the open one slides out."""
+"""The open room of the walk page in two panels: another room slides in as the open one slides out."""
 
 from collections.abc import Callable
 

@@ -20,7 +20,6 @@ the page (ui/pen_link.py).
 from nicegui import events, ui
 
 from _shared.core import clock
-from _shared.core.warehouse.submission import open_draft
 from _shared.ui.confirm_dialog import ConfirmDialog
 from _shared.ui.page_layout import fill_screen_height
 from _shared.ui.status_bar import StatusBar
@@ -53,10 +52,9 @@ async def draw_walk_page(name: str) -> None:
     if name not in WALKS:
         ui.navigate.to(page_urls.HOME)
         return
-    today = clock.today()
     # kept after a Submit, new once its last Submit was before today
     draft = JournalEntryDraft(name)
-    open_draft(draft, today)
+    draft.open(clock.today())
     # local to the page. one visitor at a time works on the draft
     WalkPage(name, Walk(draft))
 

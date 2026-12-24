@@ -12,7 +12,7 @@ import re
 from pyspark.sql import DataFrame, SparkSession
 
 from delivery import Delivery, RefusedAtIngest
-from queries import read_columns, read_query
+from queries import quote_all, read_columns, read_query
 
 _TABLE_CONTENT_HASH = read_query("table_content_hash")
 _READ_TABLE_ROWS = read_query("read_table_rows")
@@ -33,18 +33,13 @@ def read_delivery(spark: SparkSession, webapps_catalog: str, dataset: str, name:
     # the rows' order, which their hash needs
     if RECORD_INDEX not in columns:
         raise RefusedAtIngest(f"the table {table} has no {RECORD_INDEX}", uri=table)
-    (result,) = spark.sql(_TABLE_CONTENT_HASH.format(columns=_quote(columns)), args={"table": table}).collect()
+    (result,) = spark.sql(_TABLE_CONTENT_HASH.format(columns=quote_all(columns)), args={"table": table}).collect()
     sent = [column for column in columns if column != RECORD_INDEX]
 
     def make_rows() -> DataFrame:
-        return spark.sql(_READ_TABLE_ROWS.format(columns=_quote(sent)), args={"table": table})
+        return spark.sql(_READ_TABLE_ROWS.format(columns=quote_all(sent)), args={"table": table})
 
     return Delivery(uri=table, content_hash=result["content_hash"], columns=sent, make_rows=make_rows)
-
-
-def _quote(columns: list[str]) -> str:
-    # the columns for a query's text, each quoted
-    return ", ".join(f"`{column}`" for column in columns)
 
 
 def get_table(webapps_catalog: str, dataset: str, name: str) -> str:

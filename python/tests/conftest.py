@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from _shared.core.database import draft_rows
+from _shared.core.lakebase import draft_rows
 
 
 @dataclass

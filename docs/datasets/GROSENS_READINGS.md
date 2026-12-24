@@ -133,7 +133,7 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
   ```
 
 - Each cell edited in place, written at once. Nothing checked: staging judges.
-- The rooms: every flowering room of `ref_rooms`, in the order they are walked (its `record_index`), read from the warehouse the first time a draft is made new in a server's process (`_shared/core/warehouse/rooms.py`). Staging's row count reads the same rooms, so nothing is kept by hand.
+- The rooms: every flowering room of `ref_rooms`, in the order they are walked (its `record_index`), read from the warehouse the first time a draft is made new in a server's process (`_shared/core/warehouse/rooms/rooms.py`). Staging's row count reads the same rooms, so nothing is kept by hand.
 
 ### The day's draft
 
@@ -146,17 +146,17 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 
 - Takes the moment once: every row's `date_time`.
 - Makes the draft ready (`prepare_for_submit(moment)`): every row `measured` or `skipped` from its values, `date_time` the moment on every row, every value left empty `n.a`, all rows written in one transaction.
-- Checks the draft with `stg_grosens_readings`' own tests (`_shared/core/warehouse/draft_check.py`), seconds: a failure shows on its row and cells, or above the grid for the draft as a whole, and nothing is sent. Not checked, such as Databricks not reached: nothing is sent, try again later.
+- Checks the draft with `stg_grosens_readings`' own tests (`_shared/core/warehouse/draft_check/draft_check.py`), seconds: a failure shows on its row and cells, or above the grid for the draft as a whole, and nothing is sent. Not checked, such as Databricks not reached: nothing is sent, try again later.
 - Asks whether to overwrite only when a room side of the day is in silver already (`warn_overwritten_rows`), with how many and which days: Cancel, Don't overwrite (nothing sent), Overwrite.
 - Starts the job `load_dataset` with `{dataset: grosens_readings, source: lakebase, source_name: grosens, allow_overwrite}`. A failed start keeps the rows as they were made ready, and says why.
-- What Submit does is the shared `SubmitFlow` (`_shared/ui/submit_flow.py`), the same for every web app. Once the load has started, the dialog says Submitted, and Done closes it: the page never reads the load.
+- What Submit does is the shared `SubmitFlow` (`_shared/ui/submit/submit_flow.py`), the same for every web app. Once the load has started, the dialog says Submitted, and Done closes it: the page never reads the load.
 - Not published, after a check that passed: rare, a bug. The user is not told; the engineer sees it in `load_dataset`'s runs and reads their logs.
 
 ### Code
 
 - `grosens_readings/core/`: the day's draft, `grosens_readings_draft.py` (`DATASET`, the keys, the rules of Submit), its row class, `grosens_reading.py`; its submission is the shared `submission.py`. No UI, so tested without a browser.
-- `grosens_readings/pages/home/`: the page, `home_page.py`, the shared submit page (`_shared/ui/submit_page.py`) with what a cell takes, `read_cell_input`: a number, its `,` made `.` (`core/decimal_input.py`).
-- Shared with journal entries: in `_shared/core/`, `draft.py` and `database/draft_rows.py` (the draft's table), in `_shared/core/warehouse/`, `submission.py` and `load_dataset.py` (the calls to Databricks, through `databricks_api.py`), and in `_shared/ui/` the submit flow with its submit dialog and report box, and the failure tooltip.
+- `grosens_readings/pages/home/`: the page, `home_page.py`, the shared submit page (`_shared/ui/submit/submit_page.py`) with what a cell takes, `read_cell_input`: a number, its `,` made `.` (`core/decimal_input.py`).
+- Shared with journal entries: in `_shared/core/`, `draft.py` and `lakebase/draft_rows.py` (the draft's table), and `submission.py` (the load started, through `databricks_api.py`), and in `_shared/ui/` the submit flow with its submit dialog and report box, and the failure tooltip.
 - The draft's columns are `GrosensReading`'s fields, in bronze's order (`Draft.get_columns`), its table's in `create_webapps_tables.sql`: columns that drift from bronze are refused by the load, at ingest.
 
 ## The output

@@ -9,7 +9,7 @@ import ctl_loads
 import ingest_file
 import ingest_lakebase
 from delivery import Delivery, RefusedAtIngest
-from queries import read_columns, read_query
+from queries import quote_all, read_columns, read_query
 
 _INSERT_BRONZE = read_query("insert_bronze")
 
@@ -129,11 +129,11 @@ def _copy_to_bronze(spark: SparkSession, schema_prefix: str, dataset: str, load_
     # - a failure the source explains, such as a csv row with too many fields, is a refusal: any other fails the task
     delivery.make_rows().createOrReplaceTempView(_ROWS_VIEW)
     parameters = {"schema_prefix": schema_prefix, "dataset": dataset, "load_id": load_id, "rows_view": _ROWS_VIEW}
-    text = _INSERT_BRONZE.format(columns=", ".join(f"`{name}`" for name in delivery.columns))
+    text = _INSERT_BRONZE.format(columns=quote_all(delivery.columns))
     try:
         (result,) = spark.sql(text, args=parameters).collect()
     except PySparkException as error:
-        if reason := delivery.explain_failure(error):
+        if delivery.explain_failure and (reason := delivery.explain_failure(error)):
             raise RefusedAtIngest(reason) from error
         raise
     return result["num_inserted_rows"]

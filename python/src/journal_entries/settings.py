@@ -7,7 +7,7 @@ page, their defaults here. What every web app shares is in python/src/_shared/se
 
 from dataclasses import dataclass
 
-from _shared.core.database.persistent_setting import PersistentSetting
+from _shared.core.lakebase.persistent_setting import PersistentSetting
 
 # the app's name for people: at /, and in its pages' titles
 TITLE = "Journal entries"
@@ -18,8 +18,7 @@ class WalkSettings:
     """What a walk measures: which rooms, found by what they are, and in every room the same benches and spots.
 
     - assigned_stage and room_time: the rooms of ref_rooms (seed_rooms.csv) that are both, in walk order
-      (_shared/core/warehouse/rooms.py). Together, as no one column finds the rooms of every walk
-      (.scratch/webapps-shared-code/06_walk_names.md)
+      (_shared/core/warehouse/rooms/rooms.py). Together, as no one column finds the rooms of every walk
     - benches and spots: how the walk measures a room, not a fact of the room, so the app's. In a room, every spot of
       a bench, then the next bench: the journal entries in the order they are taken
     """
@@ -62,5 +61,5 @@ USE_MOCK_PEN = PersistentSetting("use_mock_pen", False)
 
 # Review (walk page) and Submit (review page) allowed only once every journal entry of the walk is confirmed, read at
 # each check: False until the settings dialog sets otherwise. True: allowed always, complete walk or not
-# - set True to try out the load report on a test walk: the walk cannot parse its values, such as ml 3.5
+# - set True to try out a check that fails on a test walk, such as one with an ml left empty
 ALWAYS_ALLOW_REVIEW = PersistentSetting("always_allow_review", False)

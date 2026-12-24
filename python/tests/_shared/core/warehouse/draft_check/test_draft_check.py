@@ -2,8 +2,13 @@ import json
 
 import pytest
 
-from _shared.core.warehouse.draft_check import DraftCheckError, make_draft_parameter, make_statement, read_check
-from _shared.core.warehouse.draft_checks import DraftChecksError, read_checks
+from _shared.core.warehouse.draft_check.compiled_draft_tests import CompiledDraftTestsError, read_compiled_draft_tests
+from _shared.core.warehouse.draft_check.draft_check import (
+    DraftCheckError,
+    make_draft_parameter,
+    make_statement,
+    read_check,
+)
 
 STAGING_ID = "model.data_build_tool.stg_readings"
 
@@ -55,27 +60,27 @@ DRAFT_ROWS = {
 
 def result_row(test_name: str, **values) -> dict[str, str]:
     """A row of the check's statement: the test's place and the row it returned, as json text."""
-    checks = read_checks(MANIFEST, LINEAGE, "readings")
-    place = next(place for place, test in enumerate(checks.tests) if test.name == test_name)
+    compiled_tests = read_compiled_draft_tests(MANIFEST, LINEAGE, "readings")
+    place = next(place for place, test in enumerate(compiled_tests.tests) if test.name == test_name)
     return {"test_place": str(place), "failing_row": json.dumps(values)}
 
 
 def test_read_checks_takes_the_tests_of_the_datasets_staging_only():
-    checks = read_checks(MANIFEST, LINEAGE, "readings")
-    assert [test.name for test in checks.tests] == [
+    compiled_tests = read_compiled_draft_tests(MANIFEST, LINEAGE, "readings")
+    assert [test.name for test in compiled_tests.tests] == [
         "not_null_with_context",
         "pair",
         "row_count",
         "warn_overwritten_rows",
         "unique_with_context",
     ]
-    assert checks.lineage["local_date"] == ("date_time",)
-    assert "x" not in checks.lineage
+    assert compiled_tests.lineage["local_date"] == ("date_time",)
+    assert "x" not in compiled_tests.lineage
 
 
 def test_read_checks_names_the_columns_a_tests_arguments_name():
-    checks = read_checks(MANIFEST, LINEAGE, "readings")
-    columns = {test.name: test.columns for test in checks.tests}
+    compiled_tests = read_compiled_draft_tests(MANIFEST, LINEAGE, "readings")
+    columns = {test.name: test.columns for test in compiled_tests.tests}
     # in staging's order, not the arguments'
     assert columns["pair"] == ("ec_min", "ec_max")
     assert columns["not_null_with_context"] == ("room",)
@@ -83,12 +88,12 @@ def test_read_checks_names_the_columns_a_tests_arguments_name():
 
 
 def test_read_checks_refuses_a_dataset_without_tests():
-    with pytest.raises(DraftChecksError):
-        read_checks(MANIFEST, LINEAGE, "nothing")
+    with pytest.raises(CompiledDraftTestsError):
+        read_compiled_draft_tests(MANIFEST, LINEAGE, "nothing")
 
 
 def test_make_statement_wraps_every_test_as_json():
-    statement = make_statement(read_checks(MANIFEST, LINEAGE, "readings"))
+    statement = make_statement(read_compiled_draft_tests(MANIFEST, LINEAGE, "readings"))
     assert statement.count("union all") == 4
     assert "map('ignoreNullFields', 'false')" in statement
 
@@ -99,10 +104,10 @@ def test_make_draft_parameter_gives_each_row_its_record_index_as_text():
 
 
 def test_read_check_places_a_failure_on_its_row_and_cells():
-    checks = read_checks(MANIFEST, LINEAGE, "readings")
+    compiled_tests = read_compiled_draft_tests(MANIFEST, LINEAGE, "readings")
     row = result_row("pair", row_id="0", ec_min=3, ec_max=2, room="1.30")
 
-    check = read_check(checks, [row], DRAFT_ROWS)
+    check = read_check(compiled_tests, [row], DRAFT_ROWS)
 
     (failure,) = check.failures_rows
     assert failure.record_index == 0
@@ -114,17 +119,17 @@ def test_read_check_places_a_failure_on_its_row_and_cells():
 
 
 def test_read_check_a_column_from_no_draft_column_highlights_the_whole_row():
-    checks = read_checks(MANIFEST, LINEAGE, "readings")
-    check = read_check(checks, [result_row("unique_with_context", row_id="1")], DRAFT_ROWS)
+    compiled_tests = read_compiled_draft_tests(MANIFEST, LINEAGE, "readings")
+    check = read_check(compiled_tests, [result_row("unique_with_context", row_id="1")], DRAFT_ROWS)
     (failure,) = check.failures_rows
     assert failure.is_whole_row()
 
 
 def test_read_check_a_row_without_row_id_fails_the_draft_once_per_test():
-    checks = read_checks(MANIFEST, LINEAGE, "readings")
+    compiled_tests = read_compiled_draft_tests(MANIFEST, LINEAGE, "readings")
     rows = [result_row("row_count", count=1), result_row("row_count", count=2)]
 
-    check = read_check(checks, rows, DRAFT_ROWS)
+    check = read_check(compiled_tests, rows, DRAFT_ROWS)
 
     assert check.failures_rows == []
     assert [failure.description for failure in check.failures_draft] == ["row_count failed"]
@@ -132,13 +137,13 @@ def test_read_check_a_row_without_row_id_fails_the_draft_once_per_test():
 
 
 def test_read_check_rows_to_overwrite_are_no_failure():
-    checks = read_checks(MANIFEST, LINEAGE, "readings")
+    compiled_tests = read_compiled_draft_tests(MANIFEST, LINEAGE, "readings")
     rows = [
         result_row("warn_overwritten_rows", row_id="0", local_date="2026-12-23"),
         result_row("warn_overwritten_rows", row_id="1", local_date="2026-12-23"),
     ]
 
-    check = read_check(checks, rows, DRAFT_ROWS)
+    check = read_check(compiled_tests, rows, DRAFT_ROWS)
 
     assert check.passes()
     assert check.overwritten == {0: "2026-12-23", 1: "2026-12-23"}
@@ -146,11 +151,15 @@ def test_read_check_rows_to_overwrite_are_no_failure():
 
 
 def test_read_check_nothing_returned_passes():
-    check = read_check(read_checks(MANIFEST, LINEAGE, "readings"), [], DRAFT_ROWS)
+    check = read_check(read_compiled_draft_tests(MANIFEST, LINEAGE, "readings"), [], DRAFT_ROWS)
     assert check.passes()
     assert not check.overwritten
 
 
 def test_read_check_refuses_a_row_not_shaped_as_the_statement():
     with pytest.raises(DraftCheckError):
-        read_check(read_checks(MANIFEST, LINEAGE, "readings"), [{"test_place": "99", "failing_row": "{}"}], DRAFT_ROWS)
+        read_check(
+            read_compiled_draft_tests(MANIFEST, LINEAGE, "readings"),
+            [{"test_place": "99", "failing_row": "{}"}],
+            DRAFT_ROWS,
+        )

@@ -1,4 +1,4 @@
-"""The connect dialog of the drip and drain page: over the page whenever no pen is connected."""
+"""The connect dialog of the walk page: over the page whenever no pen is connected."""
 
 from collections.abc import Callable
 

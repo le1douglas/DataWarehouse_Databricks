@@ -1,4 +1,4 @@
-"""One journal entry of the drip and drain page as a card: what it shows, nothing of what it needs."""
+"""One journal entry of the walk page as a card: what it shows, nothing of what it needs."""
 
 from collections.abc import Awaitable, Callable
 from typing import Any, Protocol

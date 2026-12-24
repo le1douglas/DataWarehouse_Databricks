@@ -12,7 +12,7 @@ from pyspark.errors import PySparkException
 from pyspark.sql import DataFrame, SparkSession
 
 from delivery import Delivery, RefusedAtIngest
-from queries import read_query
+from queries import quote, read_query
 
 _READ_FILE = read_query("read_file")
 _READ_FILE_ROWS = read_query("read_file_rows")
@@ -40,7 +40,7 @@ def read_delivery(spark: SparkSession, schema_prefix: str, dataset: str, file_na
 
     def make_rows() -> DataFrame:
         # read_files maps a csv's fields by position: the header's names, each a string
-        schema = ", ".join(f"`{name}` STRING" for name in header)
+        schema = ", ".join(f"{quote(name)} STRING" for name in header)
         return spark.sql(_READ_FILE_ROWS, args={"path": path, "schema": schema})
 
     return Delivery(

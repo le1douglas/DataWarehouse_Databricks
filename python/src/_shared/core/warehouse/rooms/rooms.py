@@ -12,14 +12,23 @@ they are, their assigned_stage and room_time, never by a list of its own.
 import asyncio
 import logging
 from functools import cache
-from pathlib import Path
 
-from _shared.core.warehouse import databricks_api
-from _shared.core.warehouse.databricks_api import DatabricksApiError
+from _shared.core import databricks_api
+from _shared.core.databricks_api import DatabricksApiError
 
 logger = logging.getLogger(__name__)
 
-_ROOMS_QUERY = (Path(__file__).parent / "sql" / "rooms.sql").read_text(encoding="utf-8")
+# the growing rooms, in seed_rooms' order
+# - ref_rooms without a schema: the caller names it, silver's (databricks_api.query)
+# - the columns are never null: ref_rooms' tests
+_ROOMS_QUERY = """
+select
+    room,
+    room_time,
+    assigned_stage
+from ref_rooms
+order by record_index
+"""
 
 
 def get_room_names(assigned_stage: str, room_time: str | None = None) -> list[str]:

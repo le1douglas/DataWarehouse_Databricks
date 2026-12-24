@@ -1,5 +1,5 @@
 """The web apps' own database, Lakebase's Postgres: the one place a statement is sent from. What is kept there is
-draft_rows.py's and persistent_setting.py's; the warehouse is another database (core/warehouse/databricks_api.py).
+draft_rows.py's and persistent_setting.py's; the warehouse is another database (core/databricks_api.py).
 
 - sync: a call blocks the event loop until its answer, a few ms from an app in Databricks, about 30 ms from a local one.
   So never on a timer or in a binding, which would also keep the database awake
@@ -16,7 +16,7 @@ import psycopg
 from psycopg import sql
 from psycopg_pool import ConnectionPool
 
-from _shared.core.warehouse.databricks_api import DatabricksApiError, make_database_login
+from _shared.core.databricks_api import DatabricksApiError, make_database_login
 from _shared.settings import DATABASE_ENDPOINT
 
 # seconds a connection is kept without use

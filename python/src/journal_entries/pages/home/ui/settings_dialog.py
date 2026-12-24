@@ -3,7 +3,7 @@ only, and the mock pen and always allow review."""
 
 from nicegui import events, ui
 
-from _shared.core.warehouse.rooms import get_room_names
+from _shared.core.warehouse.rooms.rooms import get_room_names
 from _shared.settings import TIMEZONE
 from journal_entries import settings
 from journal_entries.core.journal_entry.journal_entry_draft import JournalEntryDraft
@@ -55,4 +55,4 @@ def _show_walk_settings(name: str, walk_settings: settings.WalkSettings) -> None
     ui.textarea(rooms_label, value=", ".join(rooms)).props("readonly autogrow").classes("w-full")
     ui.input("Benches", value=", ".join(walk_settings.benches)).props("readonly").classes("w-full")
     ui.textarea("Spots", value=", ".join(walk_settings.spots)).props("readonly autogrow").classes("w-full")
-    ui.input("Table", value=f"{JournalEntryDraft.DATASET}.{name}").props("readonly").classes("w-full")
+    ui.input("Table", value=JournalEntryDraft(name).get_table_name()).props("readonly").classes("w-full")

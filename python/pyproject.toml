@@ -10,11 +10,11 @@ version = "0"
 requires-python = "==3.14.*"
 dependencies = [
     "nicegui==3.18.0",
-    # the calls to databricks' rest apis (src/_shared/core/warehouse/databricks_api.py)
+    # the calls to databricks' rest apis (src/_shared/core/databricks_api.py)
     "requests==2.34.2",
     # databricks' rest apis: the load job and its runs, the rooms, the web apps' database's login. it renews its token
     "databricks-sdk==0.176.0",
-    # the web apps' database, lakebase's postgres (src/_shared/core/database/lakebase.py)
+    # the web apps' database, lakebase's postgres (src/_shared/core/lakebase/lakebase_connection.py)
     # - binary: its own libpq, so neither the images nor databricks need one
     "psycopg[binary,pool]==3.3.10",
 ]

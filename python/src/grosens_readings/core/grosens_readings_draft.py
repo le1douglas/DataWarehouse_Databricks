@@ -10,7 +10,7 @@ from datetime import datetime
 
 from _shared.core.draft import Draft
 from _shared.core.draft_row import MEASURED, SKIPPED
-from _shared.core.warehouse.rooms import get_room_names
+from _shared.core.warehouse.rooms.rooms import get_room_names
 from grosens_readings.core.grosens_reading import GrosensReading
 from grosens_readings.settings import ROOM_STAGE
 

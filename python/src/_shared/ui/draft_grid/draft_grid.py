@@ -6,14 +6,16 @@ from collections.abc import Callable
 
 from nicegui import events, ui
 
-from _shared.core.database.lakebase import DatabaseError
 from _shared.core.draft import Draft
 from _shared.core.draft_row import DraftRow
-from _shared.core.warehouse.databricks_api import DatabricksApiError
-from _shared.core.warehouse.failures_feedback_cell import read_failures_feedback_cells, read_whole_row_statuses
-from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow
-from _shared.ui.failure_status_classes import CELL_CLASSES, ROW_CLASSES
-from _shared.ui.failure_tooltip import FailureTooltip
+from _shared.core.lakebase.lakebase_connection import DatabaseError
+from _shared.core.warehouse.draft_check.failures_feedback_cell import (
+    read_failures_feedback_cells,
+    read_whole_row_statuses,
+)
+from _shared.core.warehouse.draft_check.failures_feedback_row import FailuresFeedbackRow
+from _shared.ui.draft_grid.failure_status_classes import CELL_CLASSES, ROW_CLASSES
+from _shared.ui.draft_grid.failure_tooltip import FailureTooltip
 
 # what a cell takes: the text typed → the text written to the draft, or None to refuse it, the cell put back
 type CellInput = Callable[[str], str | None]
@@ -72,7 +74,7 @@ class DraftGrid(ui.aggrid):
 
     def show_failures(self, failures: list[FailuresFeedbackRow]) -> None:
         """Highlights the failures of the draft's check, the ones before gone, the grid drawn again from the draft.
-        None: every highlight gone.
+        An empty list: every highlight gone.
 
         - which cell and which row shows which failures, in which status: FailuresFeedbackCell's
         - the check judged the draft as it is: a failure's record_index is its row in the draft, its grid row id
@@ -120,7 +122,7 @@ class DraftGrid(ui.aggrid):
             row = self._draft.read_row(self._draft.ROW(**data).get_key())
             setattr(row, column, value)
             self._draft.write_row(row)
-        except (DatabaseError, DatabricksApiError, ValueError) as error:
+        except (DatabaseError, ValueError) as error:
             ui.notify(f"Not written: {error}", type="negative")
             return
         self.run_row_method(grid_row_id, "setData", row)

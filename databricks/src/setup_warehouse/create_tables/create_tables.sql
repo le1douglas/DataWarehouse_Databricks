@@ -41,11 +41,6 @@ CREATE TABLE IF NOT EXISTS IDENTIFIER(:schema_prefix || '_bronze.brnz_journal_en
 COMMENT 'journal entries as the web app sent them, all text'
 TBLPROPERTIES ('delta.appendOnly' = 'true', 'delta.columnMapping.mode' = 'name');
 
--- record_index, which a table made before 2026-12-23 has
-ALTER TABLE IDENTIFIER(:schema_prefix || '_bronze.brnz_journal_entries')
-SET TBLPROPERTIES ('delta.columnMapping.mode' = 'name');
-ALTER TABLE IDENTIFIER(:schema_prefix || '_bronze.brnz_journal_entries') DROP COLUMN IF EXISTS record_index;
-
 -- row_id, the same in every bronze table: written here, once
 -- - what it must be: unique across every bronze table and every load, new on every arrival (a row sent again gets a
 --   new one, so the replaced-rows warning sees it), never changed from bronze to gold
@@ -82,11 +77,6 @@ CREATE TABLE IF NOT EXISTS IDENTIFIER(:schema_prefix || '_bronze.brnz_grosens_re
 COMMENT 'grosens readings as the web app sent them, all text'
 TBLPROPERTIES ('delta.appendOnly' = 'true', 'delta.columnMapping.mode' = 'name');
 
--- record_index, which a table made before 2026-12-23 has
-ALTER TABLE IDENTIFIER(:schema_prefix || '_bronze.brnz_grosens_readings')
-SET TBLPROPERTIES ('delta.columnMapping.mode' = 'name');
-ALTER TABLE IDENTIFIER(:schema_prefix || '_bronze.brnz_grosens_readings') DROP COLUMN IF EXISTS record_index;
-
 
 -- one row per state a load reaches (landed, accepted or refused, published or failed), append only:
 -- - refused_at_ingest instead of landed: a file ingest refused, its only row, no rows in bronze
@@ -112,13 +102,3 @@ CREATE TABLE IF NOT EXISTS IDENTIFIER(:schema_prefix || '_control.ctl_loads') (
 )
 COMMENT 'one row per state a load reaches, written only by the job load_dataset'
 TBLPROPERTIES ('delta.appendOnly' = 'true', 'delta.columnMapping.mode' = 'name');
-
--- state_description, which a table made before 2026-12-23 has
-ALTER TABLE IDENTIFIER(:schema_prefix || '_control.ctl_loads') SET TBLPROPERTIES ('delta.columnMapping.mode' = 'name');
-ALTER TABLE IDENTIFIER(:schema_prefix || '_control.ctl_loads') DROP COLUMN IF EXISTS state_description;
-
-
--- the views of what failed in a load, dbt's until 2026-12-23: a model removed leaves its view, which dbt never drops
-DROP VIEW IF EXISTS IDENTIFIER(:schema_prefix || '_control.ctl_failures__rows');
-DROP VIEW IF EXISTS IDENTIFIER(:schema_prefix || '_control.ctl_failures__load');
-DROP VIEW IF EXISTS IDENTIFIER(:schema_prefix || '_control.ctl_failures__ingest');

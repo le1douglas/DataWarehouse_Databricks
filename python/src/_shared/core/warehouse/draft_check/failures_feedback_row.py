@@ -5,7 +5,8 @@
 
 from dataclasses import dataclass
 
-from _shared.core.warehouse.failures_feedback_lineage import FailuresFeedbackLineage
+from _shared.core.warehouse.draft_check.failure_status import FailureStatus
+from _shared.core.warehouse.draft_check.failures_feedback_lineage import FailuresFeedbackLineage
 
 
 @dataclass(frozen=True)
@@ -20,7 +21,7 @@ class FailuresFeedbackRow:
     """
 
     record_index: int
-    status: str
+    status: FailureStatus
     description: str
     fields: dict[str, FailuresFeedbackLineage]
 

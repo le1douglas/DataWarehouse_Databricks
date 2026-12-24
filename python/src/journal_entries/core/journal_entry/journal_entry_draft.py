@@ -6,7 +6,7 @@ What the dataset fills its rows with is here: the walk's absolute positions. A r
 """
 
 from _shared.core.draft import Draft
-from _shared.core.warehouse.rooms import get_room_names
+from _shared.core.warehouse.rooms.rooms import get_room_names
 from journal_entries.core.journal_entry.journal_entry import AbsolutePosition, JournalEntry
 from journal_entries.settings import WALKS
 

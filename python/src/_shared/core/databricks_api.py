@@ -1,7 +1,7 @@
 """Databricks' REST APIs, through its SDK: a query on the SQL warehouse (the Statement Execution API), a job's run
 started (the Jobs API), a file of a volume read (the Files API), and the login of the web apps' own
-database (the Postgres API). The one client of the web apps (rooms.py, load_dataset.py, draft_checks.py,
-draft_check.py, core/database/lakebase.py).
+database (the Postgres API). The one client of the web apps (rooms.py, submission.py, compiled_draft_tests.py,
+draft_check.py, core/lakebase/lakebase_connection.py).
 
 - sync: every call blocks until its answer. an async caller runs it in a thread (asyncio.to_thread); a sync one in the
   event loop holds it meanwhile

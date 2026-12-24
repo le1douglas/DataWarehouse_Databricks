@@ -3,7 +3,7 @@ the draft's cells it was made from. What lets the grid highlight the cells a per
 judged.
 
 - one per staging column the failure's test names, in failures_feedback_row.py: its value from the row the test
-  returned, its cells from dbt's column lineage of staging (draft_checks.py), their texts from the draft
+  returned, its cells from dbt's column lineage of staging (compiled_draft_tests.py), their texts from the draft
 """
 
 from dataclasses import dataclass

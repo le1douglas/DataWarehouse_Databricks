@@ -23,9 +23,9 @@ from typing import Any
 
 from nicegui import ui
 
-from _shared.core.warehouse.failures_feedback_lineage import FailuresFeedbackLineage
-from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow
-from _shared.ui.failure_status_classes import TEXT_CLASSES
+from _shared.core.warehouse.draft_check.failures_feedback_lineage import FailuresFeedbackLineage
+from _shared.core.warehouse.draft_check.failures_feedback_row import FailuresFeedbackRow
+from _shared.ui.draft_grid.failure_status_classes import TEXT_CLASSES
 
 # the lines of a grid: under its names, and between two draft columns. the text's own color, faded, so they show
 # on the tooltip's background in light and dark mode
@@ -73,14 +73,14 @@ def _build_lineage(staging_column: str, lineage: FailuresFeedbackLineage) -> Non
     """spot | room → absolute_position over their values. the staging column alone without draft columns, or when
     it comes from one draft column of its own name."""
     sent = list(lineage.sent.items())
-    if [file_column for file_column, _ in sent] == [staging_column]:
+    if [draft_column for draft_column, _ in sent] == [staging_column]:
         sent = []
     # the draft columns, →, the staging column
     columns = len(sent) + 2 if sent else 1
     with ui.grid(columns=" ".join(["auto"] * columns)).classes("gap-0 mt-1"):
         # the names
-        for place, (file_column, _) in enumerate(sent):
-            _build_name(file_column, has_line_right=place < len(sent) - 1)
+        for place, (draft_column, _) in enumerate(sent):
+            _build_name(draft_column, has_line_right=place < len(sent) - 1)
         if sent:
             ui.label("→").classes("px-2")
         _build_name(staging_column)

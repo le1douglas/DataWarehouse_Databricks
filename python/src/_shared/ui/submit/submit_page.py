@@ -1,6 +1,6 @@
 """The submit page of a draft, the same for every web app: its grid, each value edited in place, and Submit. A web
-app's page calls draw_submit_page with what differs: its title, where Back goes, what a cell takes, when Submit is
-allowed, and what follows Done.
+app's page calls draw_submit_page with what differs: its title, where Back goes, what a cell takes, and what follows
+Done.
 
 How the parts work together:
 - StatusBar: Back, the title, Submit
@@ -14,10 +14,10 @@ from collections.abc import Callable
 from nicegui import ui
 
 from _shared.core.draft import Draft
-from _shared.ui.draft_grid import CellInput, DraftGrid, keep_as_typed
+from _shared.ui.draft_grid.draft_grid import CellInput, DraftGrid, keep_as_typed
 from _shared.ui.page_layout import fill_screen_height
 from _shared.ui.status_bar import StatusBar
-from _shared.ui.submit_flow import SubmitFlow, do_nothing
+from _shared.ui.submit.submit_flow import SubmitFlow, do_nothing
 
 
 def draw_submit_page(
@@ -27,7 +27,6 @@ def draw_submit_page(
     back_url: str,
     subtitle: str = "",
     read_cell_input: CellInput = keep_as_typed,
-    is_submit_allowed: bool = True,
     on_user_done: Callable[[], None] = do_nothing,
 ) -> None:
     """The draft as a grid under the status bar, Submit at its right. A check that fails: why above the grid and on
@@ -37,15 +36,13 @@ def draw_submit_page(
     - title: the browser tab's and the status bar's, subtitle under it, such as the day
     - back_url: where Back goes
     - read_cell_input: what a cell takes (CellInput), as typed by default
-    - is_submit_allowed: Submit enabled, asked once as the page is drawn: the grid adds, deletes and moves no row
     - on_user_done: SubmitFlow's, nothing by default
     """
     ui.page_title(title)
     fill_screen_height()
     status_bar = StatusBar(title, subtitle=subtitle, back_url=back_url)
     with status_bar.right:
-        submit_button = ui.button("Submit", icon="send", on_click=lambda: submit_flow.submit()).props("flat")
-        submit_button.set_enabled(is_submit_allowed)
+        ui.button("Submit", icon="send", on_click=lambda: submit_flow.submit()).props("flat")
     # its report box here, above the grid
     submit_flow = SubmitFlow(
         draft,
