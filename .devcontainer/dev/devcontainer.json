@@ -15,6 +15,9 @@
   // the databricks extension's sign-in, which it reads from this file only, never from the environment: the profile dev,
   // written at each rebuild from docker/.env's values. after a new secret: docker/.env, then a rebuild
   "postCreateCommand": "umask 077 && printf '[dev]\\nhost = %s\\nauth_type = oauth-m2m\\nclient_id = %s\\nclient_secret = %s\\n' \"$DATABRICKS_HOST\" \"$DATABRICKS_CLIENT_ID\" \"$DATABRICKS_CLIENT_SECRET\" > ~/.databrickscfg",
+  // squinch, the architecture diagrams' cli, for its claude code skill (.claude/settings.json). unpinned and at each
+  // start, so it keeps up with the skill, which updates with its marketplace: a start without network keeps the last one
+  "postStartCommand": "npm install -g squinch@latest || echo 'squinch: not updated, the installed version stays'",
   // Claude Code's command line needs node
   "features": {
     "ghcr.io/devcontainers/features/node:1": {},

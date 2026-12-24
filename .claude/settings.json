@@ -5,6 +5,16 @@
     ]
   },
   "enabledPlugins": {
-    "databricks@claude-plugins-official": true
+    "databricks@claude-plugins-official": true,
+    "squinch@squinch": true
+  },
+  "extraKnownMarketplaces": {
+    "squinch": {
+      "source": {
+        "source": "github",
+        "repo": "jquatier/squinch"
+      },
+      "autoUpdate": true
+    }
   }
 }
