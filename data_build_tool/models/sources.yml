@@ -1,13 +1,10 @@
-
 sources:
-  # each source is named after its layer. its schema has the environment's prefix, from the target's schema:
-  # dev_bronze or prod_bronze
   - name: bronze
     schema: "{{ target.schema }}_bronze"
     description: The main source of data. The store of all raw data, exactly as received from the sources, one table per source.
                 It has meaning on its own. Everything is stored as text and almost nothing is asserted about it.
     tables:
-      # no data tests here: a load is judged in staging (stg_<dataset>.yml)
+      # no data tests: a load is judged in staging
       - name: brnz_journal_entries
         description: csv of drip and drain measurements, one row per spot.
       - name: brnz_plants_batches
@@ -19,7 +16,6 @@ sources:
     schema: "{{ target.schema }}_control"
     description: The state of the pipeline, written only by the job load_dataset (databricks/src/load_dataset/).
     tables:
-      # read only by ctl_loads__current: nothing in a load's build reads it
       - name: ctl_loads
         description: one row per state a load reaches (landed, accepted, refused, published, failed), append only,
                      with its dataset and file. A delivery ingest refused has one row, refused_at_ingest, and why is in

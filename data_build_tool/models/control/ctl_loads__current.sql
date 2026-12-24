@@ -1,6 +1,3 @@
--- one row per load, its latest row in ctl_loads: its current state
--- - ctl_loads is append only, one row per state
--- - read by the job load_dataset (databricks/src/load_dataset/), for the loaded-before check, and by the engineer
 with
 loads as (select * from {{ source("control", "ctl_loads") }})
 
@@ -13,9 +10,7 @@ select
     loads.recorded_at as recorded_at
 
 from loads
--- the latest row of each load
--- - its states are written one after another, yet two may share a recorded_at: current_timestamp() is fixed for a
---   statement, and record_outcome writes two in one run. then the later state in the order a load goes through wins
+-- two states may share a recorded_at, as current_timestamp() is fixed per statement: the later in a load's order wins
 qualify row_number() over (
     partition by loads.load_id
     order by

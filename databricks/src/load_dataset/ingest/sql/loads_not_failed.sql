@@ -1,5 +1,4 @@
--- the loads of the same content that did not fail, with their current state
--- - not a delivery ingest refused: none of its rows reached bronze, so it can be sent again, to the right dataset too
+-- a delivery ingest refused never reached bronze, so it can be sent again
 select
     ctl_loads__current.load_id,
     ctl_loads__current.state

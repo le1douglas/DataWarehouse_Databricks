@@ -1,8 +1,7 @@
 models:
   - name: dim_rooms
     description: The growing rooms. Change a room in seed_rooms.csv, not here.
-    # publishes ref_rooms: its data tests are there. its primary key is declared in the catalog for the readers,
-    # not enforced
+    # not enforced: the data tests are on ref_rooms
     constraints:
       - type: primary_key
         name: dim_rooms_pk

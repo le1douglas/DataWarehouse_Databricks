@@ -1,29 +1,16 @@
-# runs on a pull request into main, so on a release or a hotfix before it is merged, and nowhere else. a skeleton for
-# now: it fetches the code, merged with main, and checks nothing, so a green run says only that the workflow works
-# - a failed run stops the merge: the ruleset main-needs-ci requires the job "checks", by that name
-#   (docs/GIT_STANDARDS.md)
-#
-# what it could check, not decided. none of these needs a sign-in to databricks:
-# - ruff check and ruff format --check: the python, with the version of docker/pipeline/requirements-tools.txt
-# - the web apps' tests: pytest on python/tests, with python/uv.lock
-# - the jobs' tests: pytest on databricks/tests, on python 3.12, with docker/pipeline/requirements-databricks.txt
-# - dbt parse: the dbt project compiles. made-up sign-in values are enough
-# - dbt format --check: the sql's layout
-# - dbt lint: the sql's style, once its known warnings are fixed or excluded
-#
-# what would need a sign-in, so a secret in github: databricks bundle validate
+# a skeleton: it checks nothing, so a green run says only that the workflow works. the ruleset main-needs-ci
+# requires the job "checks", by that name
+# TODO what to check: ruff, both venvs' pytest, dbt parse, format and lint. bundle validate would need a secret
 
 name: ci
 
 on:
   pull_request:
-    branches: [main] # the branch merged into
+    branches: [main]
 
-# the workflow's own token reads the code and nothing else
 permissions:
   contents: read
 
-# a new push to the pull request stops the run of the one before
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true

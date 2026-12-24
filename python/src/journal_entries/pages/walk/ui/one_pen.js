@@ -1,21 +1,13 @@
-// the OnePen over Web Bluetooth, in the browser: Chrome's own device chooser, and the bytes of every notification
-// sent on to Python (pen_link.py), where core/pens/one_pen.py decodes them. the protocol is described there
-// - Chrome opens the chooser only from a click, so the Connect button runs connectOnePen in the browser itself
-// - only on a secure page: http://localhost, or https
-// - at most one event stream: the previous connection's listeners are removed before each new one, and the
-//   handlers are named functions, which the browser never adds twice to the same target
+// only on a secure page: http://localhost, or https
+// the handlers are named functions, which the browser never adds twice to the same target
 
-// a device is a OnePen when its advertisement lists this service, as in the edenic app
 const ONE_PEN_SERVICE = "983dd3da-d46f-bc05-0100-00c278b6b50a";
-// the characteristics differ only in the two digits before c278b6b50a
 const onePenCharacteristic = (number) => `983dd3da-d46f-bc05-0100-${String(number).padStart(2, "0")}c278b6b50a`;
-// the live values. 05 holds the readings saved by a press of the pen's button: a subscribe makes the pen send
-// and delete them, so it is never subscribed
+// never 05: a subscribe makes the pen send the readings saved by its button, and delete them
 const ONE_PEN_LIVE = [1, 2, 3];
-// subscribed too: 04 device info, 06. not needed for the live values, so a failure is ignored
+// not needed for the live values, so a failure is ignored
 const ONE_PEN_OTHERS = [4, 6];
 
-// the pen of the stream, and its characteristics subscribed: what dropOnePenStream lets go
 let onePen = null;
 let onePenCharacteristics = [];
 let onePenConnecting = false;
@@ -23,7 +15,6 @@ let onePenConnecting = false;
 async function connectOnePen() {
   if (onePenConnecting) return;
   onePenConnecting = true;
-  // from the click to the end: the chooser open, then the connection being made
   emitEvent("one_pen_connecting", { connecting: true });
   try {
     if (!navigator.bluetooth) throw new Error("this browser has no Web Bluetooth: use Chrome on http://localhost");
@@ -49,10 +40,8 @@ async function connectOnePen() {
 }
 
 function dropOnePenStream() {
-  // no event of the previous connection reaches Python again
   for (const characteristic of onePenCharacteristics) {
     characteristic.removeEventListener("characteristicvaluechanged", handleOnePenNotify);
-    // only while still connected: else there is nothing to stop
     characteristic.stopNotifications().catch(() => {});
   }
   onePenCharacteristics = [];

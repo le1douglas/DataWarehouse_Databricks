@@ -1,19 +1,10 @@
-"""The status bar of a page: a bar at the top, Back at its left and the page's title in its center when given, the
-rest of its elements drawn by the page."""
-
 from nicegui import ui
 
 from _shared.settings import VERSION
 
 
 class StatusBar(ui.grid):
-    """Where its elements sit: the page draws more of them in left, center and right.
-
-    - center: in the middle of the bar, whatever is at the sides
-    - three columns: the outer two share what is left of the width
-    - title: in center, bold, and subtitle under it in grey, such as the day
-    - back_url: a Back button at the left, to that page
-    """
+    """Back at the left when back_url is given, the title in the center. The page draws more in left, center, right."""
 
     def __init__(self, title: str = "", *, subtitle: str = "", back_url: str | None = None) -> None:
         super().__init__(columns="1fr auto 1fr")
@@ -33,10 +24,8 @@ class StatusBar(ui.grid):
 
 
 def draw_back_button(url: str) -> ui.button:
-    """Back, to the page at url: in the status bar, or in a dialog that covers the page."""
     return ui.button("Back", icon="arrow_back", on_click=lambda: ui.navigate.to(url)).props("flat")
 
 
 def draw_version_label() -> ui.label:
-    """The version of the web apps (VERSION), small and grey: at the left of a start page's status bar."""
     return ui.label(VERSION).classes("text-sm text-gray-500")

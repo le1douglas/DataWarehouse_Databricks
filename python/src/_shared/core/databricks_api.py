@@ -1,14 +1,4 @@
-"""Databricks' REST APIs, through its SDK: a query on the SQL warehouse (the Statement Execution API), a job's run
-started (the Jobs API), a file of a volume read (the Files API), and the login of the web apps' own
-database (the Postgres API). The one client of the web apps (rooms.py, submission.py, compiled_draft_tests.py,
-draft_check.py, core/lakebase/lakebase_connection.py).
-
-- sync: every call blocks until its answer. an async caller runs it in a thread (asyncio.to_thread); a sync one in the
-  event loop holds it meanwhile
-- the SDK signs in with the service principal of the environment's DATABRICKS_* variables, renews its token, and tries
-  a call again when it is throttled (429), unavailable or not reached, for RETRY_TIMEOUT seconds
-- DatabricksApiError from every call: whatever went wrong, in one error
-"""
+"""Every call blocks: an async caller runs it in a thread (asyncio.to_thread)."""
 
 import uuid
 from collections.abc import Iterator
@@ -23,19 +13,18 @@ from databricks.sdk.service.sql import ExecuteStatementRequestOnWaitTimeout, Sta
 
 from _shared.settings import CATALOG, SQL_WAREHOUSE_ID
 
-# seconds a call is tried again for, where the SDK's own default is 300: a page waits for it
+# the SDK's default is 300: a page waits for it
 RETRY_TIMEOUT = 60
-# seconds a query may take, the start of a stopped warehouse included: the most the API waits in one call
+# the start of a stopped warehouse included
 QUERY_TIMEOUT = 50
 
 
-class DatabricksApiError(RuntimeError):
-    """Databricks could not be reached, or refused or failed the call: its message says why."""
+class DatabricksApiError(RuntimeError): ...
 
 
 @dataclass(frozen=True)
 class DatabaseLogin:
-    """What a connection to a Lakebase database is opened with. The password is a token: an hour, for opening only."""
+    """The password is a token, valid an hour, for opening only."""
 
     host: str
     user: str
@@ -43,11 +32,8 @@ class DatabaseLogin:
 
 
 def start_job(name: str, parameters: dict[str, str]) -> int:
-    """Starts a run of the job with the parameters and returns its id.
-
-    - exactly one run, however often the start is tried: each try sends the same idempotency token. the SDK does not
-      try a start again that got no answer in time, as it knows nothing of the token: tried once more here
-    """
+    """The same idempotency token on each try: the SDK does not try again a start that timed out, so it is tried
+    once more here."""
     token = str(uuid.uuid4())
     with _raising_one_error():
         client, job_id = _get_client(), _find_job_id(name)
@@ -59,11 +45,9 @@ def start_job(name: str, parameters: dict[str, str]) -> int:
 
 
 def query(statement: str, layer: str | None, parameters: dict[str, str] | None = None) -> list[dict[str, str | None]]:
-    """The rows of a query, each a column → its value as text, None for null. Its tables are named without a schema:
-    they are the layer's, such as silver. None: the statement names each of its tables in full, as dbt compiles them
+    """layer: the schema of the tables named without one, such as silver. None: the statement names each in full.
 
-    - parameters: each named marker of the statement, :name → its value, sent as text
-    - a few rows: only the first chunk of a result is read, and one of more chunks raises
+    Only the first chunk of a result is read: a result of more raises.
     """
     with _raising_one_error():
         response = _get_client().statement_execution.execute_statement(
@@ -85,19 +69,16 @@ def query(statement: str, layer: str | None, parameters: dict[str, str] | None =
     if response.manifest.total_chunk_count > 1:
         raise DatabricksApiError("the query's result is larger than one chunk")
     columns = [column.name for column in response.manifest.schema.columns]
-    # data_array: None for a result without rows
+    # None for a result without rows
     return [dict(zip(columns, row, strict=True)) for row in response.result.data_array or []]
 
 
 def read_file(path: str) -> bytes:
-    """A file of a volume, /Volumes/<catalog>/<schema>/<volume>/..., whole."""
     with _raising_one_error():
         return _get_client().files.download(path).contents.read()
 
 
 def make_database_login(endpoint: str) -> DatabaseLogin:
-    """A login to the Lakebase database of the endpoint, projects/<project>/branches/<branch>/endpoints/<endpoint>, as
-    the service principal."""
     with _raising_one_error():
         client = _get_client()
         return DatabaseLogin(
@@ -109,14 +90,12 @@ def make_database_login(endpoint: str) -> DatabaseLogin:
 
 @cache
 def _get_client() -> WorkspaceClient:
-    """The client, made at the first call and kept: its token and its connections serve every call after."""
     return WorkspaceClient(config=Config(retry_timeout_seconds=RETRY_TIMEOUT))
 
 
 @cache
 def _find_job_id(name: str) -> int:
-    """The id of the environment's job, looked up at the first call and kept: the bundle names it [<catalog>] <name>,
-    such as [dev] load_dataset (databricks/databricks.yml)."""
+    """The bundle names it [<catalog>] <name>, such as [dev] load_dataset."""
     full_name = f"[{CATALOG}] {name}"
     job_ids = [job.job_id for job in _get_client().jobs.list(name=full_name)]
     if len(job_ids) != 1:
@@ -126,11 +105,7 @@ def _find_job_id(name: str) -> int:
 
 @contextmanager
 def _raising_one_error() -> Iterator[None]:
-    """Every failure of a call as a DatabricksApiError.
-
-    - OSError: the API's own errors, the network's, and the SDK's TimeoutError once it stops trying again
-    - ValueError: the sign-in refused, or its variables missing
-    """
+    """OSError: the API's errors, the network's, and the SDK's timeout. ValueError: the sign-in refused or missing."""
     try:
         yield
     except (OSError, ValueError) as error:

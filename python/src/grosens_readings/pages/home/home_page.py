@@ -1,6 +1,3 @@
-"""The page at /grosens_readings: today's draft of GroSens readings as a grid and its submission. The page is the
-shared submit page (_shared/ui/submit/submit_page.py): only what is GroSens' own is here."""
-
 from nicegui import ui
 
 from _shared.core import clock
@@ -14,8 +11,6 @@ from grosens_readings.settings import TITLE
 
 @ui.page(page_urls.HOME)
 async def draw_home_page() -> None:
-    """The draft, one never sent shown until it is, a cell taking a number only. Back to /. Done of a
-    submission only closes its dialog: the grid stays as it is."""
     # kept after a Submit, new once its last Submit was before today
     draft = GrosensReadingsDraft()
     draft.open(clock.today())

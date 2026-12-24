@@ -1,17 +1,4 @@
-"""The compiled tests of a dataset's draft: the warehouse's own data tests of staging, as setup_warehouse compiled
-them for a draft into the volume webapps_tests (databricks/resources/setup_warehouse.job.yml), the web apps holding no
-rule of their own. What draft_check.py runs at Submit.
-
-- dbt's manifest (target/manifest.json): every test of stg_<dataset>, its compiled sql, staging inlined in it with the
-  draft's rows a parameter, :draft, as json (data_build_tool/macros/select_staging_input.sql), its message
-  (meta.description), its severity, and the staging columns it names
-- dbt's column lineage of staging (info_schema/): each staging column → the bronze columns it is made from, which are
-  the draft's, by name. read with a query on the SQL warehouse, which reads parquet itself
-- read once per process, kept until the server stops: started in the background as the server starts (read_ahead).
-  a setup_warehouse that compiled them again is read at the server's next start
-- read failed: the call raises and nothing is kept, so the next call tries again. at the start, a warning logged
-- nothing here names a test, a column or a dataset: each is read from the artifacts
-"""
+"""Read once per process: a setup_warehouse that compiled them again is read at the server's next start."""
 
 import asyncio
 import json
@@ -26,11 +13,10 @@ from _shared.settings import CATALOG
 
 logger = logging.getLogger(__name__)
 
-# the volume of the web apps' artifacts, the bundle's (databricks/databricks.yml)
 _VOLUME = f"/Volumes/{CATALOG}/{CATALOG}_control/webapps_tests"
 _MANIFEST = f"{_VOLUME}/target/manifest.json"
 _LINEAGE = f"{_VOLUME}/info_schema/v1/dbt.column_lineage.parquet"
-# each staging column → a bronze column it is made from: from a source's column only, as bronze is staging's source
+# from a source's column only, as bronze is staging's source
 _LINEAGE_QUERY = """
 select
     lineage.child_node_unique_id,
@@ -41,20 +27,12 @@ where lineage.parent_node_unique_id like 'source.%'
 """
 
 
-class CompiledDraftTestsError(RuntimeError):
-    """The compiled tests could not be read, or a dataset has none: its message says why."""
+class CompiledDraftTestsError(RuntimeError): ...
 
 
 @dataclass(frozen=True)
 class CompiledDraftTest:
-    """A data test of staging, as compiled for a draft.
-
-    - name: the test's own name, such as not_null_with_context or warn_overwritten_rows
-    - sql: its compiled sql, staging inlined, :draft the draft's rows as json. returns the rows that fail it
-    - description: its message, meta.description
-    - severity: error or warn
-    - columns: the staging columns it names, its column and any argument that is one, in staging's order
-    """
+    """columns: the staging columns it names, its column and any argument that is one, in staging's order."""
 
     name: str
     sql: str
@@ -65,30 +43,18 @@ class CompiledDraftTest:
 
 @dataclass(frozen=True)
 class CompiledDraftTests:
-    """A dataset's compiled tests.
-
-    - tests: every data test of stg_<dataset>
-    - lineage: each staging column → the draft's columns it is made from, in no order. a column made from none, such
-      as one ingest gives, is not in it
-    """
+    """lineage: a column made from none, such as one ingest gives, is not in it."""
 
     tests: tuple[CompiledDraftTest, ...]
     lineage: dict[str, tuple[str, ...]]
 
 
 def get_compiled_draft_tests(dataset: str) -> CompiledDraftTests:
-    """The compiled tests of the dataset's draft.
-
-    - DatabricksApiError: the artifacts could not be read. CompiledDraftTestsError: not shaped as dbt writes them,
-      or no test of stg_<dataset> in them
-    """
     manifest, lineage = _read_artifacts()
     return read_compiled_draft_tests(manifest, lineage, dataset)
 
 
 async def read_ahead() -> None:
-    """The artifacts read and kept, in a thread, so no Submit waits for them. Not read: a warning logged, and the
-    first Submit tries again."""
     try:
         await asyncio.to_thread(_read_artifacts)
     except (DatabricksApiError, CompiledDraftTestsError) as error:
@@ -98,11 +64,7 @@ async def read_ahead() -> None:
 def read_compiled_draft_tests(
     manifest: dict[str, Any], lineage: list[dict[str, str | None]], dataset: str
 ) -> CompiledDraftTests:
-    """The compiled tests of the dataset, from dbt's manifest and the rows of its column lineage (_LINEAGE_QUERY).
-
-    - a test of stg_<dataset>: one that depends on its node, whatever else it reads, such as ref_rooms
-    - CompiledDraftTestsError: no such node, or no test of it, such as artifacts compiled before the dataset existed
-    """
+    """A test of stg_<dataset> is one that depends on its node, whatever else it reads, such as ref_rooms."""
     try:
         staging_id = next(
             unique_id
@@ -127,12 +89,7 @@ def read_compiled_draft_tests(
 
 
 def _read_test(node: dict[str, Any], staging_columns: tuple[str, ...]) -> CompiledDraftTest:
-    """A test's node of the manifest as a CompiledDraftTest.
-
-    - its columns: its column_name, and every argument whose value is a staging column, or a list of them, such as
-      column_A and column_B of a pair test, read from the test's own arguments, never from a list of tests
-    - its sql: compiled_code, which dbt writes only for a compiled node: none for one compile skipped. a KeyError then
-    """
+    """compiled_code exists only for a node that compiled: a KeyError for one skipped."""
     arguments = node.get("test_metadata", {}).get("kwargs", {})
     named = {node.get("column_name")}
     for value in arguments.values():
@@ -148,7 +105,6 @@ def _read_test(node: dict[str, Any], staging_columns: tuple[str, ...]) -> Compil
 
 @cache
 def _read_artifacts() -> tuple[dict[str, Any], list[dict[str, str | None]]]:
-    """The manifest and the lineage's rows, read at the first call of the process, kept after."""
     try:
         manifest = json.loads(databricks_api.read_file(_MANIFEST))
     except ValueError as error:

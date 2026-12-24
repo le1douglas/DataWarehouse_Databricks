@@ -4,19 +4,13 @@ version: '1.0.0'
 profile: 'data_build_tool'
 
 vars:
-  # the data's zone: gold's today is its day (fct_journal_entries__daily). never appended to a datetime: one sent
-  # without a zone is refused (macros/cast_select.sql)
-  # - TZ is set in docker/compose.yaml. the default is for a job, where nothing sets it
+  # only gold's today: a datetime without a zone is refused, never given this one. a job sets no TZ, hence the default
   timezone: "{{ env_var('TZ', 'Europe/Amsterdam') }}"
-  # a value the source did not take on purpose: null from staging on (cast_select). the same as NOT_AVAILABLE in
-  # python/src/_shared/core/draft_row.py
+  # also NOT_AVAILABLE in python/src/_shared/core/draft_row.py
   not_available: "n.a"
-  # the load metadata columns (docs/GLOSSARY.md): every bronze table declares them, the source never sends them
-  # - the same list as bronze's ddl (databricks/src/setup_warehouse/create_tables/create_tables.sql) and
-  #   LOAD_METADATA_COLUMNS (databricks/src/load_dataset/ingest/ingest_delivery.py)
+  # also in bronze's DDL and LOAD_METADATA_COLUMNS in ingest_delivery.py: change all three
   load_metadata_columns: ["row_id", "load_id"]
-  # below this many ml the probe can be dry: a journal entry may then have no ec, ph and temperature
-  # (reading_status unreliable)
+  # below this many ml the probe can be dry: no ec, ph or temperature
   unreliable_reading_max_ml: 300
 
 model-paths: ["models"]
@@ -25,65 +19,50 @@ test-paths: ["tests"]
 seed-paths: ["seeds"]
 macro-paths: ["macros"]
 
-# the dev image has the packages at DBT_PACKAGES_INSTALL_PATH (docker/Dockerfile): a change to packages.yml needs an
-# image build
+# the dev image holds the packages (docker/Dockerfile): a change to packages.yml needs an image build
 packages-install-path: "{{ env_var('DBT_PACKAGES_INSTALL_PATH', 'dbt_packages') }}"
 
-# dbt's target only, never the image's packages
-# - outside the project, so dbt clean needs --no-clean-project-files-only
+# outside the project, so dbt clean needs --no-clean-project-files-only
 clean-targets:
   - "{{ env_var('DBT_ENGINE_TARGET_PATH', 'target') }}"
 
 models:
   data_build_tool:
     staging:
-      # a view for a load. ephemeral for the checks of a draft (the var draft, macros/select_staging_input.sql): each
-      # test's compiled sql then holds staging itself, nothing written, so two drafts checked at once share nothing
-      # - an ephemeral model takes no contract: off for that compile only, never for a load
+      # ephemeral for a draft's check: each test's compiled sql holds staging itself, so two checks share nothing
+      # an ephemeral model takes no contract
       +materialized: "{{ 'ephemeral' if var('draft', false) else 'view' }}"
-      +schema: bronze    # bronze's tables hold the raw data, its views are staging
+      +schema: bronze  # staging's views live next to the raw tables
       +contract:
         enforced: "{{ not var('draft', false) }}"
     silver:
-      # - a row replaces the one with the same unique_key (in the model's yml)
-      # - full_refresh off: staging holds one load at most, so a rebuild would lose every published one. only a
-      #   --full-refresh by hand would do it, unsupported: kept as a cheap guard against an irreversible loss
-      # - no contract: the types come from staging, and on_schema_change fails the build when they change
-      # - merge on unique_key: databricks' default. each key of the load matches at most one row of silver, as audit's
-      #   tests make the keys unique within a load
-      # - no index: databricks has none. liquid clustering on the key only if a merge turns out slow
+      # full_refresh off: staging holds one load at most, so a rebuild would lose every published one
       +materialized: incremental
       +incremental_strategy: merge
       +on_schema_change: fail
       +full_refresh: false
-      # no constraints: every rule is a data test on staging, and nothing writes to silver outside dbt build
       +schema: silver
     ref:
-      +materialized: view  # always equal to the seeds
+      +materialized: view
       +schema: silver
     gold:
-      +materialized: table # tables, so they can hold keys and a catalog can draw the diagram
+      +materialized: table  # a view holds no keys
       +schema: gold
       +contract:
         enforced: true
     control:
-      # a load's current state, for the loaded-before check of ingest and for the engineer
       +materialized: view
       +schema: control
-  # installed for its *_with_context tests only, which return each failing row whole: its models off, so it builds no
-  # table and its hooks and its test materialization do nothing (is_elementary_enabled finds none of its models)
+  # installed for its *_with_context tests only: with its models off it builds no table and its hooks do nothing
   elementary:
     +enabled: false
 
-# reference data kept by hand: each seed's yml declares every column's type, its description and tests are on its ref_
-# - full_refresh on: every build drops and creates each seed, so a changed type needs nothing by hand
-#   - only the setup build builds seeds. the drop cascades to the ref_ views, which it builds again right after
+# full_refresh on: a changed type needs nothing by hand. the drop cascades to the ref_ views, built again right after
 seeds:
   data_build_tool:
     +schema: seeds
     +full_refresh: true
 
-# a data test that only warns sets severity: warn in its own config, with a comment saying why
 data_tests:
   data_build_tool:
     +severity: error

@@ -1,7 +1,3 @@
-"""The grid of a web app's draft: every row of the draft, each value edited in place, and the failures of
-its check at Submit highlighted. What differs per dataset is an argument, such as what a cell takes
-(read_cell_input), never a subclass."""
-
 from collections.abc import Callable
 
 from nicegui import events, ui
@@ -17,36 +13,16 @@ from _shared.core.warehouse.draft_check.failures_feedback_row import FailuresFee
 from _shared.ui.draft_grid.failure_status_classes import CELL_CLASSES, ROW_CLASSES
 from _shared.ui.draft_grid.failure_tooltip import FailureTooltip
 
-# what a cell takes: the text typed → the text written to the draft, or None to refuse it, the cell put back
+# the text typed → the text written, or None to refuse it and put the cell back
 type CellInput = Callable[[str], str | None]
 
 
 def keep_as_typed(text: str) -> str:
-    """A cell's text written as it is typed: the default CellInput."""
     return text
 
 
 class DraftGrid(ui.aggrid):
-    """One line per row of the draft, in its order, every column of the draft in its order, every value as text: a
-    faithful picture of the draft's table. Its rows go to the browser as the row objects they are, rowData.
-
-    - not sorted, columns not moved: the draft's order
-    - a row's grid row id, AG Grid's name for it, not the warehouse's row_id: its place in the draft, from 0, AG
-      Grid's own when it has no getRowId, the same as its record_index. the draft's rows never added, removed or
-      moved, so the place is enough
-    - the headers the columns' names, not AG Grid's capitalized ones: the names the failure tooltip uses
-    - every column in the width, sharing it
-    - a row's values edited (ROW.get_value_columns), the others greyed out: its key, reading_status and date_time
-    - each edit written to the draft at once, object-first: the row of its key read, its field set, the row written
-      and shown again as written. the column's name as text, as AG Grid sends it, stays here: no dataset's code sees
-      it. nothing checked, staging judges it: a cell takes only what read_cell_input lets through, as it gives it.
-      a convenience for the person typing, such as a decimal separator, not a check of the data
-    - the draft read when the page is drawn, and again when failures are shown: a change made in another tab shows
-      then, or on a reload
-    - the failures of a check: each cell its test names highlighted, or the whole row when it names none, each cell's
-      failures in its tooltip (FailureTooltip). AG Grid's context holds them, by grid row id, read by cellClass,
-      getRowClass and FailureTooltip
-    """
+    """Never sorted, and the draft's rows never added or moved: a row's grid row id, its place, is its record_index."""
 
     def __init__(self, draft: Draft[DraftRow], read_cell_input: CellInput = keep_as_typed) -> None:
         self._draft = draft
@@ -73,15 +49,7 @@ class DraftGrid(ui.aggrid):
         self.on("cellValueChanged", self._write_value)
 
     def show_failures(self, failures: list[FailuresFeedbackRow]) -> None:
-        """Highlights the failures of the draft's check, the ones before gone, the grid drawn again from the draft.
-        An empty list: every highlight gone.
-
-        - which cell and which row shows which failures, in which status: FailuresFeedbackCell's
-        - the check judged the draft as it is: a failure's record_index is its row in the draft, its grid row id
-        - cells with the same failures share one tooltip: its key, their place among the tooltips
-        - drawn again from the draft, not from rowData: the grid's rowData is the draft as the page was drawn, without
-          the edits since
-        """
+        """Drawn again from the draft, not from rowData, which is the draft as the page was drawn."""
         rows = self._draft.read_rows()
         row_classes = {str(number): ROW_CLASSES[status] for number, status in read_whole_row_statuses(failures).items()}
         cell_classes: dict[str, dict[str, str]] = {}
@@ -102,13 +70,6 @@ class DraftGrid(ui.aggrid):
         self.update()
 
     def _write_value(self, event: events.GenericEventArguments) -> None:
-        """Writes the value typed to its row of the draft, then shows the row as written, such as GroSens' 2,5 as 2.5.
-
-        - the browser sends the row as JSON: the grid turns it into the row object, for its key
-        - the row of the key read from the draft, the value set in it as read_cell_input gives it, the row written
-        - a cell emptied is an empty string: the grid's valueParser
-        - refused by read_cell_input (None): the cell put back as it was, nothing written
-        """
         data = event.args["data"]
         grid_row_id = event.args["rowId"]
         column = event.args["colId"]
@@ -131,13 +92,10 @@ class DraftGrid(ui.aggrid):
 def _make_context(
     cell_classes: dict[str, dict[str, str]], row_classes: dict[str, str], tooltip_keys: dict[str, dict[str, str]]
 ) -> dict:
-    """AG Grid's context, the failures highlighted, by grid row id: each cell's class, each whole row's, the key of each
-    cell's tooltip in the FailureTooltip. Empty: none."""
     return {"cellClasses": cell_classes, "rowClasses": row_classes, "tooltipKeys": tooltip_keys}
 
 
 def _define_column(column: str, value_columns: tuple[str, ...]) -> dict:
-    """The column of the grid, under its name: edited when it holds a row's values, greyed out when not."""
     if column in value_columns:
         return {"field": column, "headerName": column, "editable": True}
     return {"field": column, "headerName": column, "editable": False, "cellStyle": {"opacity": "0.5"}}

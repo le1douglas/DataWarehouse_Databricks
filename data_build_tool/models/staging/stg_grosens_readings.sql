@@ -1,16 +1,10 @@
--- the GroSens readings, typed. the csv is written by a program of ours, the grosens_readings web app, so only this
--- is mapped:
--- - empty to null: a value the user did not type, or a room side skipped
--- date_time is taken with the offset the csv sends, such as +01:00: one without fails not_null
--- anything else is an upstream fault and fails a data test
+-- the csv is ours: anything not mapped here is an upstream fault and fails a data test
 with
--- the load the job names, or a web app's draft: what every data test judges, alone (macros/select_staging_input.sql)
 select_load as (
     {{ select_staging_input(source("bronze", "brnz_grosens_readings")) }}
 ),
 
--- empty means null
--- - n.a becomes null in cast_select: Submit writes it in every value left empty
+-- n.a becomes null later, in cast_select
 nullify_empty as (
     select
         row_id,
@@ -25,11 +19,8 @@ nullify_empty as (
     from select_load
 ),
 
--- the day as the source wrote it, such as 2026-12-09 from 2026-12-09T14:05:12+01:00: the day of the readings
--- - from the text, before the cast: a timestamp keeps the instant, not the offset it was sent with
--- - not date_time's day in the timezone var: the two differ when the source is in another zone
--- - the first 10 characters: castable takes a date_time only when it starts with an iso date
--- - a date_time that cannot be cast may still give one: the source wrote that day, and not_null refuses the row
+-- local_date from the text, before the cast: a timestamp keeps the instant, not the offset it was sent with
+-- a date_time that cannot be cast may still give one: date_time's not_null refuses the row
 assign_local_date as (
     select
         nullify_empty.row_id,

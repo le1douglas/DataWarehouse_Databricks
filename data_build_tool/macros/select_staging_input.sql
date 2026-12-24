@@ -1,20 +1,8 @@
 {#
-    the input of staging, its first select: the rows its data tests judge, every column bronze's, and row_id
-    - with the var load_id, a load: bronze's rows of that load, as the job load_dataset names it,
-      --vars '{load_id: <the run id>}' (databricks/resources/load_dataset.job.yml)
-      - the var must be digits, the job's run id ({{job.run_id}}): it is written into the sql. a broken reference in
-        the job arrives as its own text, and is refused here
-    - with the var draft, a draft's rows, given by whoever checks them as the parameter :draft when the query runs, a
-      json array of objects, each value text, so that one compile serves every draft (setup_warehouse's compile of the
-      checks, databricks/resources/setup_warehouse.job.yml)
-      - each row's keys are bronze's columns but row_id and load_id, and record_index, the row's place in the draft:
-        record_index is the row_id, so a failure's row_id is the draft's row. a key missing is null, one not bronze's
-        is left out
-      - bronze's columns read from its table as the checks compile: it exists by then (create_tables.sql). no
-        relation is read as the check runs, so the warehouse reads the draft once, from the parameter
-    - neither: no row. parse, docs and the setup build need no load, and leave staging empty
-    - both: an error, a build of a load is never a check
-    - use: select_load as ({{ select_staging_input(source("bronze", "brnz_<dataset>")) }})
+    load_id must be digits, as it is written into the sql: a broken job reference arrives as its own text
+    draft: the rows come as the parameter :draft, so one compile serves every draft. record_index is the row_id, so a
+    failure names the draft's row
+    neither: no row, so parse, docs and the setup build leave staging empty
 #}
 {% macro select_staging_input(bronze_table) %}
     {%- set load_id = var("load_id", none) -%}

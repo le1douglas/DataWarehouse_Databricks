@@ -19,7 +19,6 @@ def walk(monkeypatch):
 
 
 def measure(walk):
-    """The ml typed and a value of each metric from the pen."""
     entry = walk.get_selected_entry()
     entry.ml = "40"
     walk.write(entry)

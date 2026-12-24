@@ -1,8 +1,6 @@
-# the docs, and the contract of its columns
 models:
   - name: ctl_loads__current
-    # its readers' contract, ingest's loaded-before check (loads_not_failed.sql): a column renamed, dropped or retyped
-    # fails the build, not the reader
+    # a column renamed, dropped or retyped fails the build, not ingest's loaded-before check
     config:
       contract:
         enforced: true

@@ -1,12 +1,9 @@
-# setup: every relation of the project, built by the job setup_warehouse on a new catalog and after a seed or model
-# changes
-# - no load is open, so silver and gold are created empty and the datasets can load in any order
+# no load is open, so silver and gold are created empty and the datasets load in any order
 selectors:
   - name: setup
     description: the seeds and every model, without the data tests of a load
     definition:
       union:
-        # cautious: a test is selected only when every model it reads is selected
         - method: resource_type
           value: seed
           indirect_selection: cautious
@@ -25,8 +22,7 @@ selectors:
         - method: path
           value: models/gold
           indirect_selection: cautious
-        # without staging's data tests: they judge a load, and on an empty staging the row counts would fail and skip
-        # silver and gold
+        # not staging's data tests: on an empty staging the row counts would fail and skip silver and gold
         - exclude:
             - intersection:
                 - method: resource_type

@@ -1,6 +1,3 @@
-"""The submit dialog of a page that submits a draft: over the page from the click on Submit, while the draft is checked,
-the question whether to overwrite, then, once its load has started, the user's part done."""
-
 import asyncio
 from collections.abc import Callable
 
@@ -8,20 +5,12 @@ from nicegui import ui
 
 
 class SubmitDialog(ui.dialog):
-    """The draft being submitted, open from the click on Submit, opened by the page.
-
-    - persistent: Escape and a click outside do not close it, so nothing is edited or submitted while it is open
-    - one for the page, opened again each time, with what is submitted in words, such as morning
-    - first a spinner with what it waits for (show_checking), then the question with Cancel and its two answers (ask).
-      Submit stopped, by Cancel, a failed check or an error: closed by the page
-    - the load started: Submitted and Done (on_done): the page's, through the SubmitFlow (submit_flow.py). the load
-      itself is not shown
-    """
+    """Persistent: Escape and a click outside do not close it, so nothing is edited or submitted while it is open."""
 
     def __init__(self, on_done: Callable[[], None]) -> None:
         super().__init__()
         self.props("persistent")
-        # the answer to the question asked, True for yes only: a future of its own each time it is asked
+        # a future of its own each time it is asked
         self._answer: asyncio.Future[bool] | None = None
         with self, ui.card():
             self._message = ui.label().classes("text-lg")
@@ -39,8 +28,6 @@ class SubmitDialog(ui.dialog):
                 ui.button("Done", icon="done", on_click=on_done).props("autofocus")
 
     def show_checking(self, submitted: str, activity: str) -> None:
-        """Opens, or stays open, with what is submitted and a spinner beside activity, what Submit waits for, such as
-        the draft's check."""
         self._message.set_text(f"Submitting {submitted}")
         self._checking.set_text(activity)
         self._checking_box.set_visibility(True)
@@ -49,9 +36,7 @@ class SubmitDialog(ui.dialog):
         self.open()
 
     async def ask(self, question: str, note: str, no: str, yes: str) -> bool:
-        """The question in place of the spinner, its note under it, with Cancel and its two answers: no outlined, yes
-        in red. True for yes, False for no and for Cancel. Either way the dialog stays open, the spinner back: the
-        page closes it or shows it submitted."""
+        """True for yes, False for no and Cancel. The dialog stays open either way: the page closes it."""
         self._checking_box.set_visibility(False)
         self._question.set_text(question)
         self._note.set_text(note)
@@ -67,12 +52,11 @@ class SubmitDialog(ui.dialog):
             self._checking_box.set_visibility(True)
 
     def show_submitted(self, submitted: str) -> None:
-        """The user's part done, its load started: Submitted and Done."""
         self._message.set_text(f"Submitted {submitted}")
         self._checking_box.set_visibility(False)
         self._submitted_box.set_visibility(True)
 
     def _give_answer(self, answer: bool) -> None:
-        """Cancel or an answer clicked: ask returns it. A second click before it does changes nothing."""
+        """A second click before ask returns changes nothing."""
         if self._answer is not None and not self._answer.done():
             self._answer.set_result(answer)

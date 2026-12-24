@@ -1,5 +1,3 @@
-"""What every test of the web apps shares: the drafts' tables in memory, so no test reaches Databricks."""
-
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -10,9 +8,6 @@ from _shared.core.lakebase import draft_rows
 
 @dataclass
 class FakeDrafts:
-    """Each draft's rows by (dataset, draft), in their order, each with its record_index, and its last Submit's day:
-    draft_rows.py's calls on dicts."""
-
     tables: dict[tuple[str, str], list[dict[str, str]]] = field(default_factory=dict)
     last_submitted_on: dict[tuple[str, str], date] = field(default_factory=dict)
     # run once, before the next write: another page's write

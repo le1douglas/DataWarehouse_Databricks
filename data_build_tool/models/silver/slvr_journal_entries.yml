@@ -1,16 +1,11 @@
-# documentation and the business key only: the columns, types and data tests are in stg_journal_entries.yml
 models:
   - name: slvr_journal_entries
     description: The published journal entries, one row per position per day, taken or skipped.
                 A load is added only when staging passes every data test, and replaces the rows with the same
                 local_date and absolute_position, a walk of the day done again included.
     config:
-      # the business key, declared only here. used by:
-      # - merge, to replace rows
-      # - the staging uniqueness tests
-      # - local_date and absolute_position: one reading per position per day, the source's day
-      #   - a second walk of the day replaces the first: the web app asks before it overwrites the day's file
-      #   - date_time is not in it: a walk done again has new times
+      # the business key, declared only here: merge and the staging uniqueness tests read it
+      # not date_time: a walk done again has new times
       unique_key: [local_date, absolute_position]
     columns:
       - name: date_time

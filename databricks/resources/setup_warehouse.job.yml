@@ -1,12 +1,6 @@
-# the job that makes the warehouse's relations: run after a new catalog's first deploy, and after a seed or a model
-# changes. dev's reset_database ends with a run of it (reset_database.job.yml)
-# - it starts with a guard: it fails while a run of load_dataset is queued or running. nothing stops a load started
-#   after it, or it and the reset from meeting: one at a time, by hand
-# - started by hand from the dev container, in this folder: databricks bundle run -t dev setup_warehouse
+# the guard does not see a load started after it, nor reset_database: run one at a time
 resources:
   jobs:
-    # every relation of the warehouse: silver and gold are created empty, or keep what they hold. it also brings the
-    # daily sheet up to today
     setup_warehouse:
       name: setup_warehouse
       max_concurrent_runs: 1
@@ -15,7 +9,7 @@ resources:
       # a person waits for the result
       performance_target: PERFORMANCE_OPTIMIZED
 
-      # the versions are load_dataset.job.yml's: they move together
+      # the versions of docker/pipeline/requirements-*.txt: they move together
       environments:
         - environment_key: python
           spec:
@@ -40,8 +34,6 @@ resources:
               - --load-job-id
               - ${resources.jobs.load_dataset.id}
 
-        # the web apps' tables, in their own database, not the warehouse, and their app's grants on them. safe to run
-        # again: if not exists throughout, and a grant given again changes nothing
         - task_key: create_webapps_tables
           depends_on:
             - task_key: refuse_during_load
@@ -56,7 +48,6 @@ resources:
               - --webapps-principal
               - ${resources.apps.webapps.service_principal_client_id}
 
-        # the tables python writes and dbt does not create, bronze's and ctl_loads, if they do not exist
         - task_key: create_tables
           depends_on:
             - task_key: refuse_during_load
@@ -68,15 +59,9 @@ resources:
             parameters:
               schema_prefix: ${var.schema_prefix}
 
-        # the seeds and every model, without the data tests of a load (data_build_tool/selectors.yml), then what the
-        # web apps check a draft with at Submit, in the volume webapps_tests (databricks.yml), the project as deployed:
-        # - the checks: staging and its tests compiled for a draft (the var draft, macros/select_staging_input.sql), staging
-        #   ephemeral, so each test's compiled sql in the manifest holds staging itself, the draft's rows a parameter. after the
-        #   build: the tests look silver up as they compile
-        # - the column lineage of staging, from bronze, whose columns are a draft's: a compile of its own, without the
-        #   var draft, as dbt's static analysis cannot read a named parameter, such as the draft's (probed, 2026-12-23).
-        #   --static-analysis strict is what makes dbt write it. staging's models alone (--indirect-selection empty)
-        # - the web apps read both as they start: run them again after this job
+        # the draft checks compile after the build: their tests look silver up as they compile
+        # the lineage is a compile of its own: static analysis cannot read a named parameter, such as the draft's (probed 2026-12-23)
+        # the web apps read both as they start: run them again after this job
         - task_key: setup_build
           depends_on:
             - task_key: create_tables
@@ -87,7 +72,7 @@ resources:
             project_directory: ../../data_build_tool
             warehouse_id: ${var.warehouse_id}
             catalog: ${var.catalog}
-            # the start of every schema's name, the environment's, as the catalog is
+            # dbt's schemas get the environment's prefix: dev_bronze, prod_bronze
             schema: ${var.catalog}
             commands:
               - dbt deps
@@ -100,7 +85,6 @@ resources:
                 --generate-info-schema
                 --info-schema-dir /Volumes/${var.catalog}/${var.catalog}_control/${resources.volumes.webapps_tests.name}/info_schema
 
-        # the web apps' part of the catalog: the rooms, and what checking a draft reads (grant_webapps.sql)
         - task_key: grant_webapps
           depends_on:
             - task_key: setup_build

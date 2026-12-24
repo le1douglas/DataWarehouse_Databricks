@@ -1,6 +1,3 @@
-# a load's first row in ctl_loads, landed or refused_at_ingest, and the loads the same content had before
-# - append only: one row per state, the load's current state is its latest row (ctl_loads__current)
-# - the states after landed are written by the job's sql tasks
 from pyspark.sql import Row, SparkSession
 
 from queries import read_query
@@ -18,8 +15,6 @@ def insert_load(
     uri: str,
     content_hash: str | None,
 ) -> None:
-    # - content_hash: none when nothing was read to hash
-    # - why ingest refused the delivery is in the task's log: the error it fails with
     spark.sql(
         _INSERT_LOAD,
         args={
@@ -34,6 +29,4 @@ def insert_load(
 
 
 def read_loads_not_failed(spark: SparkSession, schema_prefix: str, content_hash: str) -> list[Row]:
-    # the loads of a content, by its content_hash, that reached bronze and did not fail: each its load_id and current
-    # state
     return spark.sql(_LOADS_NOT_FAILED, args={"schema_prefix": schema_prefix, "content_hash": content_hash}).collect()

@@ -14,7 +14,6 @@ STAGING_ID = "model.data_build_tool.stg_readings"
 
 
 def make_test(name: str, column: str | None = None, severity: str = "ERROR", **arguments) -> dict:
-    """A test's node, as dbt's manifest has it."""
     return {
         "resource_type": "test",
         "name": f"{name}_stg_readings",
@@ -59,7 +58,6 @@ DRAFT_ROWS = {
 
 
 def result_row(test_name: str, **values) -> dict[str, str]:
-    """A row of the check's statement: the test's place and the row it returned, as json text."""
     compiled_tests = read_compiled_draft_tests(MANIFEST, LINEAGE, "readings")
     place = next(place for place, test in enumerate(compiled_tests.tests) if test.name == test_name)
     return {"test_place": str(place), "failing_row": json.dumps(values)}

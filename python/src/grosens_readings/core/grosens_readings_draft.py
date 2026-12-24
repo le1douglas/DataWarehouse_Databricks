@@ -1,11 +1,3 @@
-"""The draft of a day's GroSens readings: one row per flowering room side, what the grid shows and edits, and
-what Submit sends as it is.
-
-What the dataset fills its rows with is here: the room sides, the reading_status and date_time set as the draft is
-made ready for Submit. A row is a GrosensReading (grosens_reading.py). The draft's
-mechanics are the shared Draft's.
-"""
-
 from datetime import datetime
 
 from _shared.core.draft import Draft
@@ -14,28 +6,14 @@ from _shared.core.warehouse.rooms.rooms import get_room_names
 from grosens_readings.core.grosens_reading import GrosensReading
 from grosens_readings.settings import ROOM_STAGE
 
-# the two halves of a room, each a row: left on benches 1 to 3, right on 5 to 7
 ROOM_SIDES = ("left", "right")
 
-# the draft's name, its table grosens_readings.grosens: one draft, whatever the day
+# one draft, whatever the day
 DRAFT_NAME = "grosens"
-# a row's key: its room and room side
 type RoomSide = tuple[str, str]
 
 
 class GrosensReadingsDraft(Draft[GrosensReading]):
-    """The draft of the day, grosens_readings.grosens: 2 rows per flowering room (ROOM_STAGE), left then right,
-    in seed_rooms' order.
-
-    - one draft, the one worked on: kept by Submit, so the day can be submitted again whole. the next day, once
-      submitted, it starts empty
-    - made new with every row in_progress, its values and date_time empty
-    - a row in_progress until Submit, whatever is typed: Submit makes the draft ready (prepare_for_submit), every row
-      measured or skipped, date_time the Submit's moment, every value left empty n.a. again at each Submit
-    - Submit sends it as it is: every value is set here, none on the way
-    """
-
-    # its bronze table is brnz_grosens_readings, and its submission a load of it (the shared submission.py)
     DATASET = "grosens_readings"
     ROW = GrosensReading
 
@@ -43,12 +21,9 @@ class GrosensReadingsDraft(Draft[GrosensReading]):
         super().__init__(DRAFT_NAME)
 
     def get_keys(self) -> list[RoomSide]:
-        """Every flowering room side, in the draft's order: each room of ROOM_STAGE in seed_rooms' order, left then
-        right."""
         return [(room, side) for room in get_room_names(ROOM_STAGE) for side in ROOM_SIDES]
 
     def _prepare_for_submit_custom_rules(self, rows: list[GrosensReading], now: datetime) -> None:
-        """Every row measured with a value, skipped without one (each empty or n.a), date_time the Submit's moment on
-        every row: one moment, so a draft sent is always one day."""
+        """One moment on every row, so a draft sent is always one day."""
         for row in rows:
             row.mark(MEASURED if row.has_value() else SKIPPED, now)

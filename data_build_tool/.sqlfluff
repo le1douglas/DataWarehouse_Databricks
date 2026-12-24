@@ -1,20 +1,12 @@
-# dbt lint and dbt format read this file, sqlfluff's format: they find it in the project folder, where it is
-#   dbt format      (layout only: indentation, line breaks, case)
-#   dbt lint        (every rule, reported, not fixed)
-#
-# dbt Labs' own config, as in their style guide (https://docs.getdbt.com/best-practices/how-we-style/2-how-we-style-our-sql),
-# from https://github.com/dbt-labs/jaffle-shop/blob/main/.sqlfluff, changed only where this repo differs:
-# - templater dbt, not dbt-cloud (that one is for the dbt Cloud IDE)
-# - dialect databricks, not snowflake
+# dbt Labs' config (jaffle-shop's .sqlfluff), changed only where it says not dbt Labs'
 [sqlfluff]
 templater = dbt
 dialect = databricks
 runaway_limit = 10
 max_line_length = 120
 indent_unit = space
-# not in dbt Labs' config:
-# - joins use using, not on: using merges the join keys, so a select * after a join has each key once
-# - a model's final select names every column with as, even unchanged (docs/CODING_STANDARDS.md)
+# not dbt Labs': using merges the join keys, so a select * after a join has each once. a final select names
+# every column with as, even unchanged
 exclude_rules = structure.using, aliasing.self_alias.column
 
 [sqlfluff:indentation]
@@ -45,14 +37,14 @@ capitalisation_policy = lower
 [sqlfluff:rules:capitalisation.literals]
 capitalisation_policy = lower
 
-# not in dbt Labs' config: a comment line may be longer than max_line_length
+# not dbt Labs'
 [sqlfluff:rules:layout.long_lines]
 ignore_comment_lines = True
 
-# not dbt Labs' choice: names in group by and order by, not numbers, as a name says what it groups by
+# not dbt Labs': a name says what it groups by
 [sqlfluff:rules:ambiguous.column_references]
 group_by_and_order_by_style = explicit
 
-# not in dbt Labs' config: casts with ::, not cast()
+# not dbt Labs'
 [sqlfluff:rules:convention.casting_style]
 preferred_type_casting_style = shorthand

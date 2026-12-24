@@ -1,35 +1,23 @@
-# every column, type and data test of journal entries, declared only here:
-# - cast_select casts to these types, the contract checks the view against them, silver takes them
-# - an uncastable value is null, so not_null reports it; range and relationship tests ignore nulls, so it
-#   gives one error
-# - n.a becomes null too, before the cast, remarks and device included. reading_status, sent by the web app and trusted, says where a null
-#   is allowed: not_null runs only where the value is due, so a skipped room and an unreliable reading pass
-# - a decimal is decimal(10,2): databricks has no decimal without a fixed scale (a bare one is decimal(10,0), whole
-#   numbers), so silver keeps 2 decimals, gold's. a value sent with more is rounded half away from zero before the
-#   data tests see it
-# - a data test's description is the message the user sees
+# every column, type and data test of the dataset is declared only here
+# an uncastable value is null, and range and relationship tests ignore nulls: one error at most
+# reading_status, trusted from the web app, says where a null is allowed
+# a data test's description is the message the user sees
 models:
   - name: stg_journal_entries
     data_tests:
-      # the file as a whole: staging holds one load, so this counts its rows
       # TODO a test for row counts that are a power of 10 or of 2, common silent limits
       - dbt_expectations.expect_table_row_count_to_equal:
           arguments:
-            value: 40 # 10 rooms, 4 measurements each: a file cut short has fewer
+            value: 40  # 10 rooms, 4 measurements each
           config:
             meta:
               description: there must be 40 journal entries (10 rooms with 4 measurements each)
-      # the business key, read from slvr_journal_entries.yml: one reading per position per day
-      # - its fields named in the description too, as the failure names none: change both together
-      # - whatever its reading_status: a skipped position is that day's entry
-      # - within the load only: the day's rows in silver are replaced when the load allows it, which
-      #   warn_overwritten_rows judges (allow_overwrite)
+      # its fields are named in the description too, as the failure names none: change both together
       - unique_business_key_in_load_and_silver:
           config:
             meta:
               description: another journal entry has the same local_date and absolute_position
       - warn_overwritten_rows
-      # a skipped room has no values: the web app writes them n.a, which becomes null
       - elementary.expression_is_true_with_context:
           arguments:
             expression: ml is null and ec is null and ph is null and temperature is null
@@ -38,8 +26,7 @@ models:
             meta:
               description: the room was skipped, so ml, ec, ph and temperature must be n.a or empty
     columns:
-      # given by ingest (uuid()), never by the file: a duplicate is a bug of the pipeline, not of the file
-      # - within the load only: staging holds one load
+      # given by ingest: a duplicate is the pipeline's bug, not the file's
       - name: row_id
         data_type: string
         data_tests:
@@ -50,19 +37,13 @@ models:
       - name: date_time
         data_type: timestamp
         data_tests:
-          # every row has one, a skipped room the time it was skipped
           - elementary.not_null_with_context:
               config:
                 meta:
                   description: date_time is missing, not a date and time, or has no timezone offset
-      # the day as the source wrote it, the start of date_time's text (stg_journal_entries.sql)
-      # - no data test: it is null only when date_time is not a date and time, which not_null on date_time reports
+      # no data test: null only when date_time is not a date and time, which date_time's not_null reports
       - name: local_date
         data_type: date
-      # decided by the web app and trusted, each accepted:
-      # - measured
-      # - unreliable: its judgment, such as a dry probe: ec, ph and temperature may be null
-      # - skipped: the room was skipped on purpose, date_time is when: ml, ec, ph and temperature must be null
       - name: reading_status
         data_type: string
         data_tests:
@@ -81,7 +62,6 @@ models:
         data_tests:
           - elementary.not_null_with_context:
               config:
-                # a skipped entry has none
                 where: "reading_status != 'skipped'"
                 meta:
                   description: device is missing
@@ -111,11 +91,9 @@ models:
         data_tests:
           - elementary.not_null_with_context:
               config:
-                # a skipped room has none
                 where: "reading_status in ('measured', 'unreliable')"
                 meta:
                   description: ml is missing or not a whole number
-          # a dry probe only where the amount is low enough for the probe to be dry
           - elementary.expression_is_true_with_context:
               arguments:
                 expression: "< {{ var('unreliable_reading_max_ml') }}"
@@ -135,7 +113,6 @@ models:
         data_tests:
           - elementary.not_null_with_context:
               config:
-                # an unreliable reading has none, see reading_status
                 where: "reading_status = 'measured'"
                 meta:
                   description: ec is missing or not a number
@@ -151,7 +128,6 @@ models:
         data_tests:
           - elementary.not_null_with_context:
               config:
-                # an unreliable reading has none, see reading_status
                 where: "reading_status = 'measured'"
                 meta:
                   description: ph is missing or not a number
@@ -167,7 +143,6 @@ models:
         data_tests:
           - elementary.not_null_with_context:
               config:
-                # an unreliable reading has none, see reading_status
                 where: "reading_status = 'measured'"
                 meta:
                   description: temperature is missing or not a number
@@ -178,6 +153,5 @@ models:
               config:
                 meta:
                   description: temperature must be between 0 and 50
-      # free text from the grower, such as no runoff: any text passes
       - name: remarks
         data_type: string

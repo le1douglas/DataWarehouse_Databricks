@@ -1,8 +1,5 @@
--- one row per measurement, keyed by its business key
--- - silver is already at this grain: the joins only add pp_number
--- - precision reduced: date_time to the second, the decimals to 2
 with
--- the room. a left join: staging checked the position once, at load time, and a seed change can remove it later
+-- left joins: staging checked the position only at load time, and a seed change can remove it later
 journal_entries as (select * from {{ ref("slvr_journal_entries") }}),
 
 absolute_positions as (select * from {{ ref("dim_absolute_positions") }}),
@@ -20,15 +17,12 @@ assign_room as (
 assign_dates as (
     select
         journal_entries.row_id,
-        -- original date_time, truncated so 23:59:59.7 stays on its day
+        -- truncated, not rounded, so 23:59:59.7 stays on its day
         date_trunc('SECOND', journal_entries.date_time) as date_time
     from journal_entries
 ),
 
--- the batch flowering in the room on the local day (silver's, as the source wrote it), both dates included
--- - null when there is none
--- - at most one: staging refuses flowering dates that overlap another batch's in the room
---   (non_overlapping_dates_in_load_and_silver)
+-- at most one: staging refuses flowering dates that overlap in a room
 assign_plants_batch as (
     select
         assign_room.row_id,
@@ -48,7 +42,6 @@ assign_values as (
         journal_entries.temperature::decimal(4, 2) as temperature
     from journal_entries
 )
-
 
 select
     journal_entries.row_id,

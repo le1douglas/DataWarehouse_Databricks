@@ -1,14 +1,3 @@
-"""The submit page of a draft, the same for every web app: its grid, each value edited in place, and Submit. A web
-app's page calls draw_submit_page with what differs: its title, where Back goes, what a cell takes, and what follows
-Done.
-
-How the parts work together:
-- StatusBar: Back, the title, Submit
-- SubmitFlow (submit_flow.py): what Submit starts, the draft's check, the submit dialog, the report box above the
-  grid
-- DraftGrid (draft_grid.py): the draft, and the failures of each check (show_failures)
-"""
-
 from collections.abc import Callable
 
 from nicegui import ui
@@ -29,21 +18,12 @@ def draw_submit_page(
     read_cell_input: CellInput = keep_as_typed,
     on_user_done: Callable[[], None] = do_nothing,
 ) -> None:
-    """The draft as a grid under the status bar, Submit at its right. A check that fails: why above the grid and on
-    its cells, nothing sent. Its load started, the submit dialog says Submitted and Done calls
-    on_user_done.
-
-    - title: the browser tab's and the status bar's, subtitle under it, such as the day
-    - back_url: where Back goes
-    - read_cell_input: what a cell takes (CellInput), as typed by default
-    - on_user_done: SubmitFlow's, nothing by default
-    """
     ui.page_title(title)
     fill_screen_height()
     status_bar = StatusBar(title, subtitle=subtitle, back_url=back_url)
     with status_bar.right:
         ui.button("Submit", icon="send", on_click=lambda: submit_flow.submit()).props("flat")
-    # its report box here, above the grid
+    # drawn where the flow is made: its report box above the grid
     submit_flow = SubmitFlow(
         draft,
         on_user_done=on_user_done,

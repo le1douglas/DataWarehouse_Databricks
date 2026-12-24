@@ -1,9 +1,5 @@
-# deploys a release to prod: its bundle, its warehouse's tables and its web apps. runs on a pushed v* tag, which is how
-# docs/GIT_STANDARDS.md ends a release or a hotfix
-# - nothing touches prod before the maintainer approves the run on github: the environment prod asks for it, and holds
-#   the sign-in's secret until then
-# - a step that fails stops the ones after it, and nothing is rolled back. once the cause is fixed outside the code,
-#   "re-run failed jobs" starts again from the first step, as each can run twice. a fix in the code is a new release
+# a step that fails stops the ones after it, and nothing is rolled back. each step can run twice: once the cause is
+# fixed outside the code, re-run failed jobs. a fix in the code is a new release
 
 name: deploy
 
@@ -11,11 +7,9 @@ on:
   push:
     tags: ["v*"]
 
-# the workflow's own token reads the code and nothing else
 permissions:
   contents: read
 
-# one deploy at a time. one that has started is never stopped halfway
 concurrency:
   group: deploy-prod
   cancel-in-progress: false
@@ -49,11 +43,10 @@ jobs:
       run:
         working-directory: databricks
     env:
-      # prod's own service principal, the one run_as names in databricks/databricks.yml. its id is no secret
+      # prod's own service principal, the one run_as names: its id is no secret
       DATABRICKS_AUTH_TYPE: oauth-m2m
       DATABRICKS_HOST: https://dbc-8b830ee2-a067.cloud.databricks.com
       DATABRICKS_CLIENT_ID: aa8818db-1d3c-4c63-bf82-75712d79be23
-      # the version the web apps show: the tag
       BUNDLE_VAR_release: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

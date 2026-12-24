@@ -1,13 +1,8 @@
 models:
   - name: dim_plants_batches
     description: The plants batches, one row per pp_number, with its room and its planned timeline.
-    # keys, declared in the catalog for the readers, not enforced: staging's tests guard them
-    # - primary key: pp_number, silver's unique_key
-    # - no foreign key on room: a star schema, dimensions point at nothing. a key to dim_rooms gave the daily sheet
-    #   two routes to dim_rooms, and power bi turned its relationship to this table off. room stays a column, with
-    #   a relationships test to dim_rooms in the key's place: a room removed from seed_rooms while a batch names it
-    #   fails the build. the model's left join keeps the batch, so the test reports it
-    # - row_id is unique, from bronze, but not declared: databricks' unique constraint is not one dbt declares
+    # no foreign key on room: one to dim_rooms gave the daily sheet two routes to it, and power bi turned this one off
+    # row_id is unique but not declared: dbt declares no unique constraint on databricks
     constraints:
       - type: primary_key
         name: dim_plants_batches_pk

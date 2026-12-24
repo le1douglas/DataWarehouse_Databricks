@@ -9,7 +9,7 @@ LANDING = "/Volumes/dev/dev_landing"
 
 
 def _make_client(folders: dict[str, list[tuple[str, bool]]]) -> MagicMock:
-    # a client whose volumes are the folders right under the landing schema, each folder its (name, is_directory)
+    # the volumes are the folders right under the landing schema
     client = MagicMock()
     names = [path.removeprefix(f"{LANDING}/") for path in folders]
     client.volumes.list.return_value = [SimpleNamespace(name=name) for name in names if "/" not in name]

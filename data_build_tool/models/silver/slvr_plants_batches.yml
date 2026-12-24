@@ -1,13 +1,10 @@
-# documentation and the business key only: the columns, types and data tests are in stg_plants_batches.yml
 models:
   - name: slvr_plants_batches
     description: The published plants batches, one row per pp_number, each with its planned timeline.
                 A load is added only when staging passes every data test, and replaces the rows with the same
                 pp_number.
     config:
-      # the business key, declared only here. used by:
-      # - merge, to replace rows
-      # - the staging uniqueness tests
+      # the business key, declared only here: merge and the staging uniqueness tests read it
       unique_key: [pp_number]
     columns:
       - name: row_id

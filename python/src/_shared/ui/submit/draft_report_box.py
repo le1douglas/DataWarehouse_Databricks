@@ -1,12 +1,10 @@
-"""The draft report box of a page that submits a draft: above its grid, why the draft was not sent, its check's
-failures of the draft as a whole, or why its load did not start."""
+"""Above the grid: why the draft was not sent. The rows' failures are the grid's, not listed here."""
 
 from nicegui import ui
 
 from _shared.core.warehouse.draft_check.failure_status import FailureStatus
 from _shared.core.warehouse.draft_check.failures_feedback_draft import FailuresFeedbackDraft
 
-# each status of a failure of the draft as a whole: its icon and its color
 _STATUS_ICONS = {
     FailureStatus.FAIL: ("error", "negative"),
     FailureStatus.WARN: ("warning", "warning"),
@@ -14,12 +12,6 @@ _STATUS_ICONS = {
 
 
 class DraftReportBox(ui.card):
-    """A headline, and below it each failure of the draft as a whole.
-
-    - hidden until a check fails or cannot run, or the load does not start: each one shows its own
-    - the failures of the rows are the grid's: highlighted there, not listed here
-    """
-
     def __init__(self) -> None:
         super().__init__()
         self.classes("w-full")
@@ -32,11 +24,9 @@ class DraftReportBox(ui.card):
         self.set_visibility(False)
 
     def show_failures(self, headline: str, failures: list[FailuresFeedbackDraft]) -> None:
-        """A check that failed: the headline, and its failures of the draft as a whole."""
         self._show("cancel", headline, failures)
 
     def show_problem(self, text: str) -> None:
-        """No failures to show: the check could not run, or the load did not start."""
         self._show("cloud_off", text, [])
 
     def _show(self, icon: str, headline: str, failures: list[FailuresFeedbackDraft]) -> None:

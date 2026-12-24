@@ -1,6 +1,3 @@
-"""A GroSens reading: one row of the day's draft, a flowering room side, every field text as in its draft. What the
-draft is and its rules for Submit is grosens_readings_draft.py."""
-
 from dataclasses import dataclass
 from typing import ClassVar
 
@@ -9,8 +6,6 @@ from _shared.core.draft_row import DraftRow
 
 @dataclass
 class GrosensReading(DraftRow):
-    """The readings of a room side, typed in the grid: every value a number, as text."""
-
     KEY_COLUMNS: ClassVar[tuple[str, ...]] = ("room", "room_side")
 
     room: str

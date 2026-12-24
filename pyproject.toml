@@ -1,5 +1,3 @@
-# config of the dev tools only: every version is in docker/pipeline/requirements-<venv>.txt, the web apps' in python/uv.lock
-
 [tool.pytest.ini_options]
 testpaths = ["python/tests"]
 # the databricks jobs' tests run in their own venv: /opt/venvs/databricks/bin/python -m pytest databricks/tests
@@ -11,10 +9,6 @@ pythonpath = [
     "databricks/src/setup_warehouse/create_webapps_tables",
 ]
 
-# the dbt sql is linted and formatted by dbt lint and dbt format, configured in data_build_tool/.sqlfluff
-
-# lint:   ruff check        (add --fix to apply the safe fixes)
-# format: ruff format       (add --diff to only see what would change)
 [tool.ruff]
 src = [
     "python/src",
@@ -27,14 +21,10 @@ src = [
 line-length = 120
 
 [tool.ruff.lint]
-# E, W: style errors and warnings. F: unused imports and variables, undefined names. I: import order
-# TID251: a banned import (banned-api below)
 select = ["E", "W", "F", "I", "TID251"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-# the web apps' behaviour, in _shared/core/ and each app's core/, is kept apart from how it is shown: NiceGUI
-# anywhere but those
-# (per-file-ignores)
+# NiceGUI nowhere in the web apps' core/: behaviour kept apart from how it is shown
 "nicegui".msg = "no NiceGUI in the web apps' core/: keep it free of the UI"
 
 [tool.ruff.lint.per-file-ignores]

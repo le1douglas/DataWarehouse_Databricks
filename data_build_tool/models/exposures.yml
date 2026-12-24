@@ -1,6 +1,4 @@
-# the readers of gold outside dbt, one exposure each
-# - dbt ls --select +exposure:<name> lists what a reader relies on
-# - a reader that starts reading a model adds it here
+# a reader that starts reading a model adds it here: dbt ls --select +exposure:<name> lists what it relies on
 exposures:
   - name: excel_journal_entries_daily
     label: Excel daily sheet of the journal entries

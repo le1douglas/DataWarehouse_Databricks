@@ -1,6 +1,3 @@
-"""The page at /journal_entries, the web app's start: which walk, a button for each, to its page
-(pages/walk/walk_page.py), and the settings."""
-
 from nicegui import ui
 
 from _shared.core.web_apps import WEB_APPS_URL
@@ -13,8 +10,6 @@ from journal_entries.settings import TITLE, WALKS
 
 @ui.page(page_urls.HOME)
 def draw_home_page() -> None:
-    """Which walk: a button for each, to its page. The status bar: Back to every web app and the version at its
-    left, its gear opens the settings."""
     ui.page_title(TITLE)
     settings_dialog = SettingsDialog()
     status_bar = StatusBar("Which walk?", back_url=WEB_APPS_URL)

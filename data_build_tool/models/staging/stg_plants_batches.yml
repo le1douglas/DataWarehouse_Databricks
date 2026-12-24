@@ -1,28 +1,21 @@
-# every column, type and data test of plants batches, declared only here:
-# - cast_select casts to these types, the contract checks the view against them, silver takes them
-# - an uncastable value is null, so not_null reports it; range, format and relationship tests ignore nulls,
-#   so it gives one error
-# - a data test's description is the message the user sees
+# every column, type and data test of the dataset is declared only here
+# a data test's description is the message the user sees
 models:
   - name: stg_plants_batches
     data_tests:
-      # the file as a whole: a load without rows fails
       - dbt_expectations.expect_table_row_count_to_be_between:
           arguments:
             min_value: 1
           config:
             meta:
               description: the file must have at least one row
-      # the business key, read from slvr_plants_batches.yml
-      # - its fields named in the description too, as the failure names none: change both together
+      # its fields are named in the description too, as the failure names none: change both together
       - unique_business_key_in_load_and_silver:
           config:
             meta:
               description: another plants batch in this file has this pp_number
       - warn_overwritten_rows
-      # a room holds one plants batch at a time, and is emptied between two: flowering dates that overlap, or touch,
-      # another batch's in the room are refused, so gold finds at most one batch per room and day. a plan that
-      # changes is corrected in the file and sent again (allow_overwrite)
+      # touching dates overlap too, so gold finds at most one batch per room and day
       - non_overlapping_dates_in_load_and_silver:
           arguments:
             partition_by: room
@@ -47,8 +40,7 @@ models:
             meta:
               description: date_flower_end must be later than date_flower_start
     columns:
-      # given by ingest (uuid()), never by the file: a duplicate is a bug of the pipeline, not of the file
-      # - within the load only: staging holds one load
+      # given by ingest: a duplicate is the pipeline's bug, not the file's
       - name: row_id
         data_type: string
         data_tests:
@@ -78,10 +70,7 @@ models:
               config:
                 meta:
                   description: strain is missing
-          # at most 50 characters, as a regex: a column test, so the failure names strain as its field
-          # - elementary's expression_is_true puts the column first (strain <expression>): no room for length()
-          # - dbt_expectations' length test returns no row_id
-          # - . matches any character, newlines too, and counts characters, not bytes, as length() does
+          # a regex, not length(): elementary's expression_is_true puts the column first, dbt_expectations' returns no row_id
           - elementary.expect_column_values_to_match_regex_with_context:
               arguments:
                 regex: "^.{0,50}$"

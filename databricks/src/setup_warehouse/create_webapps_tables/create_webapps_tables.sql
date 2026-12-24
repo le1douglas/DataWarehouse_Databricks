@@ -1,25 +1,14 @@
--- the web apps' tables, in their own database (lakebase's postgres), and what their app may do with them
--- - run by webapps_tables.py as the pipeline's service principal, which owns them: postgres lets only the owner
---   alter or drop a table. the app reads and writes rows
--- - safe to run again: if not exists throughout, and a grant given again changes nothing. an app made again has a new
---   service principal, which gets its grants here
--- - a change to a table that exists is an alter table, written here next to the create: if not exists skips it
--- - {webapps_principal}: the application id of the app's service principal, its role's name, filled in by the script
+-- owned by the pipeline's service principal: postgres lets only the owner alter or drop a table
+-- a change to a table that exists is an alter table, written next to its create: if not exists skips it
 create schema if not exists webapps;
 
--- the settings a person changes while the app runs, such as in a settings dialog
--- (python/src/_shared/core/lakebase/persistent_setting.py): one row per setting that was set
 create table if not exists webapps.settings (
     key text primary key,
     value jsonb not null,
     saved_at timestamptz not null default now()
 );
 
--- what the web apps keep of each draft besides its rows: the day of its last Submit whose load started
--- (python/src/_shared/core/lakebase/draft_rows.py)
--- - dataset and draft: the draft's table, <dataset>.<draft>, such as journal_entries.morning
--- - one row per draft that was sent since it started, deleted as the draft starts again
--- - not in the draft's table: a load sends every column of it (ingest_lakebase)
+-- not in the draft's table: a load sends every column of it
 create table if not exists webapps.drafts_metadata (
     dataset text not null,
     draft text not null,
@@ -31,22 +20,10 @@ create table if not exists webapps.drafts_metadata (
 grant usage on schema webapps to {webapps_principal};
 grant select, insert, update, delete on all tables in schema webapps to {webapps_principal};
 
-
--- a draft's table: its latest version, one row per position (python/src/_shared/core/lakebase/draft_rows.py)
--- - one schema per web app, named after its dataset, one table per draft, named after it
--- - read by a load through unity catalog, where the database is registered as the catalog webapps_<environment> (the
---   owner's, databricks/README.md): ingest_lakebase copies a draft's rows into brnz_<dataset>
--- - record_index: the row's place in the draft, 0 for the first, the key. not sent to bronze: the web app checks the
---   draft at Submit and places a failure on its row by it (python/src/_shared/core/warehouse/draft_check/draft_check.py)
--- - nothing of the draft's own: a load sends every column, as a file's (ingest_lakebase). the day of the draft's last
---   Submit is kept in webapps.drafts_metadata
--- - then brnz_<dataset>'s columns in its order, reading_status first: create_tables.sql. a column added to bronze is
---   added here too, by an alter table, in the same place
--- - every column text, as in bronze: a type would help only the app's checks, and nothing in the warehouse relies on
---   one. empty text: not filled yet, n.a: not taken (python/src/_shared/core/draft_row.py)
--- - no saved_at: a save writes only its own row, the last one stays
--- - rows are never deleted: after Submit they are what bronze got, until the draft starts again
--- - a new draft: its table here, the same columns as its web app's others, and its grant below
+-- record_index is the draft's key and never reaches bronze. then brnz_<dataset>'s columns in its order: a column
+-- added to bronze is added here too, by an alter table
+-- every column text, as in bronze: nothing in the warehouse relies on a type
+-- a new draft: its table here and its grant below
 create schema if not exists journal_entries;
 
 create table if not exists journal_entries.morning (

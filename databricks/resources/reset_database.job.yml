@@ -1,10 +1,4 @@
-# dev's warehouse back to new: emptied, then set up again by a run of setup_warehouse (setup_warehouse.job.yml)
-# - everything in dev's tables is lost, bronze and ctl_loads too, every file of the landing volumes, and the web apps'
-#   drafts. their settings stay
-# - it starts with the same guard as setup_warehouse: it fails while a run of load_dataset is queued or running.
-#   nothing stops a load started after it, or it and setup_warehouse from meeting: one at a time, by hand
-# - started by hand from the dev container, in this folder: databricks bundle run -t dev reset_database
-# dev's alone, under its target: prod has no such job
+# the guard does not see a load started after it, nor setup_warehouse: run one at a time
 targets:
   dev:
     resources:
@@ -17,7 +11,7 @@ targets:
           # a person waits for the result
           performance_target: PERFORMANCE_OPTIMIZED
 
-          # the versions are load_dataset.job.yml's: they move together
+          # the versions of docker/pipeline/requirements-databricks.txt: they move together
           environments:
             - environment_key: python
               spec:
@@ -50,7 +44,7 @@ targets:
                   - --schema-prefix
                   - ${var.schema_prefix}
 
-            # the drafts' rows: an open page makes its draft new, today's
+            # an open page then starts its draft again
             - task_key: empty_webapps_tables
               depends_on:
                 - task_key: delete_landing_files
@@ -74,10 +68,6 @@ targets:
                 parameters:
                   schema_prefix: ${var.schema_prefix}
 
-            # every relation made again, empty: a run of setup_warehouse, its own run with its own run id
-            # (run_job_output.run_id of this task's output), its tasks setup's, never a copy of them
-            # - its guard runs again, its web apps' tables are there already: create_webapps_tables makes only those
-            #   missing, and gives its grants again
             - task_key: run_setup_warehouse
               depends_on:
                 - task_key: drop_relations

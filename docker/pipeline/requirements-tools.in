@@ -1,5 +1,1 @@
-# edited by hand. its lock, requirements-tools.txt, pins every package: compiled by uv, the command in its header
-# configured in pyproject.toml
-# - ruff lints and formats the python
-# - sqlfluff is not here: it needs dbt, so it goes into the dbt venv (requirements-sqlfluff.in)
 ruff==0.16.10

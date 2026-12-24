@@ -1,8 +1,5 @@
--- the sha256 of a table's rows, what a load of them sends: every row as json, its columns in the table's order, null as
--- null, the rows in record_index order, one per line
--- - an ordered aggregation: the same rows give the same hash, whatever order postgres returns them in
--- - {columns} is filled in by python: the table's columns, quoted
--- - no rows: the hash of empty text. the load's row count test refuses it, in audit
+-- ordered by record_index: the same rows give the same hash, whatever order postgres returns them in
+-- no rows: the hash of empty text, refused by audit's row count test
 select
     sha2(
         array_join(

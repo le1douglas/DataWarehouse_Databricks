@@ -1,17 +1,6 @@
--- how the load ended: its states after landed, appended to ctl_loads
--- - which tests refused a load, or what broke its publish, is in the audit or publish task's log
--- - run by the task record_outcome, after audit and publish whatever their outcome (load_dataset.job.yml)
--- - :schema_prefix: the catalog and the start of its schemas' names, dev.dev. :load_id: the job's run id
--- - :audit_state, :publish_state: the tasks' result_state, success or not (success, failed, upstream_failed, excluded,
---   canceled, timedout, ...)
---   - audit did not succeed: refused
---   - audit succeeded: accepted, then published or failed, as publish ended
--- - the steps, in order, each a state and the one before it: each state written only when the load is in the one
---   before, by one insert per step. a retry writes nothing twice, a load that never landed (refused_at_ingest, or
---   ingest broke before) gets nothing, and a refused load is not in accepted, so its second step writes nothing
--- - two inserts may share a recorded_at: ctl_loads__current breaks the tie by the state's order
--- - no transaction: one load runs at a time, and only its own run writes its states
--- - one script, alone in its file: databricks cuts a file of several statements at each ;, a script's too
+-- each state is written only when the load is in the one before: a retry writes nothing twice
+-- two inserts may share a recorded_at: ctl_loads__current breaks the tie by the state's order
+-- one script, alone in its file: databricks cuts a file at each ;, a script's too
 begin
     declare current_state string;
     declare final_state string default if(
@@ -29,7 +18,6 @@ begin
             as steps (step_order, state_before, state)
         order by steps.step_order
     do
-        -- dataset, uri and content_hash: copied from the current row
         insert into identifier(:schema_prefix || '_control.ctl_loads')
             (load_id, dataset, state, recorded_at, uri, content_hash)
         select
@@ -51,8 +39,7 @@ begin
         where ctl_loads__current.load_id = :load_id
     );
 
-    -- audit succeeded, so ingest landed the load: it ends published or failed, or it is a bug, and fails the task
-    -- - audit did not succeed: the load may never have landed, nothing to check
+    -- after a successful audit the load ends published or failed: anything else is a bug
     if :audit_state = 'success' and not current_state <=> final_state then
         select raise_error(
             'load ' || :load_id || ': in ' || coalesce(current_state, 'no state') || ' after audit ' || :audit_state
@@ -60,7 +47,7 @@ begin
         );
     end if;
 
-    -- the task's output, for whoever looks at the run
+    -- shown in the run's output
     select
         :load_id as load_id,
         :audit_state as audit_state,

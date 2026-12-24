@@ -1,13 +1,6 @@
 <!--
-the box of FailureTooltip (failure_tooltip.py): the tooltip of the grid cell under the pointer, next to the pointer
-- a container only: each tooltip is a named slot, filled in Python with any NiceGUI elements. the box shows the one
-  the hovered cell names, by its key in the grid's context, tooltipKeys
-- one box for every cell: it stays open from cell to cell, only its content and place change, no delay, no flicker
-- shown only over a cell with a tooltip, hidden over the others
-- teleported into the hovered grid's .ag-root-wrapper: AG Grid's theme defines its variables there, so the box
-  takes the colors of the theme's tooltip
-- fixed at the pointer, the mouse goes through it to the cell below
-- flipped to the pointer's other side when it would leave the window
+teleported into the hovered grid's .ag-root-wrapper: AG Grid's theme defines its variables there, so the box takes
+the colors of the theme's tooltip
 -->
 <template>
   <Teleport v-if="wrapper" :to="wrapper">
@@ -18,7 +11,6 @@ the box of FailureTooltip (failure_tooltip.py): the tooltip of the grid cell und
 </template>
 
 <script>
-// pixels between the pointer and the box
 const GAP = 12;
 
 export default {
@@ -42,7 +34,6 @@ export default {
     document.removeEventListener("mousemove", this.follow);
   },
   methods: {
-    // the key of the cell's tooltip: the grid's context, by grid row id and column
     show(params) {
       this.wrapper = params.event.target.closest(".ag-root-wrapper");
       this.key = params.context.tooltipKeys?.[params.node.id]?.[params.colDef.field] ?? null;

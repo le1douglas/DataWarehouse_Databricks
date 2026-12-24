@@ -1,48 +1,30 @@
-# the load of one delivery of one dataset: a file put in the dataset's landing volume by a person, or a draft of a web
-# app, its table in the web apps' database, by its Submit
-# - ingest writes the delivery to bronze, dbt audits the load, and only an accepted load is published to silver and gold
-# - each step's outcome is a state in ctl_loads: ingest writes landed or refused_at_ingest, record_outcome the states
-#   after it. every run ends its load
-# - a bundle deploy while a load runs is safe: the run keeps the code it started with (sync_mode in databricks.yml)
-# - started with the dataset, the source and the name of what to read there, and whether it may replace silver's rows:
-#     databricks bundle run -t dev load_dataset --params \
-#     dataset=plants_batches,source=file,source_name=<file>,allow_overwrite=false
 resources:
   jobs:
     load_dataset:
       name: load_dataset
-      # one load at a time, of any dataset: a second run waits for the first
       max_concurrent_runs: 1
       queue:
         enabled: true
       # a person waits for the result
       performance_target: PERFORMANCE_OPTIMIZED
-      # no list of allowed values: ingest refuses a dataset without a bronze table, the empty default too
       parameters:
         - name: dataset
           default: ""
-        # where the delivery comes from, and which one: ingest refuses any other source
-        # - file: source_name is a file's bare name in the dataset's landing volume
-        # - lakebase: source_name is a table's name, such as a draft's, in the web apps' database (the catalog webapps_<catalog>)
+        # source: file (source_name a file of the dataset's landing volume) or lakebase (source_name a draft's table)
         - name: source
           default: ""
         - name: source_name
           default: ""
-        # whether the load may replace rows silver has, by their business key: true or false
-        # - false: a row already in silver refuses the load (warn_overwritten_rows), and the same content sent again is
-        #   refused at ingest. true: the rows replaced, listed as a warning, and the same content loaded again
-        # - false by default: a file put in the volume by hand replaces nothing unless asked
+        # allow_overwrite: true lets the load replace silver's rows, and send content loaded before
         - name: allow_overwrite
           default: "false"
 
       environments:
         - environment_key: python
           spec:
-            # nothing to install: ingest needs only spark, the environment's own. a dependency here is installed at
-            # each run, before the task starts
+            # no dependencies: they would be installed at each run
             environment_version: "6"
-        # dbt v2 in databricks' dbt task, in place of its default, dbt-databricks
-        # - the version in docker/pipeline/requirements-dbt.in, the dev container's: they move together
+        # the version of docker/pipeline/requirements-dbt.in: they move together
         - environment_key: dbt
           spec:
             environment_version: "6"
@@ -50,10 +32,7 @@ resources:
               - dbt==2.0.20
 
       tasks:
-        # the delivery to bronze, landed or refused_at_ingest
-        # - the load_id of every task is the run's id: a load is one run of this job
-        #   never repair a run (its failed tasks run again under the same run id): send the delivery again, a new run
-        # - never retried, by serverless on its own neither: a second try could write the rows twice
+        # never retried or repaired: a second try could write the rows twice. send the delivery again, as a new run
         - task_key: ingest
           environment_key: python
           max_retries: 0
@@ -76,13 +55,6 @@ resources:
               - --allow-overwrite
               - "{{job.parameters.allow_overwrite}}"
 
-        # the staging view of the load and every data test of it: any failure refuses the whole load
-        # - the load_id as a var: staging selects that load only (macros/select_staging_input.sql). the view keeps it until
-        #   the next audit, and publish reads the load from there
-        # - the dataset and the source are known ones, allow_overwrite true or false: ingest refused any other
-        # - allow_overwrite as a var: warn_overwritten_rows' severity, a warning or a refusal
-        # - which tests failed, and on how many rows, is in the task's log: nothing of it is stored
-        # - no retry: a failed load is sent again, as a new one
         - task_key: audit
           depends_on:
             - task_key: ingest
@@ -93,7 +65,7 @@ resources:
             project_directory: ../../data_build_tool
             warehouse_id: ${var.warehouse_id}
             catalog: ${var.catalog}
-            # the start of every schema's name, the environment's, as the catalog is
+            # dbt's schemas get the environment's prefix: dev_bronze, prod_bronze
             schema: ${var.catalog}
             commands:
               - dbt deps
@@ -101,8 +73,7 @@ resources:
                 dbt build --select stg_{{job.parameters.dataset}}
                 --vars '{"load_id": "{{job.run_id}}", "allow_overwrite": "{{job.parameters.allow_overwrite}}"}'
 
-        # silver takes the accepted load from the staging view, then gold is built on it
-        # - a failure fails the load: silver may hold it already, so a person looks before the delivery is sent again
+        # a failure may leave the load in silver already: a person looks before it is sent again
         - task_key: publish
           depends_on:
             - task_key: audit
@@ -116,11 +87,7 @@ resources:
               - >-
                 dbt build --select slvr_{{job.parameters.dataset}}+ --vars '{"load_id": "{{job.run_id}}"}'
 
-        # how the load ended, its states after landed in ctl_loads: refused, or accepted then published or failed
-        # - after audit and publish whatever their outcome, each read by its result_state: a task key that does not
-        #   exist fails this task, it is never read as text
-        # - a load ingest refused, or never landed, gets nothing: no landed row to follow
-        # - only sql, retried: a blip delays it. a load it cannot end stays landed, for a person to end
+        # retried: a load it cannot end stays landed, for a person to end
         - task_key: record_outcome
           depends_on:
             - task_key: audit
