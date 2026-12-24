@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import cache
@@ -68,7 +69,7 @@ async def read_ahead() -> None:
 
 
 def read_compiled_draft_tests(
-    manifest: dict[str, Any], lineage: list[dict[str, str | None]], dataset: str
+    manifest: dict[str, Any], lineage: Sequence[Mapping[str, str | None]], dataset: str
 ) -> CompiledDraftTests:
     """A test of stg_<dataset> is one that depends on its node, whatever else it reads, such as ref_rooms."""
     try:
@@ -91,7 +92,10 @@ def read_compiled_draft_tests(
     sources: dict[str, list[str]] = {}
     for row in lineage:
         if row["child_node_unique_id"] == staging_id:
-            sources.setdefault(row["child_column_name"], []).append(row["parent_column_name"])
+            column, source = row["child_column_name"], row["parent_column_name"]
+            if column is None or source is None:
+                raise CompiledDraftTestsError(f"a column without a name in the lineage of {dataset} in {_LINEAGE}")
+            sources.setdefault(column, []).append(source)
     return CompiledDraftTests(tests=tests, lineage={column: tuple(names) for column, names in sources.items()})
 
 

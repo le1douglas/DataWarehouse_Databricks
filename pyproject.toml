@@ -30,3 +30,25 @@ select = ["E", "W", "F", "I", "TID251"]
 [tool.ruff.lint.per-file-ignores]
 # !: every file but these
 "!python/src/*/core/**" = ["TID251"]
+# pylance's checks, the editor's python.analysis settings ignored once this section exists: one interpreter, the web
+# apps' (/opt/venvs/webapps), so the jobs' code finds its own python and packages through its execution environment
+[tool.pyright]
+include = ["python", "databricks"]
+# standard also reports an override or a generic that does not fit, which basic does not
+typeCheckingMode = "standard"
+executionEnvironments = [
+    # first match wins. the jobs' venv before the web apps' packages, which still back it: a package only the web apps
+    # have would resolve here too
+    { root = "databricks", pythonVersion = "3.12", extraPaths = [
+        "databricks/src/load_dataset/ingest",
+        "databricks/src/reset_database/delete_landing_files",
+        "databricks/src/reset_database/empty_webapps_tables",
+        "databricks/src/setup_warehouse/create_webapps_tables",
+        "/opt/venvs/databricks/lib/python3.12/site-packages",
+    ] },
+    { root = "python", extraPaths = ["python/src"] },
+    # the jobs' packages: without it their own imports are looked up in the web apps' venv, where pyspark is not
+    { root = "/opt/venvs/databricks/lib/python3.12/site-packages", pythonVersion = "3.12", extraPaths = [
+        "/opt/venvs/databricks/lib/python3.12/site-packages",
+    ] },
+]

@@ -10,7 +10,7 @@ from journal_entries.core.pens.pen import Pen
 class ConnectDialog(ui.dialog):
     """Persistent: only a pen that connects closes it. Chrome opens its chooser only from a click: attach_connect."""
 
-    def __init__(self, pen: Pen, attach_connect: Callable[[ui.button], None]) -> None:
+    def __init__(self, pen: Pen, attach_connect: Callable[[ui.button], object]) -> None:
         super().__init__()
         self.props("persistent")
         self.bind_value_from(pen, "connected", backward=lambda connected: not connected)

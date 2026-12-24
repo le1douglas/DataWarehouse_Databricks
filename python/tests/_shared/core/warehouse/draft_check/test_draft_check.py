@@ -90,6 +90,12 @@ def test_read_checks_refuses_a_dataset_without_tests():
         read_compiled_draft_tests(MANIFEST, LINEAGE, "nothing")
 
 
+def test_read_checks_refuses_a_lineage_without_a_columns_name():
+    lineage = [{"child_node_unique_id": STAGING_ID, "child_column_name": "room", "parent_column_name": None}]
+    with pytest.raises(CompiledDraftTestsError, match="a column without a name"):
+        read_compiled_draft_tests(MANIFEST, lineage, "readings")
+
+
 def test_read_checks_refuses_a_severity_dbt_does_not_write():
     manifest = {"nodes": MANIFEST["nodes"] | {"test.a": make_test("not_null_with_context", "room", severity="fatal")}}
     with pytest.raises(CompiledDraftTestsError, match="fatal"):
@@ -160,10 +166,14 @@ def test_read_check_nothing_returned_passes():
     assert not check.overwritten
 
 
-def test_read_check_refuses_a_row_not_shaped_as_the_statement():
+@pytest.mark.parametrize(
+    "row",
+    [
+        {"test_place": "99", "failing_row": "{}"},
+        {"test_place": None, "failing_row": "{}"},
+        {"test_place": "0", "failing_row": None},
+    ],
+)
+def test_read_check_refuses_a_row_not_shaped_as_the_statement(row):
     with pytest.raises(DraftCheckError):
-        read_check(
-            read_compiled_draft_tests(MANIFEST, LINEAGE, "readings"),
-            [{"test_place": "99", "failing_row": "{}"}],
-            DRAFT_ROWS,
-        )
+        read_check(read_compiled_draft_tests(MANIFEST, LINEAGE, "readings"), [row], DRAFT_ROWS)

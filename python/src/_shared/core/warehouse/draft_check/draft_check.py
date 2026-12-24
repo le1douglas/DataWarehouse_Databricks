@@ -3,6 +3,7 @@ Submit asks."""
 
 import asyncio
 import json
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -72,15 +73,20 @@ def make_statement(compiled_tests: CompiledDraftTests) -> str:
 
 
 def read_check(
-    compiled_tests: CompiledDraftTests, rows: list[dict[str, str | None]], draft_rows: dict[int, dict[str, str]]
+    compiled_tests: CompiledDraftTests,
+    rows: Sequence[Mapping[str, str | None]],
+    draft_rows: dict[int, dict[str, str]],
 ) -> DraftCheck:
     check = DraftCheck()
     whole: set[int] = set()
     try:
         for row in rows:
-            place = int(row["test_place"])
+            test_place, failing_row = row["test_place"], row["failing_row"]
+            if test_place is None or failing_row is None:
+                raise ValueError("a null test_place or failing_row")
+            place = int(test_place)
             test = compiled_tests.tests[place]
-            values = json.loads(row["failing_row"])
+            values = json.loads(failing_row)
             record_index = _read_record_index(values, draft_rows)
             if test.name == OVERWRITE_TEST and record_index is not None:
                 check.overwritten[record_index] = values.get(_LOCAL_DATE)

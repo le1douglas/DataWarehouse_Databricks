@@ -11,7 +11,7 @@ from journal_entries.core.pens.pen import Pen
 
 ONE_PEN_JS = (Path(__file__).parent / "one_pen.js").read_text()
 
-type AttachConnect = Callable[[ui.button], None]
+type AttachConnect = Callable[[ui.button], object]
 
 
 def link_pen(

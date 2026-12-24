@@ -19,7 +19,11 @@
     // the altimate-code cli, which the plugin altimate-code (.claude/settings.json) runs as its mcp server. here, not in
     // the image: node comes from the feature below. pinned, the version the plugin's readme was tested with: changed
     // here by hand
-    "altimate-code": "npm install -g @altimateai/altimate-code@0.12.14"
+    "altimate-code": "npm install -g @altimateai/altimate-code@0.12.14",
+    // the plugin reads dbt's artifacts only from the project's target/ and the packages only from its dbt_packages/,
+    // never from DBT_ENGINE_TARGET_PATH or DBT_PACKAGES_INSTALL_PATH: both become links to where dbt writes them. a
+    // target/ folder there holds only local dbt output, ignored by git, so it is replaced
+    "altimate-code-links": "cd /usr/app/data_build_tool && { [ -L target ] || { rm -rf target && ln -s /dbt-state/target target; }; } && { [ -e dbt_packages ] || ln -s /opt/dbt-packages dbt_packages; }"
   },
   // Claude Code's command line needs node
   "features": {
@@ -57,8 +61,9 @@
         "terminal.integrated.detectLocale": "off",
         // the web apps' python, where pytest is
         "python.defaultInterpreterPath": "/opt/venvs/webapps/bin/python",
-        // pylance's checks: standard also reports an override or a generic that does not fit, which basic does not
-        "python.analysis.typeCheckingMode": "standard",
+        // pylance checks every file, not only the open ones. what it checks, and how strictly: [tool.pyright] in
+        // pyproject.toml
+        "python.analysis.diagnosticMode": "workspace",
         // the dbt of docker/pipeline/requirements-dbt.txt, the jobs' version: without it the extension downloads its own
         // into ~/.local/bin. a python script, not the binary: its "dbt lsp" is the language server the extension starts
         // - dbtPath, not the fusionPath of dbt's docs: the setting extension 0.132.0 declares

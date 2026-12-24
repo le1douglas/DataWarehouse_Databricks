@@ -2,7 +2,7 @@
 a binding, which would also keep the database awake."""
 
 from functools import cache
-from typing import Any
+from typing import Any, LiteralString
 
 import psycopg
 from psycopg import sql
@@ -16,7 +16,7 @@ IDLE_SECONDS = 120
 CONNECT_TIMEOUT = 15
 
 
-type Statement = str | sql.Composable
+type Statement = LiteralString | sql.SQL | sql.Composed
 
 
 class DatabaseError(RuntimeError): ...

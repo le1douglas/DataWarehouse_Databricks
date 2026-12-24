@@ -139,6 +139,8 @@ class Walk:
         self.select(position)
 
     def _get_selected_index(self) -> int:
+        if self.selected is None:
+            raise ValueError("no entry is selected")
         positions = [entry.get_key() for entry in self.get_entries(self.open_room)]
         return positions.index(self.selected)
 

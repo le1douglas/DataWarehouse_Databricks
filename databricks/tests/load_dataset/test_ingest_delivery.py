@@ -1,4 +1,7 @@
+from typing import cast
+
 import pytest
+from pyspark.sql import SparkSession
 
 import ingest_delivery
 from delivery import RefusedAtIngest
@@ -49,13 +52,14 @@ class FakeSpark:
         return FakeTable(self.catalog.tables[name])
 
 
-def SparkWithoutTables():
-    return FakeSpark({})
+def SparkWithoutTables() -> SparkSession:
+    return cast(SparkSession, FakeSpark({}))
 
 
-def SparkWithBronze():
+def SparkWithBronze() -> SparkSession:
     # bronze has the columns room and strain
-    return FakeSpark({"`dev`.`dev_bronze`.`brnz_plants_batches`": ["row_id", "load_id", "room", "strain"]})
+    tables = {"`dev`.`dev_bronze`.`brnz_plants_batches`": ["row_id", "load_id", "room", "strain"]}
+    return cast(SparkSession, FakeSpark(tables))
 
 
 @pytest.mark.parametrize(("text", "allowed"), [("true", True), ("false", False), ("True", True), ("FALSE", False)])

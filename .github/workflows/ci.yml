@@ -1,6 +1,8 @@
 # a skeleton: it checks nothing, so a green run says only that the workflow works. the ruleset main-needs-ci
 # requires the job "checks", by that name
-# TODO what to check: ruff, both venvs' pytest, dbt parse, format and lint. bundle validate would need a secret
+# TODO what to check: ruff, both venvs' pytest, pyright, dbt parse, format and lint. bundle validate would need a secret
+# - pyright: pylance's checks from the command line, [tool.pyright] in pyproject.toml. it needs both venvs, the jobs' at
+#   /opt/venvs/databricks, the path written there, and --pythonpath with the web apps' python
 
 name: ci
 

@@ -13,8 +13,12 @@ def connect(client: WorkspaceClient, database_branch: str) -> psycopg.Connection
     if database_branch != "projects/webapps-dev/branches/main":
         raise ValueError(f"database_branch {database_branch}: only dev is reset")
     endpoint = f"{database_branch}/endpoints/primary"
+    status = client.postgres.get_endpoint(endpoint).status
+    host = status.hosts.host if status and status.hosts else None
+    if host is None:
+        raise RuntimeError(f"Databricks gave no host for {endpoint}")
     return psycopg.connect(
-        host=client.postgres.get_endpoint(endpoint).status.hosts.host,
+        host=host,
         # a service principal's user name is its application id
         user=client.current_user.me().user_name,
         password=client.postgres.generate_database_credential(endpoint=endpoint).token,

@@ -2,13 +2,6 @@
     "python.terminal.useEnvFile": true,
     // new files on LF, as .gitattributes checks every text file out. VS Code on windows would make them CRLF
     "files.eol": "\n",
-    // the python path of the code, for pylance:
-    // - PYTHONPATH of the images has python/src, so the web apps import their packages from it
-    // - a databricks job's script imports the modules of its own folder
-    "python.analysis.extraPaths": [
-        "python/src",
-        "databricks/src/load_dataset/ingest"
-    ],
     "dbt.perspectiveTheme": "Vintage",
     "jupyter.interactiveWindow.cellMarker.codeRegex": "^# COMMAND ----------|^# Databricks notebook source|^(#\\s*%%|#\\s*\\<codecell\\>|#\\s*In\\[\\d*?\\]|#\\s*In\\[ \\])",
     "jupyter.interactiveWindow.cellMarker.default": "# COMMAND ----------"
