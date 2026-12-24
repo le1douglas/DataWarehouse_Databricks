@@ -10,8 +10,6 @@ vars:
   not_available: "n.a"
   # also in bronze's DDL and LOAD_METADATA_COLUMNS in the jobs' check_request.py: change all three
   load_metadata_columns: ["row_id", "load_id"]
-  # below this many ml the probe can be dry: no ec, ph or temperature
-  unreliable_reading_max_ml: 300
 
 model-paths: ["models"]
 analysis-paths: ["analyses"]

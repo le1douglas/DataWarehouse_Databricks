@@ -28,4 +28,3 @@ select
     horizontal,
     vertical
 from split_relative_position
-order by room, bench, depth, horizontal, vertical

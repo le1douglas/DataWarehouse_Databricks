@@ -6,8 +6,8 @@ models:
       the drain per plant and as a percentage of the drip, and the GroSens readings of each side.
     # keys, declared in the catalog for the readers, not enforced: staging's tests guard them, and a relationships
     # test on each foreign key catches a seed row removed after the load (docs/CODING_STANDARDS.md)
-    # - primary key: room and local_date. two readings of one position on one local day are refused in staging. a
-    #   room with two batches on one day would repeat the row: nothing catches it, as the key is not enforced
+    # - primary key: room and local_date. staging refuses what would repeat or mix a row: two readings of one
+    #   position on one local day, a flowering room's reading at another bench, and two batches in a room on one day
     # - foreign keys: room and pp_number, to their dims. a day without a flowering batch has no pp_number
     constraints:
       - type: primary_key
@@ -119,7 +119,7 @@ models:
         data_type: int
         description: left_drain_ml / 3, rounded to whole ml.
       - name: left_drain_percentage
-        data_type: decimal(12,3)
+        data_type: decimal(5,3)
         description: >-
           The drain per plant as a percentage of the drip, as a fraction (0.174 is 17.4 %), rounded to 0.1 %. Null when
           the drip is missing or 0.
@@ -177,7 +177,7 @@ models:
         data_type: int
         description: right_drain_ml / 3, rounded to whole ml.
       - name: right_drain_percentage
-        data_type: decimal(12,3)
+        data_type: decimal(5,3)
         description: >-
           The drain per plant as a percentage of the drip, as a fraction (0.174 is 17.4 %), rounded to 0.1 %. Null when
           the drip is missing or 0.

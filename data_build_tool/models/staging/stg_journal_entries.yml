@@ -86,6 +86,19 @@ models:
               config:
                 meta:
                   description: this room, bench and relative position are not in ref_absolute_positions
+          # the daily sheet drops the bench, so a second one would mix two readings. also WALKS in the web app's settings.py
+          # lists the refused positions, not the allowed: one that does not exist fails only the test above
+          - elementary.expression_is_true_with_context:
+              arguments:
+                expression: >-
+                  not in (
+                  select positions.absolute_position
+                  from {{ ref('ref_absolute_positions') }} as positions
+                  inner join {{ ref('ref_rooms') }} as rooms on positions.room = rooms.room
+                  where rooms.assigned_stage = 'flowering' and positions.bench != 4)
+              config:
+                meta:
+                  description: a flowering room is measured only at bench 4
       - name: ml
         data_type: int
         data_tests:
@@ -94,20 +107,21 @@ models:
                 where: "reading_status in ('measured', 'unreliable')"
                 meta:
                   description: ml is missing or not a whole number
+          # below this the probe can be dry: no ec, ph or temperature
           - elementary.expression_is_true_with_context:
               arguments:
-                expression: "< {{ var('unreliable_reading_max_ml') }}"
+                expression: "< 300"
               config:
                 where: "reading_status = 'unreliable'"
                 meta:
-                  description: ec, ph and temperature are n.a, which is allowed only below {{ var('unreliable_reading_max_ml') }} ml
+                  description: ec, ph and temperature are n.a, which is allowed only below 300 ml
           - dbt_utils.accepted_range:
               arguments:
-                min_value: 0
+                min_value: 50
                 max_value: 5000
               config:
                 meta:
-                  description: ml must be between 0 and 5000
+                  description: ml must be between 50 and 5000
       - name: ec
         data_type: decimal(10,2)
         data_tests:

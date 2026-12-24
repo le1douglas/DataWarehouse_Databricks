@@ -172,7 +172,7 @@ The only code written for one source. `docs/CODING_STANDARDS.md` (Naming) holds 
   - both or neither: a `not_null` on each, with `where: "<other> is not null"`, not one expression on the model. It also refuses a value that cannot be cast while its pair is there (GroSens' `ec_min`, `ec_max`).
   - one at most the other: `expect_column_pair_values_A_to_be_greater_than_B_with_context` with `or_equal`, both cells named.
 - only tests that return whole rows, so a failure has its `row_id` and its place in the file (`docs/REMINDERS.md`, Observability).
-- a threshold that is a rule of its own is a var in `dbt_project.yml`, named and commented (`unreliable_reading_max_ml`).
+- a threshold is written in its test and in the test's message (`< 300` on journal entries' `ml`). It is a var in `dbt_project.yml`, named and commented, only when several files use it or it is expected to change.
 - no `: ` in a description: yml reads it as a mapping and the parse fails. Rephrase (parentheses) or quote it.
 
 ### 2.5 Silver

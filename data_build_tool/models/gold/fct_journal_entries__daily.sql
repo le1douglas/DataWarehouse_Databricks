@@ -39,7 +39,7 @@ find_date_ranges as (
         -- today in the timezone var: the session's day is utc's
         greatest(
             max(union_local_dates.local_date),
-            cast(convert_timezone('{{ var("timezone") }}', current_timestamp()) as date)
+            convert_timezone('{{ var("timezone") }}', current_timestamp())::date
         ) as latest_date
     from union_local_dates
 ),
@@ -211,8 +211,7 @@ generate_drain_ml_per_plant as (
     from pivot_left_right
 ),
 
--- decimal(12, 3): any two int ml fit. decimal(5, 3) overflowed on a typo
--- TODO staging refuses implausible ml, then back to decimal(5, 3) (docs/REMINDERS.md)
+-- decimal(5, 3) fits only because staging keeps ml between 50 and 5000: at most 1667 / 50
 generate_drain_percentage as (
     select
         pivot_left_right.room,
@@ -222,7 +221,7 @@ generate_drain_percentage as (
             generate_drain_ml_per_plant.{{ horizontal }}_drain_ml_per_plant::decimal(10, 0)
             / nullif(pivot_left_right.{{ horizontal }}_drip_ml, 0),
             3
-        )::decimal(12, 3)
+        )::decimal(5, 3)
         as {{ horizontal }}_drain_percentage{{ "," if not loop.last }}
     {% endfor %}
     from pivot_left_right
