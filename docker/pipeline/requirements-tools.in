@@ -1,1 +1,6 @@
 ruff==0.16.10
+# CI's (.github/workflows/ci.yml), and by hand in the dev container
+# - nodejs: its own node, as the image has none
+pyright[nodejs]==1.1.414
+actionlint-py==1.7.12.25
+zizmor==1.33.1

@@ -1,4 +1,5 @@
 # a reader that starts reading a model adds it here: dbt ls --select +exposure:<name> lists what it relies on
+# config.meta.file: the reader's file, one exposure for each in analytics/
 exposures:
   - name: excel_journal_entries_daily
     label: Excel daily sheet of the journal entries
@@ -9,5 +10,28 @@ exposures:
       retyping one of them breaks the sheet.
     owner:
       name: dw
+    config:
+      meta:
+        file: analytics/report.xlsx
     depends_on:
       - ref('fct_journal_entries__daily')
+
+  - name: power_bi_report
+    label: Power BI report
+    type: dashboard
+    description: >-
+      The Power BI report, which imports the two facts and their dims, and the foreign keys between them as its
+      relationships. Renaming, dropping or retyping a column it uses breaks its refresh.
+    owner:
+      name: dw
+    config:
+      meta:
+        file: analytics/report.pbix
+    depends_on:
+      - ref('fct_journal_entries')
+      - ref('fct_grosens_readings')
+      - ref('dim_absolute_positions')
+      - ref('dim_devices')
+      - ref('dim_plants_batches')
+      - ref('dim_relative_positions')
+      - ref('dim_rooms')

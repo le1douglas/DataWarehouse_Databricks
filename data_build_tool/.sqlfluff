@@ -6,8 +6,9 @@ runaway_limit = 10
 max_line_length = 120
 indent_unit = space
 # not dbt Labs': using merges the join keys, so a select * after a join has each once. a final select names
-# every column with as, even unchanged
-exclude_rules = structure.using, aliasing.self_alias.column
+# every column with as, even unchanged. a column is next to what it belongs with, such as local_date after date_time,
+# not after every plain one (column_order)
+exclude_rules = structure.using, aliasing.self_alias.column, structure.column_order
 
 [sqlfluff:indentation]
 tab_space_size = 4
@@ -48,3 +49,7 @@ group_by_and_order_by_style = explicit
 # not dbt Labs'
 [sqlfluff:rules:convention.casting_style]
 preferred_type_casting_style = shorthand
+
+# not dbt Labs': sql keywords we use as names, each one added here on purpose
+[sqlfluff:rules:references.keywords]
+ignore_words = days,depth,ml

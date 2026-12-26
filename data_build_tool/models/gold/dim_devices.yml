@@ -9,9 +9,12 @@ models:
     columns:
       - name: device
         data_type: string
+        description: The device's name, such as ONE-A1F0.
         constraints:
           - type: not_null
       - name: manufacturer
         data_type: string
+        description: Who makes the device, such as BlueLab.
       - name: is_working
         data_type: boolean
+        description: Whether the device works. For information only, its readings are accepted either way.

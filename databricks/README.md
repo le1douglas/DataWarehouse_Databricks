@@ -12,6 +12,8 @@ The manual setup of a new workspace, once per environment, `dev` and `prod`. How
 | 6. Start the web apps | | the dev container, `databricks bundle run webapps` | GitHub, after `setup_warehouse` |
 | 7. Connect the readers | the owner | the UI, the grants from the dev container, then Windows | the UI, the SQL editor, then Windows |
 
+`dev`'s steps 3, 5 and 6 are also run by CI, on each pull request into `main` (`.github/workflows/ci.yml`), so a release is tried on `dev` first.
+
 Prod is never deployed or run from the dev container: the dev container signs in as `dev`, which has no right on `prod`, and the bundle refuses its deploy (step 3). The owner's part is steps 1 and 2, the approval of each release, and prod's sign-in in GitHub (Prod's deploy, below).
 
 ## Before step 1: the identities and the workspace's own values
@@ -129,11 +131,13 @@ databricks postgres get-endpoint projects/webapps-prod/branches/main/endpoints/p
 Steps 3, 5 and 6 of `prod`, in that order, are one run of `.github/workflows/deploy.yml`, started by a pushed `v*` tag (`docs/GIT_STANDARDS.md`, release-to-prod and merge-hotfix):
 1. **The tag is checked:** a commit on `main`'s own line, a release or a hotfix, or the run stops before anything else.
 2. **The owner approves it:** the run waits on the GitHub environment `prod`, whose only reviewer is the owner, and administrators cannot skip it. In the repository's **Actions** tab, open the run, then **Review deployments**. Nothing reaches the secret before.
-3. **The bundle from the tag:** `bundle validate`, a `bundle plan` in the log, then `bundle deploy`, which stops rather than drop anything (`prevent_destroy`).
+3. **The bundle from the tag:** `bundle validate`, a check that the tables have the columns of `create_tables.sql` (below), a `bundle plan` in the log, then `bundle deploy`, which stops rather than drop anything (`prevent_destroy`).
 4. **`setup_warehouse`**, which fails while a load runs, before it changes anything: the new tables and models, and the web apps' grants.
 5. **The web apps:** their new code on the app, `webapps-prod`, which shows the tag as its version.
 
 A step that fails stops the ones after it, and nothing is rolled back. Once its cause is fixed outside the code, **Re-run failed jobs** starts again from the first step, as each can run twice. A fix in the code is a new release.
+
+**A column added to a table.** `create_tables.sql` makes a table once and never changes it, so a column added there needs an `alter table … add column` in each catalog, by hand, or `ingest` refuses every delivery that has it. `.github/scripts/check_table_columns.py` compares the two, on `dev` in CI and on `prod` before the deploy, and fails, with nothing changed, naming the column. On `prod` the owner alters the table before approving the release (a table of the service principal's: the owner first grants themselves `MODIFY` on it), then re-runs the failed jobs if the check had failed. It reads the names of the columns, not their types.
 
 The sign-in is prod's service principal, `prod` (`aa8818db-1d3c-4c63-bf82-75712d79be23`, written in the workflow), with an OAuth secret: the environment `prod`'s secret `DATABRICKS_CLIENT_SECRET`. A secret lasts at most two years, one from 2027-03-15: before it ends, the owner generates a new one (Settings > Identity and access > Service principals > `prod` > Secrets) and replaces the environment's. Free Edition gives no way to sign in without a secret.
 

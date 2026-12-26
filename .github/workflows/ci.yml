@@ -1,8 +1,5 @@
-# a skeleton: it checks nothing, so a green run says only that the workflow works. the ruleset main-needs-ci
-# requires the job "checks", by that name
-# TODO what to check: ruff, both venvs' pytest, pyright, dbt parse, format and lint. bundle validate would need a secret
-# - pyright: pylance's checks from the command line, [tool.pyright] in pyproject.toml. it needs both venvs, the jobs' at
-#   /opt/venvs/databricks, the path written there, and --pythonpath with the web apps' python
+# on a pull request into main, a release's or a hotfix's: the code's checks, then the release tried on dev, with the
+# steps deploy.yml runs on prod. the ruleset main-needs-ci requires the job "checks", by that name
 
 name: ci
 
@@ -13,19 +10,171 @@ on:
 permissions:
   contents: read
 
+# a newer push waits: a run cancelled halfway would leave dev half deployed
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  checks:
+  # everything runs in the dev container's image, so with its versions, and the image is checked by its build
+  # no secret here: dbt parses, lints and formats without a connection
+  code:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       # pinned to a commit, as a tag can be moved to other code
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: No checks yet
-        run: echo "No checks yet, see the comments at the top of .github/workflows/ci.yml"
+      - name: Build the images
+        run: |
+          docker build --file docker/Dockerfile --target dev --tag dev:ci .
+          docker build --file docker/Dockerfile --target webapps-deps --tag webapps:ci .
+
+      # made-up sign-in values: the dbt profile and the web apps' settings need them set
+      - name: Start the dev container
+        run: >-
+          docker run --detach --name dev --volume "$PWD:/usr/app"
+          --env TZ=Europe/Amsterdam
+          --env RELEASE=ci
+          --env DBT_CATALOG=dev
+          --env DBT_ENGINE_TARGET_PATH=/tmp/dbt/target
+          --env DBT_ENGINE_LOG_PATH=/tmp/dbt/logs
+          --env DATABRICKS_HOST=https://example.invalid
+          --env DATABRICKS_CLIENT_ID=none
+          --env DATABRICKS_CLIENT_SECRET=none
+          --env DATABRICKS_SQL_WAREHOUSE_HTTP_PATH=/sql/1.0/warehouses/none
+          dev:ci
+
+      # each check runs even if one before it failed, so one run shows every failure
+      - name: Python lint (ruff)
+        if: ${{ !cancelled() }}
+        run: docker exec dev ruff check .
+
+      - name: Python format (ruff)
+        if: ${{ !cancelled() }}
+        run: docker exec dev ruff format --check .
+
+      - name: Python types (pyright)
+        if: ${{ !cancelled() }}
+        run: docker exec dev pyright --pythonpath /opt/venvs/webapps/bin/python
+
+      - name: Web apps' tests
+        if: ${{ !cancelled() }}
+        run: docker exec dev python -m pytest
+
+      - name: Jobs' tests
+        if: ${{ !cancelled() }}
+        run: docker exec dev /opt/venvs/databricks/bin/python -m pytest databricks/tests
+
+      - name: dbt parse
+        if: ${{ !cancelled() }}
+        run: docker exec dev dbt parse
+
+      # --warn-error: a warning fails it too
+      - name: SQL lint (dbt)
+        if: ${{ !cancelled() }}
+        run: docker exec dev dbt lint --warn-error
+
+      - name: SQL format (dbt)
+        if: ${{ !cancelled() }}
+        run: docker exec dev dbt format --check
+
+      - name: Workflows (actionlint, zizmor)
+        if: ${{ !cancelled() }}
+        run: |
+          docker exec dev actionlint
+          docker exec dev zizmor --offline .github/workflows
+
+      # each lock compiled again by the command in its header: a lock that matches its .in does not change
+      # the web apps' lock is checked by the image's build (uv sync --locked)
+      - name: Lock files match their .in
+        if: ${{ !cancelled() }}
+        run: |
+          for lock in docker/pipeline/requirements-*.txt; do
+            docker exec dev sh -c "$(sed -n 's/^#    //p' "$lock")" > /dev/null
+          done
+          git diff --exit-code -- docker/pipeline
+
+      - name: Architecture diagram (structurizr)
+        if: ${{ !cancelled() }}
+        run: >-
+          docker run --rm --volume "$PWD/docs/diagrams:/diagrams:ro" structurizr/structurizr:2026.10.26
+          validate -workspace /diagrams/workspace.dsl
+
+  # replaces what is deployed on dev. a run of load_dataset on dev fails it, before setup_warehouse changes anything
+  deploy-dev:
+    needs: code
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: dev # holds the secret
+    # one at a time, whatever the pull request
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: databricks
+    env:
+      # dev's service principal, the dev container's: its id is no secret
+      DATABRICKS_AUTH_TYPE: oauth-m2m
+      DATABRICKS_HOST: https://dbc-8b830ee2-a067.cloud.databricks.com
+      DATABRICKS_CLIENT_ID: fd6e9cac-141a-43f7-bf1f-8fca7bd0e81b
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # the dev container's version (DATABRICKS_CLI_VERSION in docker/Dockerfile): they move together
+      - uses: databricks/setup-cli@f4149eb6f0fc4dea80433c0bbdc4b543dbcb9848 # v1.31.0
+        with:
+          version: 1.31.0
+
+      # the secret is given to the steps that sign in, not to the actions above
+      - name: Validate the bundle
+        run: databricks bundle validate --strict -t dev
+        env:
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+
+      - name: The tables have create_tables.sql's columns
+        run: python3 ../.github/scripts/check_table_columns.py dev.dev
+        env:
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+
+      - name: Show what the deploy will change
+        run: databricks bundle plan -t dev
+        env:
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+
+      # no --auto-approve, as in prod: a deploy that would drop something fails here first
+      - name: Deploy the bundle
+        run: databricks bundle deploy -t dev
+        env:
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+
+      # every seed and model built, gold's data tests run
+      - name: Make the warehouse's tables
+        run: databricks bundle run -t dev setup_warehouse
+        env:
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+
+      - name: Start the web apps
+        run: databricks bundle run -t dev webapps
+        env:
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+
+  # the one check main requires. always(): a job skipped because one before it failed would pass as a success
+  checks:
+    needs: [code, deploy-dev]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        run: |
+          echo "code: $CODE, deploy-dev: $DEPLOY_DEV"
+          [ "$CODE" = success ] && [ "$DEPLOY_DEV" = success ]
+        env:
+          CODE: ${{ needs.code.result }}
+          DEPLOY_DEV: ${{ needs.deploy-dev.result }}

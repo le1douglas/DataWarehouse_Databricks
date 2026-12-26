@@ -64,6 +64,11 @@ jobs:
         env:
           DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
 
+      - name: The tables have create_tables.sql's columns
+        run: python3 ../.github/scripts/check_table_columns.py prod.prod
+        env:
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+
       - name: Show what the deploy will change
         run: databricks bundle plan -t prod
         env:

@@ -17,7 +17,10 @@ models:
         description: The part of the day the room is measured in.
       - name: floor_number
         data_type: int
+        description: The floor the room is on.
       - name: assigned_stage
         data_type: string
+        description: The growing stage the room is used for, flowering or mother.
       - name: benches_total
         data_type: int
+        description: How many benches the room has, numbered from 1.

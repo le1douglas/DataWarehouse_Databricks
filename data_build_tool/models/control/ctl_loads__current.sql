@@ -4,7 +4,8 @@ loads as (select * from {{ source("control", "ctl_loads") }})
 select
     loads.load_id as load_id,
     loads.dataset as dataset,
-    loads.state as state,
+    -- TODO rename state, an sql keyword
+    loads.state as state,  -- noqa: RF04
     loads.uri as uri,
     loads.content_hash as content_hash,
     loads.recorded_at as recorded_at

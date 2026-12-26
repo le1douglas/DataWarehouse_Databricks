@@ -8,6 +8,8 @@ models:
       # not date_time: a walk done again has new times
       unique_key: [local_date, absolute_position]
     columns:
+      - name: row_id
+        description: Uniquely identifies this row, across bronze, silver and gold.
       - name: date_time
         description: When the journal entry was measured, or its room skipped, with the offset and to the
                     microsecond as the csv sends it.
@@ -25,7 +27,10 @@ models:
       - name: ml
         description: The amount of water.
       - name: ec
+        description: The electrical conductivity of the water.
       - name: ph
+        description: The ph of the water.
       - name: temperature
+        description: The temperature of the water.
       - name: remarks
         description: The user's own comment on this reading, such as no runoff, trimmed. Usually null.

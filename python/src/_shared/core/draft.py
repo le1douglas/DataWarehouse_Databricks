@@ -87,7 +87,8 @@ class Draft[Row: DraftRow](ABC):
                     setattr(row, column, NOT_AVAILABLE)
         draft_rows.write_all(self.DATASET, self.name, [asdict(row) for row in rows])
 
-    def _prepare_for_submit_custom_rules(self, rows: list[Row], now: datetime) -> None: ...
+    # empty, not abstract: a dataset overrides it only when it has rules of its own, and ruff cannot tell
+    def _prepare_for_submit_custom_rules(self, rows: list[Row], now: datetime) -> None: ...  # noqa: B027
 
     def _find_row(self, rows: list[Row], key: tuple[str, ...]) -> Row:
         for row in rows:

@@ -2,19 +2,25 @@
 testpaths = ["python/tests"]
 # the databricks jobs' tests run in their own venv: /opt/venvs/databricks/bin/python -m pytest databricks/tests
 pythonpath = [
+    ".github/scripts",
     "databricks/src",
 ]
 
 [tool.ruff]
 src = [
+    ".github/scripts",
     "python/src",
     "python/tests",
     "databricks/src",
 ]
 line-length = 120
 
+# not the code blocks in the docs: written to be read, such as a chain of calls one per line
+[tool.ruff.format]
+exclude = ["*.md"]
+
 [tool.ruff.lint]
-select = ["E", "W", "F", "I", "TID251"]
+select = ["E", "W", "F", "I", "B", "UP", "TID251"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 # NiceGUI nowhere in the web apps' core/: behaviour kept apart from how it is shown
@@ -26,7 +32,7 @@ select = ["E", "W", "F", "I", "TID251"]
 # pylance's checks, the editor's python.analysis settings ignored once this section exists: one interpreter, the web
 # apps' (/opt/venvs/webapps), so the jobs' code finds its own python and packages through its execution environment
 [tool.pyright]
-include = ["python", "databricks"]
+include = ["python", "databricks", ".github/scripts"]
 # standard also reports an override or a generic that does not fit, which basic does not
 typeCheckingMode = "standard"
 executionEnvironments = [
@@ -34,6 +40,7 @@ executionEnvironments = [
     # have would resolve here too
     { root = "databricks", pythonVersion = "3.12", extraPaths = [
         "databricks/src",
+        ".github/scripts",
         "/opt/venvs/databricks/lib/python3.12/site-packages",
     ] },
     { root = "python", extraPaths = ["python/src"] },
