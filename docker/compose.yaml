@@ -30,6 +30,29 @@ services:
       - "${NICEGUI_PORT:?set NICEGUI_PORT in the env file}:8080"
     restart: unless-stopped
 
+  # the architecture diagrams, at http://localhost:18081: docs/diagrams/workspace.dsl, drawn again as it is saved.
+  # the boxes are arranged by hand in its editor, which keeps their places in workspace.json
+  structurizr:
+    image: structurizr/structurizr:2026.10.26
+    command: local
+    # the image's own user cannot write in the mounted repo, and the viewer stops when it cannot
+    user: "0:0" # root, by number: the image has no user of that name
+    environment:
+      STRUCTURIZR_AUTOREFRESHINTERVAL: "2000"
+    volumes:
+      - ../docs/diagrams:/usr/local/structurizr
+    ports:
+      - "127.0.0.1:18081:8080"
+    restart: unless-stopped
+
+  # Claude Code's validation of workspace.dsl (.mcp.json), reached from the dev container only
+  structurizr-mcp:
+    image: structurizr/mcp:2026.04.20
+    command: -dsl
+    environment:
+      PORT: "3000"
+    restart: unless-stopped
+
   # dev only: started by .devcontainer/dev under the dev profile, never by up. here to share the anchors
   dev:
     build:
