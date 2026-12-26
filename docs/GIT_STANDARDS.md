@@ -355,7 +355,7 @@ Every other text file is on LF too (`* text=auto eol=lf`), whatever `core.autocr
 
 | Hook | Blocks |
 | --- | --- |
-| `pre-commit` | Direct commits on `main` or `dev`; finishing a conflicted merge into a `feature-*` or `hotfix-*` branch |
+| `pre-commit` | An env file (`.env`, `.env.prod`), but `.env.example`; a secret in any file (gitleaks, `.gitleaks.toml`), in the dev container only; direct commits on `main` or `dev`; finishing a conflicted merge into a `feature-*` or `hotfix-*` branch |
 | `pre-merge-commit` | A conflict-free merge into a `feature-*` or `hotfix-*` branch |
 
 `.githooks/pre-commit`:
@@ -363,6 +363,26 @@ Every other text file is on LF too (`* text=auto eol=lf`), whatever `core.autocr
 ```sh
 #!/bin/sh
 # Runs on every commit, including the one that finishes a conflicted merge.
+
+# An env file holds secrets: refused even if .gitignore lets it through. CI looks for one too (.github/workflows/ci.yml).
+env_files=$(git diff --cached --name-only --diff-filter=d | grep -E '(^|/)[^/]*\.env(\.[^/]*)?$' | grep -vE '(^|/)\.env\.example$')
+if [ -n "$env_files" ]; then
+    echo "An env file is about to be committed, with its secrets:"
+    echo "$env_files"
+    echo "Take it out with: git rm --cached <file>, and check that .gitignore still has .env"
+    exit 1
+fi
+
+# A secret in any other file, by .gitleaks.toml's rules. Only the dev container has gitleaks.
+if command -v gitleaks >/dev/null; then
+    if ! gitleaks git --staged --redact --verbose --no-banner; then
+        echo "A secret is about to be committed, or gitleaks failed: see above. A false one: gitleaks:allow in a comment on its line"
+        exit 1
+    fi
+else
+    echo "Warning: no gitleaks here, so this commit is not checked for secrets. The dev container has it, once rebuilt."
+fi
+
 branch=$(git symbolic-ref --short HEAD 2>/dev/null)
 git_dir=$(git rev-parse --git-dir)
 

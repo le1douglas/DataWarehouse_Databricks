@@ -25,7 +25,16 @@ jobs:
       # pinned to a commit, as a tag can be moved to other code
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # the whole history, for gitleaks
           persist-credentials: false
+
+      # the pre-commit hook stops one before it is pushed: this is for a commit made without the hooks
+      - name: No env file
+        run: |
+          if git ls-files | grep -E '(^|/)[^/]*\.env(\.[^/]*)?$' | grep -vE '(^|/)\.env\.example$'; then
+            echo "::error::an env file is in git: its secrets are public, replace them, then take the file out"
+            exit 1
+          fi
 
       - name: Build the images
         run: |
@@ -33,9 +42,13 @@ jobs:
           docker build --file docker/Dockerfile --target webapps-deps --tag webapps:ci .
 
       # made-up sign-in values: the dbt profile and the web apps' settings need them set
+      # GIT_CONFIG_*: git refuses a repo of another user, the runner's here, and gitleaks would then scan nothing and pass
       - name: Start the dev container
         run: >-
           docker run --detach --name dev --volume "$PWD:/usr/app"
+          --env GIT_CONFIG_COUNT=1
+          --env GIT_CONFIG_KEY_0=safe.directory
+          --env GIT_CONFIG_VALUE_0=/usr/app
           --env TZ=Europe/Amsterdam
           --env RELEASE=ci
           --env DBT_CATALOG=dev
@@ -48,6 +61,10 @@ jobs:
           dev:ci
 
       # each check runs even if one before it failed, so one run shows every failure
+      - name: Secrets (gitleaks)
+        if: ${{ !cancelled() }}
+        run: docker exec dev gitleaks git --redact --verbose --no-banner
+
       - name: Python lint (ruff)
         if: ${{ !cancelled() }}
         run: docker exec dev ruff check .

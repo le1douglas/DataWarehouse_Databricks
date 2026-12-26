@@ -104,6 +104,17 @@ RUN archive="databricks_cli_${DATABRICKS_CLI_VERSION}_linux_amd64.tar.gz" \
     && rm "/tmp/$archive" \
     && databricks --version
 
+# the release archive, as the databricks cli's: its sha256 is in the release's gitleaks_<version>_checksums.txt
+ARG GITLEAKS_VERSION=8.30.1
+ARG GITLEAKS_SHA256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+RUN archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+    && curl --fail -sSLo "/tmp/$archive" \
+        "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$archive" \
+    && echo "$GITLEAKS_SHA256  /tmp/$archive" | sha256sum -c - \
+    && tar -xzf "/tmp/$archive" -C /usr/local/bin gitleaks \
+    && rm "/tmp/$archive" \
+    && gitleaks version
+
 COPY --from=venv-dbt /opt/venvs/dbt /opt/venvs/dbt
 COPY --from=venv-webapps-pytest /opt/venvs/webapps /opt/venvs/webapps
 COPY --from=venv-tools /opt/venvs/tools /opt/venvs/tools
