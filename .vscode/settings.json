@@ -1,8 +1,0 @@
-{
-    "python.terminal.useEnvFile": true,
-    // new files on LF, as .gitattributes checks every text file out. VS Code on windows would make them CRLF
-    "files.eol": "\n",
-    "dbt.perspectiveTheme": "Vintage",
-    "jupyter.interactiveWindow.cellMarker.codeRegex": "^# COMMAND ----------|^# Databricks notebook source|^(#\\s*%%|#\\s*\\<codecell\\>|#\\s*In\\[\\d*?\\]|#\\s*In\\[ \\])",
-    "jupyter.interactiveWindow.cellMarker.default": "# COMMAND ----------"
-}

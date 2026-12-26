@@ -41,9 +41,8 @@
         // python, and pytest in the testing panel
         "ms-python.python",
         "charliermarsh.ruff",
-        // dbt labs' extension, on the image's dbt v2 (dbt.dbtPath below). the colours of the jinja in the sql
+        // dbt labs' extension, on the image's dbt v2 (dbt.dbtPath below). it also colours the jinja in the sql
         "dbtLabsInc.dbt",
-        "samuelcolvin.jinjahtml",
         // compose files and dbt's yml
         "redhat.vscode-yaml",
         // csv files as a table
@@ -72,6 +71,10 @@
         "dbt.dbtPath": "/opt/venvs/dbt/bin/dbt",
         // the databricks extension never makes a .venv of its own in the repo: every venv is the image's, from its lock
         "databricks.python.environmentSetup": "manual",
+        // a databricks notebook (a .py file) split into its cells. the databricks extension writes these two into
+        // .vscode/settings.json when they are missing
+        "jupyter.interactiveWindow.cellMarker.codeRegex": "^# COMMAND ----------|^# Databricks notebook source|^(#\\s*%%|#\\s*\\<codecell\\>|#\\s*In\\[\\d*?\\]|#\\s*In\\[ \\])",
+        "jupyter.interactiveWindow.cellMarker.default": "# COMMAND ----------",
         "python.testing.pytestEnabled": true,
         "python.testing.unittestEnabled": false,
         "python.testing.pytestArgs": ["python/tests"],
