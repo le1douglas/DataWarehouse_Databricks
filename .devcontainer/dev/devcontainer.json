@@ -53,6 +53,7 @@
         // databricks' own: the pipeline's python run on serverless as a one-off job (Run File as Workflow), with the
         // bundle in databricks/ chosen as its project folder
         "databricks.databricks",
+        "GitHub.vscode-github-actions",
         "anthropic.claude-code"
       ],
       "settings": {
