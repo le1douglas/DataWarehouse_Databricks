@@ -201,6 +201,7 @@ flowchart LR
 | [`docker/`](docker) | The images for development and CI, with every dependency locked, and the .env file. |
 | [`docs/`](docs) | The standards, the glossary, the guide to add a dataset, and the filled-in form of each one. |
 | [`python/`](python) | The web apps growers enter their readings in. |
+| [`sample_data/`](sample_data) | Synthetic files to load and try the warehouse with. |
 | [`.devcontainer/`](.devcontainer) | The development environment, opened ready to use in VS Code. |
 | [`.githooks/`](.githooks) | The checks before each commit: no secrets, no direct commits to `main` or `dev`. |
 | [`.github/`](.github) | CI, and the deployment to production. |

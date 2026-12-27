@@ -508,3 +508,7 @@ $RECYCLE.BIN/
 # a link to dbt's artifacts, for the altimate-code plugin (.devcontainer/dev/devcontainer.json). no trailing slash: with
 # one, git does not ignore a link
 /target
+
+# Power BI projects: the data cache and the settings of one machine
+**/.pbi/cache.abf
+**/.pbi/localSettings.json
