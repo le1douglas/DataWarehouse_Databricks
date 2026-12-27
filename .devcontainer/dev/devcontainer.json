@@ -22,8 +22,10 @@
     "altimate-code": "npm install -g @altimateai/altimate-code@0.12.16",
     // the plugin reads dbt's artifacts only from the project's target/ and the packages only from its dbt_packages/,
     // never from DBT_ENGINE_TARGET_PATH or DBT_PACKAGES_INSTALL_PATH: both become links to where dbt writes them. a
-    // target/ folder there holds only local dbt output, ignored by git, so it is replaced
-    "altimate-code-links": "cd /usr/app/data_build_tool && { [ -L target ] || { rm -rf target && ln -s /dbt-state/target target; }; } && { [ -e dbt_packages ] || ln -s /opt/dbt-packages dbt_packages; }"
+    // target/ folder there holds only local dbt output, ignored by git, so it is replaced. its mcp server runs in the
+    // repo's root and looks for target/ there, so the root has the link too: a real folder there is not deleted, ln
+    // fails instead (-T: it never links inside the folder)
+    "altimate-code-links": "cd /usr/app/data_build_tool && { [ -L target ] || { rm -rf target && ln -s /dbt-state/target target; }; } && { [ -e dbt_packages ] || ln -s /opt/dbt-packages dbt_packages; } && { [ -L /usr/app/target ] || ln -sT /dbt-state/target /usr/app/target; }"
   },
   // Claude Code's command line needs node
   "features": {
