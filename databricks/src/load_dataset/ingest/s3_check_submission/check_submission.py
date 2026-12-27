@@ -1,16 +1,18 @@
 from pyspark.sql import SparkSession
 
 from _shared.sql_text import read_query
-from load_dataset.ingest._shared.delivery import Delivery, RefusedAtIngest
 from load_dataset.ingest._shared.load_request import CheckedRequest, LoadRequest
+from load_dataset.ingest._shared.submission import RefusedAtIngest, Submission
 
 _LOADS_NOT_FAILED = read_query(__file__, "loads_not_failed")
 
 
-def check_delivery(spark: SparkSession, request: LoadRequest, checked: CheckedRequest, delivery: Delivery) -> None:
+def check_submission(
+    spark: SparkSession, request: LoadRequest, checked: CheckedRequest, submission: Submission
+) -> None:
     if not checked.is_overwrite_allowed:
-        _refuse_loaded_before(spark, request, delivery.content_hash)
-    check_columns(checked.bronze_columns, request.dataset, delivery.columns)
+        _refuse_loaded_before(spark, request, submission.content_hash)
+    check_columns(checked.bronze_columns, request.dataset, submission.columns)
 
 
 def check_columns(bronze_columns: list[str], dataset: str, columns: list[str]) -> None:

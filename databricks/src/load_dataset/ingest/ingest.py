@@ -9,11 +9,11 @@ from databricks.connect import DatabricksSession
 from pyspark.sql import SparkSession
 
 from _shared.schema_prefix import SchemaPrefix
-from load_dataset.ingest._shared.delivery import RefusedAtIngest
 from load_dataset.ingest._shared.load_request import LoadRequest
+from load_dataset.ingest._shared.submission import RefusedAtIngest
 from load_dataset.ingest.s1_check_request.check_request import check_request
-from load_dataset.ingest.s2_read_delivery.read_delivery import read_delivery
-from load_dataset.ingest.s3_check_delivery.check_delivery import check_delivery
+from load_dataset.ingest.s2_read_submission.read_submission import read_submission
+from load_dataset.ingest.s3_check_submission.check_submission import check_submission
 from load_dataset.ingest.s4_copy_to_bronze.copy_to_bronze import copy_to_bronze
 from load_dataset.ingest.s5_record_state.record_state import record_state
 
@@ -34,18 +34,18 @@ def main() -> None:
 
 
 def ingest(spark: SparkSession, request: LoadRequest) -> None:
-    delivery = None
+    submission = None
     try:
         checked = check_request(spark, request)
-        delivery = read_delivery(spark, request, checked.source)
-        check_delivery(spark, request, checked, delivery)
-        rows = copy_to_bronze(spark, request, delivery)
+        submission = read_submission(spark, request, checked.source)
+        check_submission(spark, request, checked, submission)
+        rows = copy_to_bronze(spark, request, submission)
     except RefusedAtIngest as refusal:
-        uri = delivery.uri if delivery else refusal.uri or request.source_name
-        content_hash = delivery.content_hash if delivery else refusal.content_hash
+        uri = submission.uri if submission else refusal.uri or request.source_name
+        content_hash = submission.content_hash if submission else refusal.content_hash
         record_state(spark, request, "refused_at_ingest", uri, content_hash)
         raise RefusedAtIngest(f"{request.dataset}: {uri} refused: {refusal}") from refusal
 
     # landed only after bronze: if this fails, the orphaned rows are never read and the submission can be sent again
-    record_state(spark, request, "landed", delivery.uri, delivery.content_hash)
-    print(f"{request.dataset}: {delivery.uri} landed as {request.load_id}, {rows} rows")
+    record_state(spark, request, "landed", submission.uri, submission.content_hash)
+    print(f"{request.dataset}: {submission.uri} landed as {request.load_id}, {rows} rows")

@@ -1,8 +1,8 @@
 import pytest
 
 from _shared.schema_prefix import SchemaPrefix
-from load_dataset.ingest._shared.delivery import RefusedAtIngest
-from load_dataset.ingest.s2_read_delivery import file
+from load_dataset.ingest._shared.submission import RefusedAtIngest
+from load_dataset.ingest.s2_read_submission import file
 
 
 @pytest.mark.parametrize(

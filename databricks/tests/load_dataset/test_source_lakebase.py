@@ -1,7 +1,7 @@
 import pytest
 
-from load_dataset.ingest._shared.delivery import RefusedAtIngest
-from load_dataset.ingest.s2_read_delivery import lakebase
+from load_dataset.ingest._shared.submission import RefusedAtIngest
+from load_dataset.ingest.s2_read_submission import lakebase
 
 
 def test_get_table_names_the_table_in_the_dataset_schema():

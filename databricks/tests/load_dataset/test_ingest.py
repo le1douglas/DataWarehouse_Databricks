@@ -5,10 +5,10 @@ from pyspark.sql import SparkSession
 
 from _shared.schema_prefix import SchemaPrefix
 from load_dataset.ingest import ingest
-from load_dataset.ingest._shared.delivery import Delivery, RefusedAtIngest
 from load_dataset.ingest._shared.load_request import CheckedRequest, LoadRequest, Source
+from load_dataset.ingest._shared.submission import RefusedAtIngest, Submission
 from load_dataset.ingest.s1_check_request.check_request import check_request
-from load_dataset.ingest.s3_check_delivery.check_delivery import check_columns
+from load_dataset.ingest.s3_check_submission.check_submission import check_columns
 
 DEV = SchemaPrefix("dev", "dev")
 
@@ -93,7 +93,7 @@ def test_check_request_reads_the_source(text, source):
         ("api", "false", "unknown source 'api'"),
     ],
 )
-def test_a_bad_parameter_is_refused_and_recorded_before_the_delivery_is_read(
+def test_a_bad_parameter_is_refused_and_recorded_before_the_submission_is_read(
     monkeypatch, source, allow_overwrite, reason
 ):
     recorded = _record(monkeypatch)
@@ -114,12 +114,12 @@ def _record(monkeypatch) -> list:
 
 def _never_read(monkeypatch) -> None:
     def fail(*_):
-        pytest.fail("the delivery was read")
+        pytest.fail("the submission was read")
 
-    monkeypatch.setattr(ingest, "read_delivery", fail)
+    monkeypatch.setattr(ingest, "read_submission", fail)
 
 
-def test_ingest_refuses_an_unknown_dataset_before_it_reads_the_delivery(monkeypatch):
+def test_ingest_refuses_an_unknown_dataset_before_it_reads_the_submission(monkeypatch):
     recorded = _record(monkeypatch)
     _never_read(monkeypatch)
 
@@ -135,10 +135,10 @@ def test_a_refusal_of_the_source_is_recorded_with_the_uri_and_the_hash_it_read(m
     recorded = _record(monkeypatch)
     uri = "/Volumes/dev/dev_landing/plants_batches/a.csv"
 
-    def read_delivery(*_):
+    def read_submission(*_):
         raise RefusedAtIngest("not utf-8", uri=uri, content_hash="a-hash")
 
-    monkeypatch.setattr(ingest, "read_delivery", read_delivery)
+    monkeypatch.setattr(ingest, "read_submission", read_submission)
     with pytest.raises(RefusedAtIngest, match="not utf-8"):
         ingest.ingest(SparkWithBronze(), _make_request())
 
@@ -147,7 +147,9 @@ def test_a_refusal_of_the_source_is_recorded_with_the_uri_and_the_hash_it_read(m
 
 def test_the_steps_run_in_order_and_landed_is_recorded_only_after_bronze(monkeypatch):
     ran = []
-    delivery = Delivery(uri="a-uri", content_hash="a-hash", columns=["room", "strain"], make_rows=lambda: pytest.fail())
+    submission = Submission(
+        uri="a-uri", content_hash="a-hash", columns=["room", "strain"], make_rows=lambda: pytest.fail()
+    )
 
     def make_step(name, result):
         def step(*_):
@@ -157,7 +159,7 @@ def test_the_steps_run_in_order_and_landed_is_recorded_only_after_bronze(monkeyp
         return step
 
     checked = CheckedRequest(["room", "strain"], False, Source.FILE)
-    steps = {"check_request": checked, "read_delivery": delivery, "check_delivery": None, "copy_to_bronze": 2}
+    steps = {"check_request": checked, "read_submission": submission, "check_submission": None, "copy_to_bronze": 2}
     for name, result in steps.items():
         monkeypatch.setattr(ingest, name, make_step(name, result))
     monkeypatch.setattr(ingest, "record_state", lambda *values: ran.append(values[2:]))

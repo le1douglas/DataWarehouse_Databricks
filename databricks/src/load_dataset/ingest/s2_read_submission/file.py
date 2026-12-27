@@ -6,8 +6,8 @@ from pyspark.sql import DataFrame, SparkSession
 
 from _shared.schema_prefix import SchemaPrefix
 from _shared.sql_text import quote, read_query
-from load_dataset.ingest._shared.delivery import Delivery, RefusedAtIngest
 from load_dataset.ingest._shared.load_request import LoadRequest
+from load_dataset.ingest._shared.submission import RefusedAtIngest, Submission
 
 _READ_FILE = read_query(__file__, "read_file")
 _READ_FILE_ROWS = read_query(__file__, "read_file_rows")
@@ -20,7 +20,7 @@ _NOT_PARSABLE = "FAILED_READ_FILE"
 _NO_FILE = "CF_PATH_DOES_NOT_EXIST_FOR_READ_FILES"
 
 
-def read_delivery(spark: SparkSession, request: LoadRequest) -> Delivery:
+def read_submission(spark: SparkSession, request: LoadRequest) -> Submission:
     path = get_path(request.schema_prefix, request.dataset, request.source_name)
     content_hash, header_line = _read_file(spark, path)
     if header_line is None:
@@ -32,7 +32,7 @@ def read_delivery(spark: SparkSession, request: LoadRequest) -> Delivery:
         schema = ", ".join(f"{quote(name)} STRING" for name in header)
         return spark.sql(_READ_FILE_ROWS, args={"path": path, "schema": schema})
 
-    return Delivery(
+    return Submission(
         uri=path, content_hash=content_hash, columns=header, make_rows=make_rows, explain_failure=_explain_failure
     )
 

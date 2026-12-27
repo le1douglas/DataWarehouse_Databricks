@@ -3,8 +3,8 @@ import re
 from pyspark.sql import DataFrame, SparkSession
 
 from _shared.sql_text import quote_all, read_query
-from load_dataset.ingest._shared.delivery import Delivery, RefusedAtIngest
 from load_dataset.ingest._shared.load_request import LoadRequest
+from load_dataset.ingest._shared.submission import RefusedAtIngest, Submission
 from load_dataset.ingest._shared.table_columns import read_columns
 
 _TABLE_CONTENT_HASH = read_query(__file__, "table_content_hash")
@@ -16,7 +16,7 @@ RECORD_INDEX = "record_index"
 _TABLE_NAME = re.compile(r"[a-z][a-z0-9_]*")
 
 
-def read_delivery(spark: SparkSession, request: LoadRequest) -> Delivery:
+def read_submission(spark: SparkSession, request: LoadRequest) -> Submission:
     table = get_table(request.webapps_catalog, request.dataset, request.source_name)
     columns = read_columns(spark, request.webapps_catalog, request.dataset, request.source_name)
     if not columns:
@@ -30,7 +30,7 @@ def read_delivery(spark: SparkSession, request: LoadRequest) -> Delivery:
     def make_rows() -> DataFrame:
         return spark.sql(_READ_TABLE_ROWS.format(columns=quote_all(sent)), args={"table": table})
 
-    return Delivery(uri=table, content_hash=result["content_hash"], columns=sent, make_rows=make_rows)
+    return Submission(uri=table, content_hash=result["content_hash"], columns=sent, make_rows=make_rows)
 
 
 def get_table(webapps_catalog: str, dataset: str, name: str) -> str:

@@ -23,11 +23,7 @@ The warehouse is one part of how people do their daily work: a grower measures, 
 - **Give only the access needed.** Dev and prod have separate identities, and the reports read only gold.
 - **Write it down.** The [datasets](docs/datasets), the [vocabulary](docs/GLOSSARY.md) and the [standards](docs/CODING_STANDARDS.md) are documented next to the code, and change with it.
 
-<!-- TODO, replace the box with: ![A wrong value corrected before it is sent](docs/images/check_at_submit.gif) -->
-
-> 🎬 **GIF to come:** a wrong value typed in the web app, Submit, its cell marked with the reason, then corrected and submitted.
-
-## Architecture
+## Architecture overview
 
 ```mermaid
 flowchart LR
@@ -48,6 +44,10 @@ flowchart LR
     reports --> manager([Growers and managers])
 ```
 
+## Warehouse
+
+### Layers
+
 | Layer | What it holds |
 |---|---|
 | **Bronze** | every submission exactly as it arrived, including the refused ones |
@@ -65,7 +65,7 @@ Each submission goes through one job, `load_dataset`, in four steps:
 
 ### The star schema in gold
 
-Gold follows Kimball: facts (`fct_`) hold the readings, one row per thing measured per day, and dimensions (`dim_`) describe where, with what and on which plants. Main columns only:
+Gold follows Kimball: facts (`fct_`) hold the readings, one row per measurement per day, and dimensions (`dim_`) describe where, with what and on which plants. Main columns only:
 
 ```mermaid
 erDiagram
@@ -126,20 +126,91 @@ erDiagram
 
 Not in the diagram: `fct_journal_entries__daily`, a wide helper table made from the star schema for the daily sheet in Excel.
 
+### Lineage
+
+How each dataset travels through the dbt models, from bronze to gold:
+
+```mermaid
+flowchart TB
+    subgraph bronze [Seeds and bronze]
+        seeds
+        brnz_plants_batches
+        brnz_journal_entries
+        brnz_grosens_readings
+    end
+
+    subgraph silver [Staging and silver]
+        ref["ref_ views<br>rooms, positions, devices"]
+        slvr_plants_batches["stg_plants_batches<br>slvr_plants_batches"]
+        slvr_journal_entries["stg_journal_entries<br>slvr_journal_entries"]
+        slvr_grosens_readings["stg_grosens_readings<br>slvr_grosens_readings"]
+    end
+
+    subgraph gold [Gold]
+        dims["dim_rooms<br>dim_devices<br>dim_absolute_positions<br>dim_relative_positions"]
+        dim_plants_batches
+        fct_journal_entries
+        fct_grosens_readings
+        fct_journal_entries__daily
+    end
+
+    seeds --> ref --> dims
+    brnz_plants_batches --> slvr_plants_batches --> dim_plants_batches
+    brnz_journal_entries --> slvr_journal_entries --> fct_journal_entries
+    brnz_grosens_readings --> slvr_grosens_readings --> fct_grosens_readings
+    dims --> dim_plants_batches
+    dims --> fct_journal_entries
+    dim_plants_batches --> fct_journal_entries
+    fct_journal_entries --> fct_journal_entries__daily
+    fct_grosens_readings --> fct_journal_entries__daily
+```
+
+Left out to keep it readable: `fct_journal_entries__daily` also reads the dimensions directly.
+
+## Web apps
+
+Growers enter their readings in two [web apps](python/src): one for the journal entries, measured with a Bluetooth pen, and one for the GroSens readings. Both work on a draft, which enters the warehouse only once it is submitted.
+
+### Checked twice: in the app, then in the pipeline
+
+The same dbt data tests run at two moments. The first is quick feedback for the grower, the second is the gate that protects the warehouse.
+
+```mermaid
+flowchart LR
+    subgraph app ["1. In the web app"]
+        draft[Draft] -->|Submit| check{Check}
+        check -->|a test fails:<br>shown on its cell| draft
+    end
+
+    subgraph pipeline ["2. In the pipeline"]
+        bronze[(Bronze)] --> audit{Audit}
+        audit -->|every test passes| silver[(Silver and gold)]
+        audit -->|a test fails| refused[Refused whole]
+    end
+
+    check -->|every test passes| bronze
+    rules[/dbt data tests/] -.-> check
+    rules -.-> audit
+```
+
+<!-- TODO, replace the box with: ![A wrong value corrected before it is sent](docs/images/check_at_submit.gif) -->
+
+> 🎬 **GIF to come:** a wrong value typed in the web app, Submit, its cell marked with the reason, then corrected and submitted.
+
 ## Project structure
 
 | Folder | What it is for |
 |---|---|
-| [`analytics/`](analytics) | The Excel and Power BI reports, the end of the line and the reason for the rest. |
-| [`data_build_tool/`](data_build_tool) | The dbt project: the models of each layer, the data tests and the reference data. |
-| [`databricks/`](databricks) | Everything deployed to Databricks: the jobs with their code and tests, the storage, the database and the web apps' hosting. |
-| [`docker/`](docker) | The images for development and CI, with every dependency locked, so both run the same versions. |
+| [`analytics/`](analytics) | The Excel and Power BI reports. |
+| [`data_build_tool/`](data_build_tool) | The dbt project: the models of each layer, the data tests. |
+| [`databricks/`](databricks) | Everything deployed to Databricks: the jobs with their code, the storage, the database and the web apps' hosting. |
+| [`docker/`](docker) | The images for development and CI, with every dependency locked, and the .env file. |
 | [`docs/`](docs) | The standards, the glossary, the guide to add a dataset, and the filled-in form of each one. |
-| [`python/`](python) | The web apps growers enter their readings in, and their tests. |
-| [`.claude/`](.claude) | The AI assistant's settings and skills. |
+| [`python/`](python) | The web apps growers enter their readings in. |
 | [`.devcontainer/`](.devcontainer) | The development environment, opened ready to use in VS Code. |
 | [`.githooks/`](.githooks) | The checks before each commit: no secrets, no direct commits to `main` or `dev`. |
 | [`.github/`](.github) | CI, and the deployment to production. |
+| [`.claude/`](.claude) | The AI assistant's settings and skills. |
 
 To set it up in a workspace of your own, follow [databricks/README.md](databricks/README.md).
 

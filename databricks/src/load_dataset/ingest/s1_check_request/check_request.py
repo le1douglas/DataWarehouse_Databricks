@@ -1,7 +1,7 @@
 from pyspark.sql import SparkSession
 
-from load_dataset.ingest._shared.delivery import RefusedAtIngest
 from load_dataset.ingest._shared.load_request import CheckedRequest, LoadRequest, Source
+from load_dataset.ingest._shared.submission import RefusedAtIngest
 from load_dataset.ingest._shared.table_columns import read_columns
 
 # also in bronze's DDL and dbt's load_metadata_columns var: change all three

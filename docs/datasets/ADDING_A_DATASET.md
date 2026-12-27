@@ -313,7 +313,7 @@ The first real file in `/Volumes/prod/prod_landing/<dataset>/`, or the first Sub
 ## Not covered yet
 
 To work out when a dataset needs it, then added here:
-- **A file that is not a csv**, such as Excel (`docs/REMINDERS.md`, Source 2 and 3): another `read_files` format in `databricks/src/load_dataset/ingest/s2_read_delivery/sql/read_file_rows.sql`, and a way for `load_dataset` to pick it: today every file is read as csv.
-- **A submission other than the landing volume or a draft**, such as an API: another source of `ingest`, a module next to `file.py` and `lakebase.py` (`databricks/src/load_dataset/ingest/s2_read_delivery/`), its name in the job's `source`.
+- **A file that is not a csv**, such as Excel (`docs/REMINDERS.md`, Source 2 and 3): another `read_files` format in `databricks/src/load_dataset/ingest/s2_read_submission/sql/read_file_rows.sql`, and a way for `load_dataset` to pick it: today every file is read as csv.
+- **A submission other than the landing volume or a draft**, such as an API: another source of `ingest`, a module next to `file.py` and `lakebase.py` (`databricks/src/load_dataset/ingest/s2_read_submission/`), its name in the job's `source`.
 - **A source whose faults are fixed in staging**, not refused (`docs/REMINDERS.md`, Source 2 and 3).
 - **Changing a dataset already in prod**: a column added or renamed (bronze is `IF NOT EXISTS`, silver has `on_schema_change: fail` and `full_refresh: false`), a new business key.
