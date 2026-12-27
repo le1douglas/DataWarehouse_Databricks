@@ -1,0 +1,56 @@
+relationship d12c7c66-5b56-459d-9edc-99007d5ef2c2
+	joinOnDateBehavior: datePartOnly
+	fromColumn: dim_plants_batches.date_veg_start
+	toColumn: LocalDateTable_75677152-a249-415c-b5bb-b4b076120463.Date
+
+relationship 139f198c-9ade-4ead-ba42-c19756cc7dc5
+	joinOnDateBehavior: datePartOnly
+	fromColumn: dim_plants_batches.date_flower_start
+	toColumn: LocalDateTable_c46076c3-5138-4a51-b5d2-6e6e62ff878d.Date
+
+relationship c34bdbc3-f156-4192-96f0-8d0a1419b938
+	joinOnDateBehavior: datePartOnly
+	fromColumn: dim_plants_batches.date_flower_end
+	toColumn: LocalDateTable_d0c54c91-a25a-4ee7-83ce-dca79bc824bb.Date
+
+relationship d803733d-664a-4b55-a682-f4add832f52f
+	joinOnDateBehavior: datePartOnly
+	fromColumn: fct_grosens_readings.local_date
+	toColumn: LocalDateTable_43dde149-e781-49d6-b003-f36803b30e37.Date
+
+relationship 0dc65346-4f26-4944-ab8e-21e126a878d8
+	joinOnDateBehavior: datePartOnly
+	fromColumn: fct_journal_entries.date_time
+	toColumn: LocalDateTable_c8f1c108-bdae-4602-bb0d-3c1cd7b05fa0.Date
+
+relationship 13f5c317-984e-40d2-b7c7-db14038047e1
+	joinOnDateBehavior: datePartOnly
+	fromColumn: fct_journal_entries.local_date
+	toColumn: LocalDateTable_5683e10a-60af-4208-a58f-8c5984ff1555.Date
+
+relationship ccefc624-ed04-47a9-839f-a28cc1975e6d
+	fromColumn: fct_grosens_readings.room
+	toColumn: dim_rooms.room
+
+	annotation PBI_IsFromSource = FS
+
+relationship cb5d2bd1-0fa2-4942-8ed5-808ed0eabd30
+	crossFilteringBehavior: bothDirections
+	fromCardinality: one
+	fromColumn: fct_journal_entries.absolute_position
+	toColumn: dim_absolute_positions.absolute_position
+
+	annotation PBI_IsFromSource = FS
+
+relationship 79f3d287-f025-4198-9842-9f00dcb62cde
+	fromColumn: fct_journal_entries.device
+	toColumn: dim_devices.device
+
+	annotation PBI_IsFromSource = FS
+
+relationship 44518bb9-a699-442f-bb07-178c305e2793
+	fromColumn: fct_journal_entries.pp_number
+	toColumn: dim_plants_batches.pp_number
+
+	annotation PBI_IsFromSource = FS
+

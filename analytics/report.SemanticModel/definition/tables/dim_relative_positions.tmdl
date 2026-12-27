@@ -1,0 +1,47 @@
+table dim_relative_positions
+	lineageTag: 7056df14-6126-4242-99b9-776bcfdee1d7
+
+	column relative_position
+		dataType: string
+		lineageTag: 5897e16b-c219-4d3f-90dc-e96853edc35d
+		summarizeBy: none
+		sourceColumn: relative_position
+
+		annotation SummarizationSetBy = Automatic
+
+	column depth
+		dataType: string
+		lineageTag: 786be541-13e9-45e9-9cf5-5b7d6d4d5e06
+		summarizeBy: none
+		sourceColumn: depth
+
+		annotation SummarizationSetBy = Automatic
+
+	column horizontal
+		dataType: string
+		lineageTag: 9f14c384-7154-4c9a-be15-057c0560fb73
+		summarizeBy: none
+		sourceColumn: horizontal
+
+		annotation SummarizationSetBy = Automatic
+
+	column vertical
+		dataType: string
+		lineageTag: d608ff8f-2abc-463e-94ab-754d32464b56
+		summarizeBy: none
+		sourceColumn: vertical
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_relative_positions = m
+		mode: import
+		source =
+				let
+				    dim_absolute_positions_Table = Gold{[Name="dim_relative_positions",Kind="Table"]}[Data]
+				in
+				    dim_absolute_positions_Table
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

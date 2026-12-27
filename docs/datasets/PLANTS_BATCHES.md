@@ -112,7 +112,7 @@ Not needed today: the data comes in a file.
   | Who | In what | What they want to see or decide |
   |---|---|---|
   | the growers | Excel, the daily sheet (`analytics/report.xlsx`) | the batch and the strain flowering in each room on each day |
-  | open question 6 | Power BI (`analytics/report.pbix`) | the readings per batch, strain or dates |
+  | open question 6 | Power BI (`analytics/report.pbip`) | the readings per batch, strain or dates |
 
 - **How soon after it is sent must it be there?** Open question 6.
 - **How is it summed up?** Not at all: one line per batch.

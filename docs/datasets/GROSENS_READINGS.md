@@ -116,7 +116,7 @@
   | Who | In what | What they want to see or decide |
   |---|---|---|
   | the growers | Excel, the daily sheet (`analytics/report.xlsx`) | the four values of each side, per room and day, next to the drip and drain readings |
-  | open question 5 | Power BI (`analytics/report.pbix`) | the readings per room side and day |
+  | open question 5 | Power BI (`analytics/report.pbip`) | the readings per room side and day |
 
 - **How soon after it is sent must it be there?** Open question 5.
 - **How is it summed up?** Not at all: the values as typed, per room side and day.

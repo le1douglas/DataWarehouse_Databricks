@@ -120,7 +120,7 @@
   | Who | In what | What they want to see or decide |
   |---|---|---|
   | the growers | Excel, the daily sheet (`analytics/report.xlsx`) | one line per flowering room per day: the drip and the drain of each side, and the drain percentage |
-  | open question 8 | Power BI (`analytics/report.pbix`) | the readings one by one |
+  | open question 8 | Power BI (`analytics/report.pbip`) | the readings one by one |
 
 - **How soon after it is sent must it be there?** Open question 8.
 - **How is it summed up?** Per room and day in the daily sheet, each reading in its own column. Every flowering room has a line for every day, measured or not. The mother rooms are not in the daily sheet.

@@ -1,0 +1,73 @@
+table dim_absolute_positions
+	lineageTag: 17294c6d-231d-4883-a8a6-fad0fc6c8ad8
+
+	column absolute_position
+		dataType: string
+		lineageTag: 91a92241-8c44-4402-9b85-cf291bc8ac61
+		summarizeBy: none
+		sourceColumn: absolute_position
+
+		annotation SummarizationSetBy = Automatic
+
+	column room
+		dataType: string
+		lineageTag: 61710f7b-8a27-40ba-bdf0-20f9cc1f0760
+		summarizeBy: none
+		sourceColumn: room
+
+		annotation SummarizationSetBy = Automatic
+
+	column floor_number
+		dataType: int64
+		formatString: 0
+		lineageTag: a71f6ed0-3168-4ff5-b396-008d21e830da
+		summarizeBy: sum
+		sourceColumn: floor_number
+
+		annotation SummarizationSetBy = Automatic
+
+	column bench
+		dataType: int64
+		formatString: 0
+		lineageTag: 6784e487-86ce-40d5-9c77-13572a6406b7
+		summarizeBy: sum
+		sourceColumn: bench
+
+		annotation SummarizationSetBy = Automatic
+
+	column depth
+		dataType: string
+		lineageTag: e66240bf-be38-4ee1-8f72-2eb04c2f7c9b
+		summarizeBy: none
+		sourceColumn: depth
+
+		annotation SummarizationSetBy = Automatic
+
+	column horizontal
+		dataType: string
+		lineageTag: f476a8a0-bd89-4c3c-8596-206c68ea2541
+		summarizeBy: none
+		sourceColumn: horizontal
+
+		annotation SummarizationSetBy = Automatic
+
+	column vertical
+		dataType: string
+		lineageTag: a20cbcfb-a857-4b8f-a73e-ab2f912afb4c
+		summarizeBy: none
+		sourceColumn: vertical
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_absolute_positions = m
+		mode: import
+		source =
+				let
+				    dim_absolute_positions_Table = Gold{[Name="dim_absolute_positions",Kind="Table"]}[Data]
+				in
+				    dim_absolute_positions_Table
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Exception
+

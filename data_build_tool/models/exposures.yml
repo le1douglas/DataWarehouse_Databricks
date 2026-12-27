@@ -26,7 +26,7 @@ exposures:
       name: dw
     config:
       meta:
-        file: analytics/report.pbix
+        file: analytics/report.pbip
     depends_on:
       - ref('fct_journal_entries')
       - ref('fct_grosens_readings')

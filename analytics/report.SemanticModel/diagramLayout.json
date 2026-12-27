@@ -1,0 +1,113 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 1069,
+        "y": 0
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 622.90079477624545,
+            "y": 641.47612568925888
+          },
+          "nodeIndex": "dim_absolute_positions",
+          "nodeLineageTag": "17294c6d-231d-4883-a8a6-fad0fc6c8ad8",
+          "size": {
+            "height": 248,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 50,
+            "y": 263.52789848939915
+          },
+          "nodeIndex": "dim_devices",
+          "nodeLineageTag": "1438a752-0568-4c7f-9b8e-231226770ba1",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 601.81637350877531,
+            "y": 0
+          },
+          "nodeIndex": "dim_plants_batches",
+          "nodeLineageTag": "c6b911e4-ed8e-412a-8395-34f28600252e",
+          "size": {
+            "height": 296,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1518.9007947762454,
+            "y": 185.73806284462933
+          },
+          "nodeIndex": "dim_relative_positions",
+          "nodeLineageTag": "7056df14-6126-4242-99b9-776bcfdee1d7",
+          "size": {
+            "height": 176,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1218.9007947762454,
+            "y": 120.73806284462933
+          },
+          "nodeIndex": "dim_rooms",
+          "nodeLineageTag": "a9eb3641-a435-4e1e-ac38-3ef2422aaf65",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 906.90079477624545,
+            "y": 271.73806284462933
+          },
+          "nodeIndex": "fct_grosens_readings",
+          "nodeLineageTag": "2f1a693f-188f-44bd-911e-ab4c33609218",
+          "size": {
+            "height": 296,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 335.91929281166995,
+            "y": 299.69067255718414
+          },
+          "nodeIndex": "fct_journal_entries",
+          "nodeLineageTag": "983dfcb9-ada0-4161-a5cb-373f65220712",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "All tables",
+      "zoomValue": 100,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "All tables",
+  "defaultDiagram": "All tables"
+}

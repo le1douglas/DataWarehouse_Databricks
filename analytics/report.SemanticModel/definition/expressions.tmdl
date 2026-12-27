@@ -1,0 +1,21 @@
+/// either dev or prod
+expression Environment = "dev" meta [IsParameterQuery=true, List={"dev", "prod"}, DefaultValue="prod", Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 3c69a575-85b6-46c3-9905-e7fae00d696c
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Text
+
+expression Gold =
+		let
+		    Source = DatabricksMultiCloud.Catalogs("dbc-8b830ee2-a067.cloud.databricks.com", "/sql/1.0/warehouses/9990abb5ee1aace1", null),
+		    Catalog = Source{[Name=Environment,Kind="Database"]}[Data],
+		    Gold_Schema = Catalog{[Name=Environment & "_gold",Kind="Schema"]}[Data]
+		in
+		    Gold_Schema
+	lineageTag: 61d22fc4-bf78-4f17-a69d-06e16cba294e
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

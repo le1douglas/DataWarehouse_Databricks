@@ -133,7 +133,7 @@ Both sign in as a third service principal, `analytics`, which reads gold only. I
    | Mechanism | OAuth 2.0, client credentials, with `analytics`' application ID and secret, scope `sql` |
 
    Then open `analytics/report.xlsx` and refresh it.
-4. **Power BI Desktop:** open `analytics/report.pbix`, put your host and HTTP path in its query `Gold`, and refresh. Sign in with **Client credentials**, `analytics`' application ID and secret.
+4. **Power BI Desktop:** open `analytics/report.pbip`, put your host and HTTP path in its query `Gold`, and refresh. Sign in with **Client credentials**, `analytics`' application ID and secret.
 
 In both reports, the Power Query parameter `Environment` picks `dev` or `prod`. The file keeps the value it was saved with: check it before you share one.
 

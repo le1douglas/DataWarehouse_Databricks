@@ -1,0 +1,32 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-NL
+	valueFilterBehavior: independent
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 1
+
+annotation PBI_QueryOrder = ["dim_absolute_positions","dim_devices","dim_plants_batches","dim_relative_positions","dim_rooms","fct_grosens_readings","fct_journal_entries","Environment","Gold"]
+
+annotation PBI_ProTooling = ["DevMode","MCP-PBIModeling"]
+
+ref table dim_absolute_positions
+ref table dim_devices
+ref table dim_plants_batches
+ref table DateTableTemplate_a11cd2b2-8115-4512-a9af-edbeb37530af
+ref table LocalDateTable_75677152-a249-415c-b5bb-b4b076120463
+ref table LocalDateTable_c46076c3-5138-4a51-b5d2-6e6e62ff878d
+ref table LocalDateTable_d0c54c91-a25a-4ee7-83ce-dca79bc824bb
+ref table dim_relative_positions
+ref table dim_rooms
+ref table fct_grosens_readings
+ref table LocalDateTable_43dde149-e781-49d6-b003-f36803b30e37
+ref table fct_journal_entries
+ref table LocalDateTable_c8f1c108-bdae-4602-bb0d-3c1cd7b05fa0
+ref table LocalDateTable_5683e10a-60af-4208-a58f-8c5984ff1555
+
+ref cultureInfo en-US
+

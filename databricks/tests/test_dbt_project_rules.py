@@ -236,7 +236,9 @@ def test_nothing_uses_current_date():
     assert not wrong
 
 
+# a power bi project is its .pbip file: the folders next to it are its parts
 def test_every_report_is_an_exposure(manifest):
-    reports = {path.relative_to(REPO).as_posix() for path in (REPO / "analytics").iterdir() if path.name[0] not in "~."}
+    files = [path for path in (REPO / "analytics").iterdir() if path.is_file() and path.name[0] not in "~."]
+    reports = {path.relative_to(REPO).as_posix() for path in files}
     exposed = {exposure["config"].get("meta", {}).get("file") for exposure in manifest["exposures"].values()}
     assert reports == exposed

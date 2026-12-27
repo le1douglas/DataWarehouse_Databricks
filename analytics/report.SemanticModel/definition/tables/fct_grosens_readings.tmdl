@@ -1,0 +1,103 @@
+table fct_grosens_readings
+	lineageTag: 2f1a693f-188f-44bd-911e-ab4c33609218
+
+	column row_id
+		dataType: string
+		lineageTag: 34b00c41-ad16-4eec-ac9d-391efb4f1d4f
+		summarizeBy: none
+		sourceColumn: row_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column local_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: a41e61ec-8873-45ed-ad51-08b803a8497d
+		summarizeBy: none
+		sourceColumn: local_date
+
+		variation Variation
+			isDefault
+			relationship: d803733d-664a-4b55-a682-f4add832f52f
+			defaultHierarchy: LocalDateTable_43dde149-e781-49d6-b003-f36803b30e37.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column reading_status
+		dataType: string
+		lineageTag: c05dd4c9-b57f-4872-8756-a58c7c2549f0
+		summarizeBy: none
+		sourceColumn: reading_status
+
+		annotation SummarizationSetBy = Automatic
+
+	column room
+		dataType: string
+		lineageTag: 2f0d63d6-ad68-4f84-8f09-edcad4836503
+		summarizeBy: none
+		sourceColumn: room
+
+		annotation SummarizationSetBy = Automatic
+
+	column room_side
+		dataType: string
+		lineageTag: 249c5fd5-9043-4250-af63-9640b887f2bf
+		summarizeBy: none
+		sourceColumn: room_side
+
+		annotation SummarizationSetBy = Automatic
+
+	column ec_min
+		dataType: double
+		lineageTag: c2869836-ff9e-48cf-8ce1-3985bb37dd4d
+		summarizeBy: sum
+		sourceColumn: ec_min
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ec_max
+		dataType: double
+		lineageTag: e0c4534d-31c2-49d7-9d08-83286e7b9e4f
+		summarizeBy: sum
+		sourceColumn: ec_max
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column wc_min
+		dataType: double
+		lineageTag: dca1432a-d996-410a-a757-75e906c9a511
+		summarizeBy: sum
+		sourceColumn: wc_min
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column wc_max
+		dataType: double
+		lineageTag: 1756451b-b99e-4dd8-bddd-99fd16e638b1
+		summarizeBy: sum
+		sourceColumn: wc_max
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition fct_grosens_readings = m
+		mode: import
+		source =
+				let
+				    dim_absolute_positions_Table = Gold{[Name="fct_grosens_readings",Kind="Table"]}[Data]
+				in
+				    dim_absolute_positions_Table
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

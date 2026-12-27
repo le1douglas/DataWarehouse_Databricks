@@ -1,0 +1,112 @@
+table dim_plants_batches
+	lineageTag: c6b911e4-ed8e-412a-8395-34f28600252e
+
+	column row_id
+		dataType: string
+		lineageTag: 9e5e26b7-64ac-40ef-aad6-0fbfbba05864
+		summarizeBy: none
+		sourceColumn: row_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column pp_number
+		dataType: string
+		lineageTag: 51edc909-cd21-4493-a59c-6d5b7a8b97ea
+		summarizeBy: none
+		sourceColumn: pp_number
+
+		annotation SummarizationSetBy = Automatic
+
+	column room
+		dataType: string
+		lineageTag: 17c1fca2-ff89-4410-87e1-60c20037a7d3
+		summarizeBy: none
+		sourceColumn: room
+
+		annotation SummarizationSetBy = Automatic
+
+	column room_time
+		dataType: string
+		lineageTag: b9b8579f-f0af-4a2f-b97c-2fb7163e4a55
+		summarizeBy: none
+		sourceColumn: room_time
+
+		annotation SummarizationSetBy = Automatic
+
+	column strain
+		dataType: string
+		lineageTag: e0859004-a564-4ea2-b011-572943c7cd49
+		summarizeBy: none
+		sourceColumn: strain
+
+		annotation SummarizationSetBy = Automatic
+
+	column date_veg_start
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 49eda279-a1be-41e1-97aa-69a96269c884
+		summarizeBy: none
+		sourceColumn: date_veg_start
+
+		variation Variation
+			isDefault
+			relationship: d12c7c66-5b56-459d-9edc-99007d5ef2c2
+			defaultHierarchy: LocalDateTable_75677152-a249-415c-b5bb-b4b076120463.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column date_flower_start
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 9c23facc-6c2d-4e1d-8554-dcd6186e19e4
+		summarizeBy: none
+		sourceColumn: date_flower_start
+
+		variation Variation
+			isDefault
+			relationship: 139f198c-9ade-4ead-ba42-c19756cc7dc5
+			defaultHierarchy: LocalDateTable_c46076c3-5138-4a51-b5d2-6e6e62ff878d.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column date_flower_end
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 0e283a07-7a29-4424-8727-7d9e30f35d0d
+		summarizeBy: none
+		sourceColumn: date_flower_end
+
+		variation Variation
+			isDefault
+			relationship: c34bdbc3-f156-4192-96f0-8d0a1419b938
+			defaultHierarchy: LocalDateTable_d0c54c91-a25a-4ee7-83ce-dca79bc824bb.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column plants_number
+		dataType: int64
+		formatString: 0
+		lineageTag: ea2a3080-9cfa-447d-8cf2-c49a5415b5ca
+		summarizeBy: sum
+		sourceColumn: plants_number
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_plants_batches = m
+		mode: import
+		source =
+				let
+				    dim_absolute_positions_Table = Gold{[Name="dim_plants_batches",Kind="Table"]}[Data]
+				in
+				    dim_absolute_positions_Table
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

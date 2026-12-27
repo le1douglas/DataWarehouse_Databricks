@@ -1,0 +1,40 @@
+table dim_devices
+	lineageTag: 1438a752-0568-4c7f-9b8e-231226770ba1
+
+	column device
+		dataType: string
+		lineageTag: 8c65c7b5-0648-47f6-8e85-be080357b45b
+		summarizeBy: none
+		sourceColumn: device
+
+		annotation SummarizationSetBy = Automatic
+
+	column manufacturer
+		dataType: string
+		lineageTag: 0d81a3a0-c31c-4a80-a0bd-72dde6f54d38
+		summarizeBy: none
+		sourceColumn: manufacturer
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_working
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 92c1bb61-b6a5-417b-a23f-47333035769a
+		summarizeBy: none
+		sourceColumn: is_working
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_devices = m
+		mode: import
+		source =
+				let
+				    dim_absolute_positions_Table = Gold{[Name="dim_devices",Kind="Table"]}[Data]
+				in
+				    dim_absolute_positions_Table
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

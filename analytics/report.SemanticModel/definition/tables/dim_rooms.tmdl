@@ -1,0 +1,57 @@
+table dim_rooms
+	lineageTag: a9eb3641-a435-4e1e-ac38-3ef2422aaf65
+
+	column room
+		dataType: string
+		lineageTag: ef761927-7feb-4edb-95a2-11108486176b
+		summarizeBy: none
+		sourceColumn: room
+
+		annotation SummarizationSetBy = Automatic
+
+	column room_time
+		dataType: string
+		lineageTag: 0f194391-7636-4b85-b835-ab9fded2ce8e
+		summarizeBy: none
+		sourceColumn: room_time
+
+		annotation SummarizationSetBy = Automatic
+
+	column floor_number
+		dataType: int64
+		formatString: 0
+		lineageTag: ee157615-a1db-4f4b-984c-7e2e0bddbb9c
+		summarizeBy: none
+		sourceColumn: floor_number
+
+		annotation SummarizationSetBy = Automatic
+
+	column assigned_stage
+		dataType: string
+		lineageTag: f328b663-ab2f-44a5-8c54-76f8e625284d
+		summarizeBy: none
+		sourceColumn: assigned_stage
+
+		annotation SummarizationSetBy = Automatic
+
+	column benches_total
+		dataType: int64
+		formatString: 0
+		lineageTag: 56c0dd71-724f-485a-8f19-6caa9cc1633e
+		summarizeBy: none
+		sourceColumn: benches_total
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_rooms = m
+		mode: import
+		source =
+				let
+				    dim_absolute_positions_Table = Gold{[Name="dim_rooms",Kind="Table"]}[Data]
+				in
+				    dim_absolute_positions_Table
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
