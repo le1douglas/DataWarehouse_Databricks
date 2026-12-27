@@ -2,7 +2,7 @@
 x-timezone: &timezone Europe/Amsterdam
 
 # dev's only: docker compose run and the dev container share the same containers and volumes
-name: dw-dev
+name: dw-databricks-dev
 
 services:
   webapps:
@@ -12,7 +12,7 @@ services:
       target: webapps-deps # without the code: the repo is mounted, so an edit applies without a rebuild
       # no provenance attestation: it differs on every build, so up would recreate an unchanged container
       provenance: false
-    image: webapps:${RELEASE:?set RELEASE in the env file}
+    image: dw-databricks-webapps:${RELEASE:?set RELEASE in the env file}
     pull_policy: never
     environment:
       TZ: *timezone
@@ -59,7 +59,7 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
       target: dev
-    image: dev:dev
+    image: dw-databricks-devcontainer:dev
     volumes:
       - ..:/usr/app
       - dbt-state:/dbt-state

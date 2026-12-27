@@ -2,7 +2,7 @@
 // open with "Dev Containers: Reopen in Container"
 {
   "name": "dev",
-  // relative to this file: the service and the project's name, dw-dev
+  // relative to this file: the service and the project's name, dw-databricks-dev
   "dockerComposeFile": ["../../docker/compose.yaml"],
   "service": "dev",
   // only this service: it depends on none

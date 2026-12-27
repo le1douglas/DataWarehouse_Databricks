@@ -258,7 +258,7 @@ Anything of an existing app the new one needs moves to `_shared/` first, as a st
 
 ### 3.3 Its tests on dev
 
-- the page and its edits, in Chrome on dev (`localhost:8080`, the `webapps` container, once it runs the new code), then on the Databricks App, once the bundle is deployed and the app is run again (`databricks/README.md`, step 6).
+- the page and its edits, in Chrome on dev (`localhost:8085`, the `webapps` container, once it runs the new code), then on the Databricks App, once the bundle is deployed and the app is run again (`databricks/README.md`, step 6).
 - a real Submit on dev: one stopped by the check, its failures shown on the cells and no run started, then the same draft corrected and `published`.
 - step 2.8's odd input, typed at the page: what the app refuses at the keystroke, and what it lets through to staging.
 
