@@ -20,6 +20,28 @@ create table if not exists webapps.drafts_metadata (
 grant usage on schema webapps to {webapps_principal};
 grant select, insert, update, delete on all tables in schema webapps to {webapps_principal};
 
+-- TODO delete once prod runs v2.6.0: its drafts' tables of v2.5.0, with their rows, made again below without day
+do $$
+declare
+    old_table regclass;
+begin
+    for old_table in
+        select attrelid::regclass
+        from pg_attribute
+        where
+            attname = 'day'
+            and attrelid in (
+                to_regclass('journal_entries.morning'),
+                to_regclass('journal_entries.afternoon'),
+                to_regclass('journal_entries.mother'),
+                to_regclass('grosens_readings.grosens')
+            )
+    loop
+        execute 'drop table ' || old_table;
+    end loop;
+end
+$$;
+
 -- record_index is the draft's key and never reaches bronze. then brnz_<dataset>'s columns in its order: a column
 -- added to bronze is added here too, by an alter table
 -- every column text, as in bronze: nothing in the warehouse relies on a type

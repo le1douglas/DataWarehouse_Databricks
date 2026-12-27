@@ -2,35 +2,27 @@
 
 Unfinished business. The user parks these deliberately: mention the relevant one when work gets near it, do not start it unprompted.
 
-## Before the next release
+## With the release v2.6.0
 
-Prod runs `v2.5.0`. Tables changed since then, and nothing in the code changes a table that exists (`create table if not exists`). The owner's, by hand:
+Prod starts again from empty (owner, 2026-12-27): its tables are `v2.5.0`'s, and nothing changes a table that exists (`create table if not exists`). Once prod runs `v2.6.0`, delete this section and the `do` block of `create_webapps_tables.sql`.
 
-- **Bronze and `ctl_loads`, before approving the deploy.** The deploy's column check (`.github/scripts/check_table_columns.py`) stops it until they match `create_tables.sql`. Either prod is emptied, or, in the SQL editor (`databricks/README.md`, A column added to a table, for the rights it takes):
-
-  ```sql
-  alter table prod.prod_bronze.brnz_journal_entries set tblproperties ('delta.columnMapping.mode' = 'name');
-  alter table prod.prod_bronze.brnz_journal_entries drop column if exists record_index;
-  alter table prod.prod_bronze.brnz_grosens_readings set tblproperties ('delta.columnMapping.mode' = 'name');
-  alter table prod.prod_bronze.brnz_grosens_readings drop column if exists record_index;
-  alter table prod.prod_control.ctl_loads set tblproperties ('delta.columnMapping.mode' = 'name');
-  alter table prod.prod_control.ctl_loads drop column if exists state_description;
-  ```
-
-- **The web apps' tables in Lakebase, before the first Submit.** Drop the column `day` from `journal_entries.morning`, `.afternoon`, `.mother` and `grosens_readings.grosens`. It is `not null` and the new code does not write it, so a new draft fails. No check catches this one.
-- **Leftovers to drop:** the views `ctl_failures__rows`, `ctl_failures__load` and `ctl_failures__ingest`, and Elementary's tables. dbt never drops the relation of a deleted model or data test.
-- **Bronze's `load_id` comments** still say a uuid: it is now the job's run id.
-- **Overlapping plants batches.** `non_overlapping_dates_in_load_and_silver` judges a load, never two rows already in silver. Check those loaded before it once; no row is good:
+- **Before approving the deploy, the owner's, in the SQL editor:** drop every table and view of prod. The schemas, the volumes and their grants stay. The deploy makes the tables again, and its column check (`.github/scripts/check_table_columns.py`) refuses it until then.
 
   ```sql
-  select a.room, a.pp_number, a.date_flower_start, a.date_flower_end, b.pp_number as other_pp_number
-  from prod.prod_silver.slvr_plants_batches as a
-  join prod.prod_silver.slvr_plants_batches as b
-      on a.room = b.room
-      and a.pp_number < b.pp_number
-      and a.date_flower_start <= b.date_flower_end
-      and b.date_flower_start <= a.date_flower_end;
+  begin
+      for relation as
+          select table_schema, table_name, if(table_type = 'VIEW', 'view', 'table') as kind
+          from prod.information_schema.tables
+          where startswith(table_schema, 'prod_')
+          order by kind desc, table_schema, table_name
+      do
+          execute immediate
+              'drop ' || relation.kind || ' if exists prod.`' || relation.table_schema || '`.`' || relation.table_name || '`';
+      end for;
+  end;
   ```
+
+- **The drafts' tables in Lakebase** are `setup_warehouse`'s, as only prod's service principal owns them: the `do` block drops those that still have the column `day`, with their rows.
 
 ## The owner's
 
