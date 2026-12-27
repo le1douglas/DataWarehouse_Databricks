@@ -2,33 +2,9 @@
 
 Unfinished business. The user parks these deliberately: mention the relevant one when work gets near it, do not start it unprompted.
 
-## With the release v2.6.0
-
-Prod starts again from empty (owner, 2026-12-27): its tables are `v2.5.0`'s, and nothing changes a table that exists (`create table if not exists`). Once prod runs `v2.6.0`, delete this section and the `do` block of `create_webapps_tables.sql`.
-
-- **Before approving the deploy, the owner's, in the SQL editor:** drop every table and view of prod. The schemas, the volumes and their grants stay. The deploy makes the tables again, and its column check (`.github/scripts/check_table_columns.py`) refuses it until then.
-
-  ```sql
-  begin
-      for relation as
-          select table_schema, table_name, if(table_type = 'VIEW', 'view', 'table') as kind
-          from prod.information_schema.tables
-          where startswith(table_schema, 'prod_')
-          order by kind desc, table_schema, table_name
-      do
-          execute immediate
-              'drop ' || relation.kind || ' if exists prod.`' || relation.table_schema || '`.`' || relation.table_name || '`';
-      end for;
-  end;
-  ```
-
-- **The drafts' tables in Lakebase** are `setup_warehouse`'s, as only prod's service principal owns them: the `do` block drops those that still have the column `day`, with their rows.
-
 ## The owner's
 
-- **The test with the real pen, in prod:** a morning, an afternoon and a mother walk (rooms 0.14 and 0.15), and the plants batches' file loaded. Until that file is loaded, prod's facts have no `pp_number`.
 - **Secrets expire:** `prod`'s (GitHub's environment `prod`), `analytics`' (`docker/.env`, the DSN, Power BI) and `dev`'s (`docker/.env`, GitHub's environment `dev`), each after two years at most, one from 2027-03-15. Databricks also deletes a secret unused for 90 days. Nothing warns of either.
-- **The reports in `analytics/` are public:** each commit publishes the rows of their last refresh.
 - **No backup strategy** for prod's catalog and its Lakebase project.
 
 ## To decide
@@ -43,7 +19,6 @@ Prod starts again from empty (owner, 2026-12-27): its tables are `v2.5.0`'s, and
 - **A connection blip refuses a good delivery:** `audit` has no retries, so any dbt error refuses the load. A possible fix: retries on `audit` only.
 - **Journal entries' row count is written by hand:** the `40` in `stg_journal_entries.yml` does not follow `seed_rooms.csv`, as GroSens' does. A change of the rooms fails every Submit until the yml follows.
 - **Absolute position tests are weak:** they check that each `absolute_position` exists, not that each one expected is there exactly once.
-- **`is_working`** in `ref_devices` is informational: a device marked false still passes the relationship test.
 - **Observability:** a failure names its row only when its test returns whole rows, so every data test is an Elementary `_with_context` test, `dbt_utils.accepted_range` or one of ours. A plain test, such as dbt's own, returns only the value, and its failure shows on the draft as a whole. Find a way to use any test as it ships.
 - **Undocumented behavior the project relies on, to check at an upgrade:** dbt v2's sign-in with a `client_secret` (`dbt debug --connection` first), dbt v2 in Databricks' dbt task, and the names of `read_files`' errors, by which `ingest` tells a bad file from a failed run.
 - **Locks move only by hand:** nothing proposes a newer version of a package, or of the base and uv images' digests, and the locks have no hashes.

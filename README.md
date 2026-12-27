@@ -130,7 +130,7 @@ The full setup is in [databricks/README.md](databricks/README.md).
 
 - [Glossary](docs/GLOSSARY.md): the domain's words.
 - [Coding standards](docs/CODING_STANDARDS.md) and [git standards](docs/GIT_STANDARDS.md).
-- [Adding a dataset](docs/datasets/ADDING_A_DATASET.md): from a first sample file to its first load in prod.
+- [Adding a dataset](docs/datasets/ADDING_A_DATASET.md): the engineer's guide, up to the first load in prod, and [the form](docs/datasets/ADDING_A_DATASET_FORM.md) the domain expert and the engineer fill in together.
 
 ## Licence
 

@@ -20,9 +20,3 @@ models:
               config:
                 meta:
                   description: manufacturer is missing
-      - name: is_working
-        data_tests:
-          - elementary.not_null_with_context:
-              config:
-                meta:
-                  description: is_working is missing

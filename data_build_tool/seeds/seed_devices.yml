@@ -4,4 +4,3 @@ seeds:
       column_types:
         device: string
         manufacturer: string
-        is_working: boolean

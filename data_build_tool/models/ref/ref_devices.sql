@@ -1,5 +1,4 @@
 select
     device,
-    manufacturer,
-    is_working
+    manufacturer
 from {{ ref("seed_devices") }}
