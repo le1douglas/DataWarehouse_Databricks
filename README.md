@@ -2,26 +2,10 @@
 
 **A data warehouse with a medallion architecture (bronze, silver, gold), a Kimball star schema in gold and the write-audit-publish pattern: every submission of data is written to bronze, audited by data tests, and published to silver and gold only if it passes them all.**
 
-It serves a commercial facility that grows plants in indoor rooms. Growers type their measurements into a web app, such as how much water the plants get and how much runs off, and read the results in Excel and Power BI.
-
-It is based on real production code, not on a tutorial or a sample dataset: the rooms, the instruments, the rules and the mistakes people make while typing come from actual work.
+This repo It is based on real production code. It serves a commercial facility that grows plants in indoor rooms. Growers type their measurements into a web app, such as how much water the plants get and how much runs off, and read the results in Excel and Power BI.
 
 Built with Databricks (Unity Catalog, Lakeflow Jobs, Lakebase, Apps), dbt, Python, NiceGUI, Docker, GitHub Actions, Excel and Power BI.
 
-<!-- TODO, replace the box with: ![A web app next to the Power BI report](docs/images/web_app_and_report.png) -->
-
-> 🖼️ **Image to come:** the web app a grower types in, next to the Power BI report it ends up in.
-
-## A real-world process, not just a warehouse
-
-The warehouse is one part of how people do their daily work: a grower measures, the app checks, the warehouse audits, and growers and managers decide on the result. These principles hold it together:
-
-- **Understand the work first.** Every dataset starts with [a form](docs/datasets/ADDING_A_DATASET_FORM.md) the engineer and the domain expert fill in together.
-- **Late is better than wrong.** One failed test refuses the whole submission, and the reports keep the last good version.
-- **Help people get it right.** The [web app](python/src) runs the warehouse's own tests and shows each problem on its cell, before anything is sent.
-- **Make the safe way the only way.** [CI](.github/workflows/ci.yml) checks every pull request into `main`, and only GitHub [deploys to production](.github/workflows/deploy.yml), after a manual approval.
-- **Give only the access needed.** Dev and prod have separate identities, and the reports read only gold.
-- **Write it down.** The [datasets](docs/datasets), the [vocabulary](docs/GLOSSARY.md) and the [standards](docs/CODING_STANDARDS.md) are documented next to the code, and change with it.
 
 ## Architecture overview
 
@@ -43,6 +27,16 @@ flowchart LR
     gold --> reports[Excel and Power BI]
     reports --> manager([Growers and managers])
 ```
+
+
+The warehouse is just one part of how people do their daily work: a grower measures, submits through the app, the warehouse audits and stores, and growers and managers decide on the result. These principles hold it together:
+
+- **Understand the work first.** Every dataset starts with [a form](docs/datasets/ADDING_A_DATASET_FORM.md) the engineer and the domain expert fill in together.
+- **Late is better than wrong.** One failed test refuses the whole submission, and the reports keep the last good version.
+- **Help people get it right.** The [web app](python/src) runs the warehouse's own tests and shows each problem on its cell, before anything is sent.
+- **Make the safe way the only way.** [CI](.github/workflows/ci.yml) checks every pull request into `main`, and only GitHub [deploys to production](.github/workflows/deploy.yml), after a manual approval.
+- **Give only the access needed.** Dev and prod have separate identities, and the reports read only gold.
+- **Write it down.** The [datasets](docs/datasets), the [vocabulary](docs/GLOSSARY.md) and the [standards](docs/CODING_STANDARDS.md) are documented next to the code, and change with it.
 
 ## Warehouse
 
