@@ -1,6 +1,6 @@
 # Setting up an environment in Databricks
 
-The manual setup of a new workspace, once per environment, `dev` and `prod`. How the code is laid out is in `docs/CODING_STANDARDS.md` (The Databricks jobs), and why it is done this way in `docs/DATABRICKS_DECISIONS.md`.
+The manual setup of a new workspace, once per environment, `dev` and `prod`. How the code is laid out is in `docs/CODING_STANDARDS.md` (The Databricks jobs).
 
 | Step | Who | `dev` | `prod` |
 |---|---|---|---|

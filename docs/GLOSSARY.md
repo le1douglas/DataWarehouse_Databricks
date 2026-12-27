@@ -7,7 +7,7 @@ A warehouse for sensor measurements taken in the growing rooms, built so that ba
 ### Measurements
 
 **Journal entry**:
-One measurement recorded in the Bluelab edenic app, with its volume, EC, pH and temperature.
+One measurement taken on a walk, with its volume, EC, pH and temperature.
 
 **Device**:
 The instrument that took a journal entry, such as `ONE-A1F0` for a Bluelab OnePen.
@@ -65,7 +65,7 @@ The stage in which plants grow leaves and stems before they flower.
 _Avoid_: Veg, except in column names
 
 **Flowering stage**:
-The stage after the vegetative stage, from the start of flowering until the plants batch is harvested. Only a room whose assigned stage is flowering can hold a plants batch. While a plants batch is flowering, no other batch is planned in its room with the same flowering dates.
+The stage after the vegetative stage, from the start of flowering until the plants batch is harvested. Only a room whose assigned stage is flowering can hold a plants batch. While a plants batch is flowering, no other batch is planned in its room: flowering dates that overlap or touch are refused.
 _Avoid_: Bloom
 
 **Local date**:
@@ -100,7 +100,7 @@ One kind of data received from a source, such as the journal entries. It is the 
 _Avoid_: Token
 
 **Bronze**:
-The store of all accepted raw data, exactly as received from the sources. It has meaning on its own.
+The store of every delivery, exactly as received from the sources, refused ones too.
 
 **Staging**:
 Bronze with its values converted to their types, and whatever a source needs mapped or fixed automatically. A value that cannot be converted is empty here, so a data test reports it.
@@ -110,13 +110,6 @@ The published result. It changes only when staging passes every data test, and u
 
 **Audit**:
 What failed in a load: which data tests, and on how many rows, in its run's task logs; why ingest refused a delivery in its `ingest` task's log. Nothing of it is stored. A web app's draft is checked before it is sent (Check), so its user never reads a load's audit.
-
-**Snapshot**:
-The record of every value the rows of one table have had, kept by the warehouse itself: one version per change, in the same shape as the table it records.
-_Avoid_: SCD, slowly changing dimension, history table
-
-**Version**:
-One state of a row in a snapshot, valid from the build that first saw it until the build that saw it change or disappear.
 
 ### Checking a file
 
@@ -137,7 +130,7 @@ One delivery of one dataset going into the warehouse, a file in its landing volu
 _Avoid_: Upload
 
 **Load metadata columns**:
-The columns bronze adds to every row of every dataset, which the source never sends: `row_id` (the row) and `load_id` (its load). They are filled when the load lands, and every bronze table declares them first. A row's place in what the source sent is not one of them: it is the source's to give, as a column of the dataset's own, and a file placed by hand has none. Nothing to do with OpenMetadata.
+The columns bronze adds to every row of every dataset, which the source never sends: `row_id` (the row) and `load_id` (its load). They are filled when the load lands, and every bronze table declares them first. A row's place in what the source sent is not one of them: it is the source's to give, as a column of the dataset's own, and a file placed by hand has none.
 _Avoid_: Generated columns, system columns (Postgres terms for something else), audit columns, load columns
 
 **Refused**:

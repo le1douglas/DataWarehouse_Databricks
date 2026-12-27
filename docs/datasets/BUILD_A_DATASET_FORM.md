@@ -112,7 +112,7 @@ Each range's ends, rounded to gold's precision, stay inside the range.
 
 ### Readers
 
-| who | how (Excel, Power BI, an app, OpenMetadata) | what they look at |
+| who | how (Excel, Power BI, an app) | what they look at |
 |---|---|---|
 | | | |
 
@@ -137,7 +137,7 @@ Each range's ends, rounded to gold's precision, stay inside the range.
 *Claude drafts, you agree.*
 
 - **The dataset**: `<dataset>` (bronze, staging, silver, gold, the job's `dataset` parameter, a web app's folder and url).
-- **The columns sent, so bronze's, in order** (a csv's header, or a draft's columns, `record_index` last, kept in bronze only):
+- **The columns sent, so bronze's, in order** (a csv's header, or a draft's columns but `record_index`, which never reaches bronze):
 - **Terms for `docs/GLOSSARY.md`**:
 
   | term | means | not |
