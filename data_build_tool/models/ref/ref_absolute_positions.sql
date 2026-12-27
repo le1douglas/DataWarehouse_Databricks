@@ -1,9 +1,5 @@
--- every place a journal entry can be measured: each room, bench and relative position
--- - generated, so a room added to seed_rooms gets its benches from benches_total
--- - the attributes stay in ref_rooms and ref_relative_positions
 with
 list_benches as (
-    -- one row per bench of each room
     select
         room,
         explode(sequence(1, benches_total)) as bench
@@ -11,7 +7,6 @@ list_benches as (
 ),
 
 combine_relative_positions as (
-    -- every bench at every relative position
     select
         list_benches.room,
         list_benches.bench,

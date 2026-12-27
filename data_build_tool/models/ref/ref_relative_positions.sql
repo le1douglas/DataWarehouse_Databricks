@@ -1,4 +1,3 @@
--- generated from seed_relative_position_values: a value added there makes its combinations here
 with
 list_values as (
     select
@@ -8,7 +7,6 @@ list_values as (
 ),
 
 combine_axes as (
-    -- every combination of one value per axis
     select
         depth.value as depth,
         horizontal.value as horizontal,

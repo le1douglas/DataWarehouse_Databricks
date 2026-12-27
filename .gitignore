@@ -504,3 +504,10 @@ $RECYCLE.BIN/
 
 # the local record of the Databricks AI tools install (Claude Code's databricks plugin, .claude/settings.json)
 /.databricks/
+
+# written by the diagrams' viewer next to workspace.dsl (docker/compose.yaml, structurizr)
+docs/diagrams/.structurizr/
+
+# a link to dbt's artifacts, for the altimate-code plugin (.devcontainer/dev/devcontainer.json). no trailing slash: with
+# one, git does not ignore a link
+/target

@@ -5,8 +5,7 @@ models:
       flattened so the attributes of the room and of the relative position are columns here. Published from
       ref_absolute_positions: change a room or its benches_total in seed_rooms.csv, a relative position value in
       seed_relative_position_values.csv, not here.
-    # publishes ref_absolute_positions: its data tests are there. its primary key is declared
-    # in the catalog for the readers, not enforced
+    # not enforced: the data tests are on ref_absolute_positions
     constraints:
       - type: primary_key
         name: dim_absolute_positions_pk
@@ -22,6 +21,7 @@ models:
         description: The room, as text so 1.30 keeps its zero.
       - name: floor_number
         data_type: int
+        description: The floor the room is on.
       - name: bench
         data_type: int
         description: The bench in the room, from 1 to the benches_total of the room.

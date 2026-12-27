@@ -1,18 +1,15 @@
-# documentation and the business key only: the columns, types and data tests are in stg_journal_entries.yml
 models:
   - name: slvr_journal_entries
     description: The published journal entries, one row per position per day, taken or skipped.
                 A load is added only when staging passes every data test, and replaces the rows with the same
                 local_date and absolute_position, a walk of the day done again included.
     config:
-      # the business key, declared only here. used by:
-      # - merge, to replace rows
-      # - the staging uniqueness tests
-      # - local_date and absolute_position: one reading per position per day, the source's day
-      #   - a second walk of the day replaces the first: the web app asks before it overwrites the day's file
-      #   - date_time is not in it: a walk done again has new times
+      # the business key, declared only here: merge and the staging uniqueness tests read it
+      # not date_time: a walk done again has new times
       unique_key: [local_date, absolute_position]
     columns:
+      - name: row_id
+        description: Uniquely identifies this row, across bronze, silver and gold.
       - name: date_time
         description: When the journal entry was measured, or its room skipped, with the offset and to the
                     microsecond as the csv sends it.
@@ -20,8 +17,8 @@ models:
         description: The day of date_time as the source wrote it, in the source's own zone, such as 2026-12-03 from
                     2026-12-03T23:30:00-05:00. Not always date_time's day in Europe/Amsterdam.
       - name: reading_status
-        description: measured; unreliable, the writer's judgment, such as a dry probe below the
-                    unreliable_reading_max_ml var, when ec, ph and temperature may be null; or skipped, when the room
+        description: measured; unreliable, the writer's judgment, such as a dry probe below
+                    300 ml, when ec, ph and temperature may be null; or skipped, when the room
                     was skipped on purpose and ml, ec, ph and temperature are null. Decided by the web app.
       - name: device
         description: The device that took the measurement.
@@ -30,7 +27,10 @@ models:
       - name: ml
         description: The amount of water.
       - name: ec
+        description: The electrical conductivity of the water.
       - name: ph
+        description: The ph of the water.
       - name: temperature
+        description: The temperature of the water.
       - name: remarks
         description: The user's own comment on this reading, such as no runoff, trimmed. Usually null.

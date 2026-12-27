@@ -1,0 +1,11 @@
+# secrets that must not be in git, looked for by the pre-commit hook and CI. a false one: gitleaks:allow in a comment on
+# its line
+[extend]
+useDefault = true
+
+# the default rules find it only next to a word such as secret=
+[[rules]]
+id = "databricks-oauth-secret"
+description = "A Databricks service principal's OAuth secret"
+regex = '''\bdose[0-9a-f]{32}\b'''
+keywords = ["dose"]

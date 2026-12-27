@@ -1,8 +1,3 @@
-{#
-    the columns of the model's yml, in order, without row_id
-    - the staging yml is the only place types are declared
-    - empty while dbt parses
-#}
 {% macro declared_columns() %}
     {% if not execute %} {{ return([]) }} {% endif %}
 
@@ -10,11 +5,8 @@
 {% endmacro %}
 
 {#
-    col cast to its data_type, or null when it cannot be
-    - try_cast: null for a value of the wrong shape, such as 12.5 as an int or 30 February, instead of an error
-    - a timestamp, an instant, must also be ISO and end in a zone that cannot be misread. without the check databricks
-      would take a time with no zone as the session's (utc), and fail an abbreviation (CST, IST), which can mean more
-      than one zone
+    a timestamp must be ISO with a zone that cannot be misread: databricks would take one without a zone as utc's,
+    and fail an abbreviation such as CST, which can mean more than one zone
 #}
 {% macro cast_or_null(col) %}
     {%- set name = adapter.quote(col.name) %}
@@ -28,11 +20,7 @@
     {%- endif %}
 {% endmacro %}
 
-{#
-    the final select of stg_<dataset>: row_id unchanged, every other column cast to its declared type
-    - n.a (the not_available var) becomes null before the cast, whatever the type, a string too: a value not taken
-    - a value that cannot be cast becomes null and fails not_null: every bad row is reported, not only the first
-#}
+{# a value that cannot be cast becomes null and fails not_null, so every bad row is reported, not only the first #}
 {% macro cast_select(cte) %}
 select
     row_id

@@ -1,5 +1,3 @@
-# every text file on LF line endings, in the repo and in every checkout, windows' too, whatever core.autocrlf says
-# - git decides what is text; the lines below override this one for their files
 # - git archive follows it, so the code in the images built from a tag is LF too
 * text=auto eol=lf
 

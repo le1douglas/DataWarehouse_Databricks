@@ -2,7 +2,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from empty_webapps_tables import connect, empty_tables
+from reset_database.empty_webapps_tables.empty_webapps_tables import connect_to_dev, empty_tables
 
 
 def _make_connection(tables: list[str]) -> MagicMock:
@@ -32,5 +32,5 @@ def test_without_a_table_nothing_is_truncated():
 def test_any_other_branch_is_refused_before_a_call(database_branch):
     client = MagicMock()
     with pytest.raises(ValueError, match="only dev is reset"):
-        connect(client, database_branch)
+        connect_to_dev(client, database_branch)
     assert client.mock_calls == []

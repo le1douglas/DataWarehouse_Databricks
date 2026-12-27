@@ -1,0 +1,2 @@
+insert into identifier(:schema_prefix || '_control.ctl_loads') (load_id, dataset, state, recorded_at, uri, content_hash)
+values (:load_id, :dataset, :state, current_timestamp(), :uri, :content_hash)

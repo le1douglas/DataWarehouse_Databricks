@@ -1,15 +1,8 @@
-"""The walk complete dialog of the walk page: over the page once the last entry of the walk is confirmed or skipped."""
-
 from nicegui import ui
 
 
 class WalkCompleteDialog(ui.dialog):
-    """All measurements are taken, and Review and submit, the only way on: to the review page of the walk.
-
-    - persistent: Escape and a click outside do not close it
-    - Enter goes to Review and submit, as the focus starts on it
-    - opened by the page
-    """
+    """Persistent: Review and submit is the only way on. Enter goes to it, as the focus starts on it."""
 
     def __init__(self, review_url: str) -> None:
         super().__init__()

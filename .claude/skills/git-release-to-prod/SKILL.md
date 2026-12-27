@@ -63,6 +63,19 @@ One rule of the skill's own, whatever the guide says: never make, move or push a
 
 Where the section's comments say that a command starts a deploy that waits for the maintainer's approval (today, pushing the tag starts prod's), do not approve it, and do not deploy from the dev container. Hand it over as above, right after that command, with the clicks the comment gives, or the doc it points to. Ask the user to say how it ended, and with which step's log if it failed, and pass on what that doc says to do after a failure.
 
+Give the deploy run's GitHub link in that message, as the first of its steps, so the user opens the run in one click. It is not a command of the guide: a read-only look, run right after the command that started the deploy, waiting until GitHub lists a run of the tag (the workflow the comment names, today `deploy.yml`; `$V` the version):
+
+```sh
+for i in $(seq 12); do
+  url=$(gh run list --workflow deploy.yml --event push --branch "$V" --limit 1 --json url -q '.[0].url')
+  [ -n "$url" ] && break
+  sleep 5
+done
+echo "${url:-no run listed yet}"
+```
+
+If it prints `no run listed yet`, give the repository's Actions page instead, `https://github.com/<owner>/<repo>/actions/workflows/deploy.yml`, with the owner and repository from `gh repo view --json nameWithOwner -q .nameWithOwner`.
+
 If the section has commands after it that do not depend on the deploy, say so in the same message: the user can answer *go on* to run them while it runs, or wait for it first.
 
 Finish with a short summary of what changed: branches, commits, tags, and what was pushed.

@@ -22,11 +22,11 @@ Open:
 
 ## The file
 
-- **Samples**: none from a source: the web app writes the rows. The test files of 2026-12-09 were in the old user files folder (`test_*.csv`, never in git), described in the log; a new test file goes into `dev`'s landing volume, `/Volumes/dev/dev_landing/grosens_readings/`.
+- **Samples**: none from a source: the web app writes the rows. The test files of 2026-12-09 were in the old user files folder (`test_*.csv`, never in git), described in the log; a test load is a walk submitted on `dev`. A file in `dev`'s landing volume, `/Volumes/dev/dev_landing/grosens_readings/`, loads too, if it sends bronze's columns, `record_index` included.
 - **Who writes it**: a program of ours, the grosens_readings web app. A person reads the values off GroSens and types them in, the same kind of user as the drip and drain web app's. Anything off is an upstream fault, refused.
-- **Format**: a walk's table in the web apps' database, every column text (a csv with a header row, `,`, UTF-8, `"` as quote, until 2026-12-21).
+- **Format**: a draft's table in the web apps' database, every column text (a csv with a header row, `,`, UTF-8, `"` as quote, until 2026-12-21).
 - **How it arrives**: the day's draft is the table `grosens_readings.grosens` in the web apps' database; Submit starts the load, which reads it (`source=lakebase`, `source_name=grosens`).
-- **How often and how big**: one file a day, sent again whole when changed; 40 rows. A day can have every room, some, or none; a day skipped has no file.
+- **How often and how big**: one draft a day, sent again whole when changed; 40 rows. A day can have every room, some, or none; a day skipped has no file.
 
 ## The content
 
@@ -38,7 +38,7 @@ One row is a flowering room side. Only `fct_journal_entries__daily` pivots the s
 
 | layer | one row per | |
 |---|---|---|
-| the walk's table, bronze | room side, per submission | append only: a day sent twice is there twice |
+| the draft's table, bronze | room side, per submission | append only: a day sent twice is there twice |
 | staging | room side, of one load | `local_date` derived, values cast |
 | silver | room side, local date | the day's latest submission |
 | gold, `fct_grosens_readings` | room side, local date | every row, skipped included, rounded |
@@ -89,8 +89,8 @@ Together, rules 1, 2 and 4 mean every flowering room side once.
 
 | # | the rule, in words | data test | message, as the sender reads it | a bad value that breaks it |
 |---|---|---|---|---|
-| 1 | 2 rows per flowering room of `ref_rooms`, one per side (40 today: 20 rooms × 2). Read from the seed, so a change of the flowering rooms needs nothing here | `dbt_expectations.expect_table_row_count_to_equal_other_table` against `ref_rooms` where `assigned_stage = 'flowering'`, `factor: 2` | the file must have 2 rows per flowering room (seed_rooms), one per room side | the header only; 39 rows |
-| 2 | one row per local date, room and room side in the file | `unique_business_key_in_load_and_silver` | another GroSens reading in this file has the same local_date, room and room_side | one room side twice |
+| 1 | 2 rows per flowering room of `ref_rooms`, one per side (40 today: 20 rooms × 2). Read from the seed, so a change of the flowering rooms needs nothing here | `dbt_expectations.expect_table_row_count_to_equal_other_table` against `ref_rooms` where `assigned_stage = 'flowering'`, `factor: 2` | there must be 2 GroSens readings per flowering room (seed_rooms), one per room side | the header only; 39 rows |
+| 2 | one row per local date, room and room side in the file | `unique_business_key_in_load_and_silver` | another GroSens reading has the same local_date, room and room_side | one room side twice |
 | 3 | a row already in silver is replaced, with a warning | `warn_overwritten_rows` | (its own) | the same day sent again: `published`, with warnings |
 | 4 | the room a flowering room | `not_null_with_context`, `relationships_where_with_context` on `ref_rooms` with `assigned_stage = 'flowering'` | room is missing; room is not a flowering room in seed_rooms | `0.14`, a mother room |
 | 5 | the room side `left` or `right` | `not_null_with_context`, `expression_is_true_with_context` | room_side is missing; room_side is not left or right | `middle` |
@@ -122,7 +122,7 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 ### One page, `/grosens_readings`
 
 - The status bar: Back to the home page at its left, `GroSens readings` and the day in its center, Submit at its right.
-- A grid (AG Grid, as the review grid of journal entries): every column of the walk, in its order, the values as the table holds them, the headers as the columns' names, the columns sharing the width. Only `ec_min`, `ec_max`, `wc_min` and `wc_max` editable; the others greyed out. The flowering rooms in the order of `seed_rooms.csv` (the morning rooms, then the afternoon ones), each `left` then `right`.
+- A grid (AG Grid, as the review grid of journal entries): every column of the draft, in its order, the values as the table holds them, the headers as the columns' names, the columns sharing the width. Only `ec_min`, `ec_max`, `wc_min` and `wc_max` editable; the others greyed out. The flowering rooms in the order of `seed_rooms.csv` (the morning rooms, then the afternoon ones), each `left` then `right`.
 
   ```
   reading_status  date_time                  room  room_side  ec_min  ec_max  wc_min  wc_max
@@ -133,32 +133,31 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
   ```
 
 - Each cell edited in place, written at once. Nothing checked: staging judges.
-- The rooms: every flowering room of `ref_rooms`, in the order they are walked (its `record_index`), read from the warehouse the first time a draft is made new in a server's process (`_shared/core/warehouse/rooms.py`). Staging's row count reads the same rooms, so nothing is kept by hand.
+- The rooms: every flowering room of `ref_rooms`, in the order they are walked (its `record_index`), read from the warehouse the first time a draft is made new in a server's process (`_shared/core/warehouse/rooms/rooms.py`). Staging's row count reads the same rooms, so nothing is kept by hand.
 
 ### The day's draft
 
-- The table `grosens_readings.grosens` in the web apps' database, one row per room side, the shared `Draft` (`_shared/core/draft.py`): `day`, the day it was started, `record_index`, then bronze's columns. It outlives a refresh and a restart. One tab at a time (`docs/CODING_STANDARDS.md`, One tab per draft).
-- Made new with 2 rows per flowering room, `in_progress`, their values empty: when it has no rows, and as the page opens on a later day, once a load of it has ended since its day. Never submitted, such as left past midnight: kept, and its next Submit is that day's.
-- Submit leaves the rows as they were sent: after a load, published or refused, the grid shows them, with what is typed since.
+- The table `grosens_readings.grosens` in the web apps' database, one row per room side, the shared `Draft` (`_shared/core/draft.py`): `record_index`, then bronze's columns. It outlives a refresh and a restart. One tab at a time (`docs/CODING_STANDARDS.md`, One tab per draft).
+- Made new with 2 rows per flowering room, `in_progress`, their values empty: when it has no rows, and as the page opens, once its last Submit was before today. Never submitted, such as left past midnight: kept, and its next Submit is that day's.
+- Submit leaves the rows as they were sent: after Submit the grid shows them, with what is typed since.
 - A line of the grid is a row, its grid row id its `record_index`, which the grid does not show.
 
 ### Submit
 
 - Takes the moment once: every row's `date_time`.
-- Asks Databricks for the draft's latest run: one that has not ended is followed, nothing started.
-- Asks, every time, whether to overwrite what was already submitted for the day: Cancel, Don't overwrite, Overwrite.
 - Makes the draft ready (`prepare_for_submit(moment)`): every row `measured` or `skipped` from its values, `date_time` the moment on every row, every value left empty `n.a`, all rows written in one transaction.
+- Checks the draft with `stg_grosens_readings`' own tests (`_shared/core/warehouse/draft_check/draft_check.py`), seconds: a failure shows on its row and cells, or above the grid for the draft as a whole, and nothing is sent. Not checked, such as Databricks not reached: nothing is sent, try again later.
+- Asks whether to overwrite only when a room side of the day is in silver already (`warn_overwritten_rows`), with how many and which days: Cancel, Don't overwrite (nothing sent), Overwrite.
 - Starts the job `load_dataset` with `{dataset: grosens_readings, source: lakebase, source_name: grosens, allow_overwrite}`. A failed start keeps the rows as they were made ready, and says why.
-- What Submit does is the shared `SubmitFlow` (`_shared/ui/submit_flow.py`), the same for every web app. The load in the load dialog, read from Databricks by the page every second until it ends. A page that opens reads the latest load of the draft since its day: running, it follows it; refused, its failures shown again.
-- Published: the dialog says so, with the rows replaced, and Done closes it.
-- Refused: the load's failures of the whole submission above the grid, its failures of rows on the grid's cells, each row found by its `record_index`. Fixed in place, then submitted again.
+- What Submit does is the shared `SubmitFlow` (`_shared/ui/submit/submit_flow.py`), the same for every web app. Once the load has started, the dialog says Submitted, and Done closes it: the page never reads the load.
+- Not published, after a check that passed: rare, a bug. The user is not told; the engineer sees it in `load_dataset`'s runs and reads their logs.
 
 ### Code
 
 - `grosens_readings/core/`: the day's draft, `grosens_readings_draft.py` (`DATASET`, the keys, the rules of Submit), its row class, `grosens_reading.py`; its submission is the shared `submission.py`. No UI, so tested without a browser.
-- `grosens_readings/pages/home/`: the page, `home_page.py`, the shared submit page (`_shared/ui/submit_page.py`) with what a cell takes, `read_cell_input`: a number, its `,` made `.` (`core/decimal_input.py`).
-- Shared with journal entries: in `_shared/core/`, `draft.py` and `database/walk_rows.py` (the walk's table), in `_shared/core/warehouse/`, `submission.py` and `load_dataset.py` (the calls to Databricks, through `databricks_api.py`), and in `_shared/ui/` the submit flow with its load dialog and report box, and the failure tooltip.
-- The walk's columns are `GrosensReading`'s fields, in bronze's order (`Draft.get_columns`), its table's in `create_webapps_tables.sql`: columns that drift from bronze are refused by the load, at ingest.
+- `grosens_readings/pages/home/`: the page, `home_page.py`, the shared submit page (`_shared/ui/submit/submit_page.py`) with what a cell takes, `read_cell_input`: a number, its `,` made `.` (`core/decimal_input.py`).
+- Shared with journal entries: in `_shared/core/`, `draft.py` and `lakebase/draft_rows.py` (the draft's table), and `submission.py` (the load started, through `databricks_api.py`), and in `_shared/ui/` the submit flow with its submit dialog and report box, and the failure tooltip.
+- The draft's columns are `GrosensReading`'s fields, in bronze's order (`Draft.get_columns`), its table's in `create_webapps_tables.sql`: columns that drift from bronze are refused by the load, at ingest.
 
 ## The output
 
@@ -187,7 +186,7 @@ The person at the web app fixes a refused file, as for journal entries: the fail
 ## Names
 
 - **The dataset**: `grosens_readings`, the dataset's and the web app's (folder, url `/grosens_readings`).
-- **The csv header, so bronze's columns, in order**: `reading_status, date_time, room, room_side, ec_min, ec_max, wc_min, wc_max`, all `TEXT`. `reading_status` since 2026-12-10, not built yet.
+- **The draft's columns, so bronze's, in order**: `reading_status, date_time, room, room_side, ec_min, ec_max, wc_min, wc_max`, all `STRING`. `reading_status` since 2026-12-10. `record_index` was bronze's from 2026-12-19 to 2026-12-23: now the draft's table's key only, read by the check.
 - **Terms for `docs/GLOSSARY.md`**, in its section GroSens readings:
 
   | term | means | not |

@@ -1,0 +1,78 @@
+# the guard does not see a load started after it, nor setup_warehouse: run one at a time
+targets:
+  dev:
+    resources:
+      jobs:
+        reset_database:
+          name: reset_database
+          max_concurrent_runs: 1
+          queue:
+            enabled: true
+          # a person waits for the result
+          performance_target: PERFORMANCE_OPTIMIZED
+
+          environments:
+            - environment_key: python
+              spec:
+                environment_version: "6"
+                dependencies:
+                  - databricks-sdk==${var.databricks_sdk_version}
+                  - psycopg[binary]==${var.psycopg_version}
+
+          tasks:
+            - task_key: refuse_during_load
+              environment_key: python
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../src/run_task.py
+                parameters:
+                  - _shared.refuse_during_load.refuse_during_load
+                  - --load-job-id
+                  - ${resources.jobs.load_dataset.id}
+
+            # before the drops: a failure here leaves the tables as they were
+            - task_key: delete_landing_files
+              depends_on:
+                - task_key: refuse_during_load
+              environment_key: python
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../src/run_task.py
+                parameters:
+                  - reset_database.delete_landing_files.delete_landing_files
+                  - --schema-prefix
+                  - ${var.schema_prefix}
+
+            # an open page then starts its draft again
+            - task_key: empty_webapps_tables
+              depends_on:
+                - task_key: delete_landing_files
+              environment_key: python
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../src/run_task.py
+                parameters:
+                  - reset_database.empty_webapps_tables.empty_webapps_tables
+                  - --database-branch
+                  - ${resources.postgres_projects.webapps_database.name}/branches/main
+
+            - task_key: drop_relations
+              depends_on:
+                - task_key: empty_webapps_tables
+              max_retries: 0
+              sql_task:
+                warehouse_id: ${var.warehouse_id}
+                file:
+                  path: ../src/reset_database/drop_relations/drop_relations.sql
+                parameters:
+                  schema_prefix: ${var.schema_prefix}
+
+            - task_key: run_setup_warehouse
+              depends_on:
+                - task_key: drop_relations
+              max_retries: 0
+              run_job_task:
+                job_id: ${resources.jobs.setup_warehouse.id}

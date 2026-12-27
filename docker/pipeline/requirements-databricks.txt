@@ -127,8 +127,6 @@ six==1.17.0
     #   -c docker/pipeline/constraints-databricks.txt
     #   databricks-connect
     #   python-dateutil
-sqlglot==30.41.0
-    # via -r docker/pipeline/requirements-databricks.in
 typing-extensions==4.15.0
     # via
     #   -c docker/pipeline/constraints-databricks.txt

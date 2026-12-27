@@ -1,77 +1,53 @@
-# the load of one delivery of one dataset: a file put in the dataset's landing volume by a person, or a walk of a web
-# app, its table in the web apps' database, by its Submit
-# - ingest writes the delivery to bronze, dbt audits the load, and only an accepted load is published to silver and gold
-# - each step's outcome is a state in ctl_loads, written by a task of its own: every run ends its load
-# - a bundle deploy while a load runs is safe: the run keeps the code it started with (sync_mode in databricks.yml)
-# - started with the dataset, the source and the name of what to read there, and whether it may replace silver's rows:
-#     databricks bundle run -t dev load_dataset --params \
-#     dataset=plants_batches,source=file,source_name=<file>,allow_overwrite=false
 resources:
   jobs:
     load_dataset:
       name: load_dataset
-      # one load at a time, of any dataset: a second run waits for the first
       max_concurrent_runs: 1
       queue:
         enabled: true
       # a person waits for the result
       performance_target: PERFORMANCE_OPTIMIZED
-      # no list of allowed values: ingest refuses a dataset without a bronze table, the empty default too
       parameters:
         - name: dataset
           default: ""
-        # where the delivery comes from, and which one: ingest refuses any other source
-        # - file: source_name is a file's bare name in the dataset's landing volume
-        # - lakebase: source_name is a walk's name, its table in the web apps' database (the catalog webapps_<catalog>)
+        # source: file (source_name a file of the dataset's landing volume) or lakebase (source_name a draft's table)
         - name: source
           default: ""
         - name: source_name
           default: ""
-        # whether the load may replace rows silver has, by their business key: true or false
-        # - false: a row already in silver refuses the load (warn_overwritten_rows), and the same content sent again is
-        #   refused at ingest. true: the rows replaced, listed as a warning, and the same content loaded again
-        # - false by default: a file put in the volume by hand replaces nothing unless asked
+        # allow_overwrite: true lets the load replace silver's rows, and send content loaded before
         - name: allow_overwrite
           default: "false"
 
       environments:
         - environment_key: python
           spec:
+            # no dependencies: they would be installed at each run
             environment_version: "6"
-            # the version in docker/pipeline/requirements-databricks.txt, the dev container's: they move together.
-            # spark is the environment's own
-            dependencies:
-              - databricks-sdk==0.178.0
-        # the report's: sqlglot, for the lineage, at the version in docker/pipeline/requirements-databricks.txt
-        - environment_key: report
-          spec:
-            environment_version: "6"
-            dependencies:
-              - sqlglot==30.41.0
-        # dbt v2 in databricks' dbt task, in place of its default, dbt-databricks
-        # - the version in docker/pipeline/requirements-dbt.in, the dev container's: they move together
         - environment_key: dbt
           spec:
             environment_version: "6"
             dependencies:
-              - dbt==2.0.20
+              - dbt==${var.dbt_version}
 
       tasks:
-        # the delivery to bronze, landed or refused_at_ingest. its load_id is a task value, set before anything can fail
-        # - never retried, by serverless on its own neither: a second try could write the rows twice
+        # never retried or repaired: a second try could write the rows twice. send the delivery again, as a new run
         - task_key: ingest
           environment_key: python
           max_retries: 0
           disable_auto_optimization: true
           spark_python_task:
-            python_file: ../src/load_dataset/ingest/ingest.py
+            python_file: ../src/run_task.py
             parameters:
+              - load_dataset.ingest.ingest
               - --schema-prefix
               - ${var.schema_prefix}
               - --dataset
               - "{{job.parameters.dataset}}"
               - --webapps-catalog
               - webapps_${var.catalog}
+              - --load-id
+              - "{{job.run_id}}"
               - --source
               - "{{job.parameters.source}}"
               - --source-name
@@ -79,12 +55,6 @@ resources:
               - --allow-overwrite
               - "{{job.parameters.allow_overwrite}}"
 
-        # the staging view of the load and every data test of it: any failure refuses the whole load
-        # - the load_id as a var: staging selects that load only (macros/is_selected_load.sql). the view keeps it until
-        #   the next audit, and publish reads the load from there
-        # - the dataset and the source are known ones, allow_overwrite true or false: ingest refused any other
-        # - allow_overwrite as a var: warn_overwritten_rows' severity, a warning or a refusal
-        # - no retry: a failed load is sent again, as a new one
         - task_key: audit
           depends_on:
             - task_key: ingest
@@ -95,53 +65,18 @@ resources:
             project_directory: ../../data_build_tool
             warehouse_id: ${var.warehouse_id}
             catalog: ${var.catalog}
-            # the start of every schema's name, the environment's, as the catalog is
+            # dbt's schemas get the environment's prefix: dev_bronze, prod_bronze
             schema: ${var.catalog}
             commands:
               - dbt deps
               - >-
                 dbt build --select stg_{{job.parameters.dataset}}
-                --vars '{"load_id": "{{tasks.ingest.values.load_id}}",
-                "allow_overwrite": "{{job.parameters.allow_overwrite}}"}'
+                --vars '{"load_id": "{{job.run_id}}", "allow_overwrite": "{{job.parameters.allow_overwrite}}"}'
 
-        # a state write is only sql, retried: a blip delays it, it does not leave the load open
-        - task_key: record_accepted
-          depends_on:
-            - task_key: audit
-          max_retries: 3
-          min_retry_interval_millis: 30000
-          sql_task:
-            warehouse_id: ${var.warehouse_id}
-            file:
-              path: ../src/load_dataset/record_state/record_state.sql
-            parameters:
-              schema_prefix: ${var.schema_prefix}
-              load_id: "{{tasks.ingest.values.load_id}}"
-              state: accepted
-
-        # audit failed, or accepted could not be written
-        # - ingest failed too: it counts as failed upstream, and there is no landed load to end
-        - task_key: record_refused
-          depends_on:
-            - task_key: audit
-            - task_key: record_accepted
-          run_if: AT_LEAST_ONE_FAILED
-          max_retries: 3
-          min_retry_interval_millis: 30000
-          sql_task:
-            warehouse_id: ${var.warehouse_id}
-            file:
-              path: ../src/load_dataset/record_state/record_state.sql
-            parameters:
-              schema_prefix: ${var.schema_prefix}
-              load_id: "{{tasks.ingest.values.load_id}}"
-              state: refused
-
-        # silver takes the accepted load from the staging view, then gold is built on it
-        # - a failure fails the load: silver may hold it already, so a person looks before the delivery is sent again
+        # a failure may leave the load in silver already: a person looks before it is sent again
         - task_key: publish
           depends_on:
-            - task_key: record_accepted
+            - task_key: audit
           environment_key: dbt
           max_retries: 0
           disable_auto_optimization: true
@@ -150,54 +85,22 @@ resources:
             commands:
               - dbt deps
               - >-
-                dbt build --select slvr_{{job.parameters.dataset}}+
-                --vars '{"load_id": "{{tasks.ingest.values.load_id}}"}'
+                dbt build --select slvr_{{job.parameters.dataset}}+ --vars '{"load_id": "{{job.run_id}}"}'
 
-        - task_key: record_published
+        # retried: a load it cannot end stays landed, for a person to end
+        - task_key: record_outcome
           depends_on:
+            - task_key: audit
             - task_key: publish
-          max_retries: 3
-          min_retry_interval_millis: 30000
-          sql_task:
-            warehouse_id: ${var.warehouse_id}
-            file:
-              path: ../src/load_dataset/record_state/record_state.sql
-            parameters:
-              schema_prefix: ${var.schema_prefix}
-              load_id: "{{tasks.ingest.values.load_id}}"
-              state: published
-
-        # publish failed. a load never accepted gets no failed row: record_refused ended it
-        - task_key: record_failed
-          depends_on:
-            - task_key: publish
-          run_if: AT_LEAST_ONE_FAILED
-          max_retries: 3
-          min_retry_interval_millis: 30000
-          sql_task:
-            warehouse_id: ${var.warehouse_id}
-            file:
-              path: ../src/load_dataset/record_state/record_state.sql
-            parameters:
-              schema_prefix: ${var.schema_prefix}
-              load_id: "{{tasks.ingest.values.load_id}}"
-              state: failed
-
-        # what the load sends back to the webapp that sent its walk: its state and its failures, as the notebook's exit
-        # value, read through jobs/runs/get-output with this task's run id
-        # - after every task that ends the load, whatever their outcome, so it reads the state the run ended with
-        # - it succeeds whatever the load's outcome: the report's state says it, not the run's result
-        - task_key: report_failures
-          depends_on:
-            - task_key: record_published
-            - task_key: record_refused
-            - task_key: record_failed
           run_if: ALL_DONE
-          environment_key: report
           max_retries: 3
           min_retry_interval_millis: 30000
-          notebook_task:
-            notebook_path: ../src/load_dataset/report_failures/report_failures.py
-            base_parameters:
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/load_dataset/record_outcome/record_outcome.sql
+            parameters:
               schema_prefix: ${var.schema_prefix}
-              load_id: "{{tasks.ingest.values.load_id}}"
+              load_id: "{{job.run_id}}"
+              audit_state: "{{tasks.audit.result_state}}"
+              publish_state: "{{tasks.publish.result_state}}"

@@ -1,0 +1,10 @@
+seeds:
+  - name: seed_rooms
+    config:
+      column_types:
+        room: string
+        room_time: string
+        floor_number: int
+        assigned_stage: string
+        benches_total: int
+        record_index: int

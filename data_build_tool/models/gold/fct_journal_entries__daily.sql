@@ -1,27 +1,14 @@
--- the growers' daily sheet: one row per flowering room per day, from the first day of any dataset to the end of the
--- current week
--- - a day without readings is a row too, so a missing reading shows
--- - four positions per room: left and right, up is the drip of one plant, down the drain of 3
--- - bench and depth never change, so they are left out
--- - silver holds one reading per position per local day (its key), so max() takes the only one
---   - not any_value(): on databricks it keeps nulls, and every other position's row is null in the pivot's case
--- - each cte returns room, local_date and only its own columns; final joins them onto the spine
--- - pivoted with dbt_utils.pivot: journal entries drip and drain first, then side; grosens readings by side
+-- a day without readings is a row too, so a missing reading shows
+-- max(), not any_value(): on databricks it keeps nulls, and the pivot's case makes every other position's row null
 with
-
-
--- IMPORTS
-
 
 journal_entries as (
     select * from {{ ref("fct_journal_entries") }}
 ),
 
-
 grosens_readings as (
     select * from {{ ref("fct_grosens_readings") }}
 ),
-
 
 dim_absolute_positions as (
     select * from {{ ref("dim_absolute_positions") }}
@@ -37,14 +24,7 @@ dim_rooms as (
         assigned_stage = 'flowering'
 ),
 
-
-
-
-
-
--- SPINE
-
--- the days of every dataset the sheet shows, so a day of grosens readings alone has its row too
+-- grosens readings too: a day with only those has its row
 union_local_dates as (
     {{ dbt_utils.union_relations(
         relations=[ref("fct_journal_entries"), ref("fct_grosens_readings")],
@@ -56,18 +36,15 @@ union_local_dates as (
 find_date_ranges as (
     select
         min(union_local_dates.local_date) as first_date,
-        -- today or the last date of any dataset, whichever is later
-        -- - today in the timezone var: no reading tells the day at the source. the session's own day is utc's
+        -- today in the timezone var: the session's day is utc's
         greatest(
             max(union_local_dates.local_date),
-            cast(convert_timezone('{{ var("timezone") }}', current_timestamp()) as date)
+            convert_timezone('{{ var("timezone") }}', current_timestamp())::date
         ) as latest_date
     from union_local_dates
 ),
 
--- to the sunday of the latest date's iso week, so the rest of the week shows as empty rows, ready to fill
--- - from the iso day of the week (monday 1, sunday 7), on the date itself: date_trunc gives a timestamp, whose day
---   is utc's
+-- from the date itself: date_trunc gives a timestamp, whose day is utc's
 extend_to_sunday as (
     select
         find_date_ranges.first_date,
@@ -88,15 +65,6 @@ spine_date_room as (
         as days (local_date)
 ),
 
-
-
-
-
-
--- PREPARE journal_entries
-
-
--- maps up and down to drip and drain, more business useful terms
 assign_position as (
     select
         journal_entries.row_id,
@@ -111,24 +79,11 @@ assign_position as (
     left join dim_absolute_positions using (absolute_position)
 ),
 
-
-
-
-
-
-
--- PIVOT
-
-
 {% set horizontals = ["left", "right"] %}
 {% set verticals = ["drip", "drain"] %}
--- the measures of a journal entry, pivoted
 {% set measures = ["ph", "ec", "ml", "remarks", "reading_status"] %}
--- the values of a grosens reading, pivoted
 {% set grosens_values = ["ec_min", "ec_max", "wc_min", "wc_max"] %}
 
-
--- every side, drip and drain of each room on each day, so a day without readings gets its defaults too
 spine_date_room_position as (
     select
         spine_date_room.room,
@@ -140,9 +95,6 @@ spine_date_room_position as (
     cross join explode(array('{{ verticals | join("', '") }}')) as verticals (vertical)
 ),
 
-
--- the reading of each side, drip and drain, and its default when there is none
--- - reading_status missing: no reading. the other measures stay null
 assign_readings as (
     select
         spine_date_room_position.room,
@@ -160,8 +112,7 @@ assign_readings as (
     left join journal_entries using (row_id)
 ),
 
-
--- one row per room, day and side: drip_ph, ..., drain_reading_status
+-- drip_ph, ..., drain_reading_status
 pivot_drip_drain as (
     select
         assign_readings.room,
@@ -182,8 +133,7 @@ pivot_drip_drain as (
     group by assign_readings.room, assign_readings.local_date, assign_readings.horizontal
 ),
 
-
--- one row per room and day: left_drip_ph, ..., right_drain_reading_status
+-- left_drip_ph, ..., right_drain_reading_status
 pivot_left_right as (
     select
         pivot_drip_drain.room,
@@ -205,8 +155,7 @@ pivot_left_right as (
     group by pivot_drip_drain.room, pivot_drip_drain.local_date
 ),
 
-
--- one row per room and day with a grosens reading: left_grosens_ec_min, ..., right_grosens_wc_max
+-- left_grosens_ec_min, ..., right_grosens_wc_max
 pivot_grosens as (
     select
         grosens_readings.room,
@@ -226,11 +175,7 @@ pivot_grosens as (
     group by grosens_readings.room, grosens_readings.local_date
 ),
 
-
--- ADD DIMENSIONS
-
--- the batch flowering in each room on each day, from its dates, so a day without readings has it too
--- - batches in one room never overlap, so a day has at most one
+-- at most one: staging refuses flowering dates that overlap in a room
 assign_plants_batch as (
     select
         spine_date_room.room,
@@ -245,14 +190,6 @@ assign_plants_batch as (
             between dim_plants_batches.date_flower_start and dim_plants_batches.date_flower_end
 ),
 
-
-
-
-
--- ADD DERIVED COLUMNS
-
-
--- useful for filtering
 generate_iso_dates as (
     select
         spine_date_room.room,
@@ -262,9 +199,7 @@ generate_iso_dates as (
     from spine_date_room
 ),
 
-
-
--- the normal drain_ml is the measurement of 3 plants. Get the value for 1
+-- drain_ml is measured on 3 plants
 generate_drain_ml_per_plant as (
     select
         pivot_left_right.room,
@@ -276,11 +211,7 @@ generate_drain_ml_per_plant as (
     from pivot_left_right
 ),
 
-
-
--- ratio between a single plant drip_ml and a single plant drain_ml
--- - decimal(12, 3): any two integer ml fit, up to 2^31 / 3 / 1, 9 digits. was decimal(5, 3), which a typo overflowed
--- TODO staging refuses implausible ml, then back to decimal(5, 3) (docs/REMINDERS.md)
+-- decimal(5, 3) fits only because staging keeps ml between 50 and 5000: at most 1667 / 50
 generate_drain_percentage as (
     select
         pivot_left_right.room,
@@ -290,13 +221,12 @@ generate_drain_percentage as (
             generate_drain_ml_per_plant.{{ horizontal }}_drain_ml_per_plant::decimal(10, 0)
             / nullif(pivot_left_right.{{ horizontal }}_drip_ml, 0),
             3
-        )::decimal(12, 3)
+        )::decimal(5, 3)
         as {{ horizontal }}_drain_percentage{{ "," if not loop.last }}
     {% endfor %}
     from pivot_left_right
     left join generate_drain_ml_per_plant using (room, local_date)
 ),
-
 
 final as (
     select
@@ -348,6 +278,5 @@ final as (
     left join generate_drain_ml_per_plant using (room, local_date)
     left join generate_drain_percentage using (room, local_date)
 )
-
 
 select * from final

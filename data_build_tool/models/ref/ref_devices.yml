@@ -1,7 +1,7 @@
 models:
   - name: ref_devices
     description: >-
-      The measuring devices, cast from seed_devices. Staging and silver test against it, dim_devices publishes it.
+      The measuring devices, from seed_devices. Staging and silver test against it, dim_devices publishes it.
       Change a device in seed_devices.csv.
     columns:
       - name: device

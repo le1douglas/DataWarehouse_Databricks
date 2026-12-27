@@ -3,8 +3,7 @@ models:
     description: >-
       Where on the bench a journal entry was measured: one row per combination of a depth, a horizontal and a vertical
       value. Published from ref_relative_positions: add or change a value in seed_relative_position_values.csv, not here.
-    # publishes ref_relative_positions: its data tests are there. its primary key is declared
-    # in the catalog for the readers, not enforced
+    # not enforced: the data tests are on ref_relative_positions
     constraints:
       - type: primary_key
         name: dim_relative_positions_pk

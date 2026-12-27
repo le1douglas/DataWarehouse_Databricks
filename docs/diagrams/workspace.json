@@ -1,0 +1,850 @@
+{
+  "configuration" : { },
+  "description" : "The growing rooms' measurements, from the grower to the reports.",
+  "documentation" : { },
+  "id" : 1,
+  "lastModifiedAgent" : "structurizr/diagrams/8fc035ee-ba6c-4bd4-a89c-e096fedd4c88",
+  "lastModifiedDate" : "2026-12-26T13:18:15Z",
+  "lastModifiedUser" : "894467342",
+  "model" : {
+    "people" : [ {
+      "description" : "Enters the day's readings.",
+      "id" : "1",
+      "name" : "Grower",
+      "properties" : {
+        "structurizr.dsl.identifier" : "grower"
+      },
+      "relationships" : [ {
+        "description" : "Enters readings in",
+        "destinationId" : "8",
+        "id" : "22",
+        "sourceId" : "1",
+        "tags" : "Relationship",
+        "technology" : "HTTPS"
+      }, {
+        "description" : "Enters readings in",
+        "destinationId" : "7",
+        "id" : "23",
+        "linkedRelationshipId" : "22",
+        "sourceId" : "1",
+        "technology" : "HTTPS"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "Loads files, and looks after the loads.",
+      "id" : "2",
+      "name" : "Engineer",
+      "properties" : {
+        "structurizr.dsl.identifier" : "engineer"
+      },
+      "relationships" : [ {
+        "description" : "Loads files into",
+        "destinationId" : "10",
+        "id" : "21",
+        "sourceId" : "2",
+        "tags" : "Relationship",
+        "technology" : "Databricks UI or CLI"
+      }, {
+        "description" : "Puts files in",
+        "destinationId" : "14",
+        "id" : "34",
+        "sourceId" : "2",
+        "tags" : "Relationship",
+        "technology" : "Databricks UI or CLI"
+      }, {
+        "description" : "Starts a file's load with",
+        "destinationId" : "11",
+        "id" : "35",
+        "sourceId" : "2",
+        "tags" : "Relationship",
+        "technology" : "Databricks UI or CLI"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "Reads the reports.",
+      "id" : "3",
+      "name" : "Manager",
+      "properties" : {
+        "structurizr.dsl.identifier" : "manager"
+      },
+      "relationships" : [ {
+        "description" : "Reads reports in",
+        "destinationId" : "5",
+        "id" : "64",
+        "sourceId" : "3",
+        "tags" : "Relationship",
+        "technology" : "Desktop app"
+      }, {
+        "description" : "Reads reports in",
+        "destinationId" : "6",
+        "id" : "65",
+        "sourceId" : "3",
+        "tags" : "Relationship",
+        "technology" : "Desktop app"
+      } ],
+      "tags" : "Element,Person"
+    } ],
+    "softwareSystems" : [ {
+      "description" : "Measuring devices that stream live values; today, a Bluelab OnePen.",
+      "documentation" : { },
+      "id" : "4",
+      "name" : "Sensors",
+      "properties" : {
+        "structurizr.dsl.identifier" : "sensors"
+      },
+      "relationships" : [ {
+        "description" : "Sends live values to",
+        "destinationId" : "8",
+        "id" : "24",
+        "sourceId" : "4",
+        "tags" : "Relationship",
+        "technology" : "Bluetooth LE, through the browser"
+      }, {
+        "description" : "Sends live values to",
+        "destinationId" : "7",
+        "id" : "25",
+        "linkedRelationshipId" : "24",
+        "sourceId" : "4",
+        "technology" : "Bluetooth LE, through the browser"
+      } ],
+      "tags" : "Element,Software System,External"
+    }, {
+      "description" : "Workbooks built on gold.",
+      "documentation" : { },
+      "id" : "5",
+      "name" : "Excel",
+      "properties" : {
+        "structurizr.dsl.identifier" : "excel"
+      },
+      "relationships" : [ {
+        "description" : "Reads",
+        "destinationId" : "17",
+        "id" : "60",
+        "sourceId" : "5",
+        "tags" : "Relationship",
+        "technology" : "ODBC"
+      }, {
+        "description" : "Reads",
+        "destinationId" : "10",
+        "id" : "61",
+        "linkedRelationshipId" : "60",
+        "sourceId" : "5",
+        "technology" : "ODBC"
+      } ],
+      "tags" : "Element,Software System,External"
+    }, {
+      "description" : "Reports built on gold, in Power BI Desktop.",
+      "documentation" : { },
+      "id" : "6",
+      "name" : "Power BI",
+      "properties" : {
+        "structurizr.dsl.identifier" : "powerBi"
+      },
+      "relationships" : [ {
+        "description" : "Reads",
+        "destinationId" : "17",
+        "id" : "62",
+        "sourceId" : "6",
+        "tags" : "Relationship",
+        "technology" : "Databricks connector"
+      }, {
+        "description" : "Reads",
+        "destinationId" : "10",
+        "id" : "63",
+        "linkedRelationshipId" : "62",
+        "sourceId" : "6",
+        "technology" : "Databricks connector"
+      } ],
+      "tags" : "Element,Software System,External"
+    }, {
+      "containers" : [ {
+        "description" : "Hosts every web app: a Databricks App per environment, and a local server in dev.",
+        "documentation" : { },
+        "id" : "8",
+        "name" : "Web apps server",
+        "properties" : {
+          "structurizr.dsl.identifier" : "webApps.server"
+        },
+        "relationships" : [ {
+          "description" : "Reads and saves drafts in",
+          "destinationId" : "9",
+          "id" : "26",
+          "sourceId" : "8",
+          "tags" : "Relationship",
+          "technology" : "Postgres protocol"
+        }, {
+          "description" : "Reads rooms from, and compares drafts with",
+          "destinationId" : "16",
+          "id" : "27",
+          "sourceId" : "8",
+          "tags" : "Relationship",
+          "technology" : "SQL"
+        }, {
+          "description" : "Reads rooms from, and compares drafts with",
+          "destinationId" : "10",
+          "id" : "28",
+          "linkedRelationshipId" : "27",
+          "sourceId" : "8",
+          "technology" : "SQL"
+        }, {
+          "description" : "Reads the checks of a draft from",
+          "destinationId" : "18",
+          "id" : "30",
+          "sourceId" : "8",
+          "tags" : "Relationship",
+          "technology" : "Files API"
+        }, {
+          "description" : "Starts a draft's load with",
+          "destinationId" : "11",
+          "id" : "32",
+          "sourceId" : "8",
+          "tags" : "Relationship",
+          "technology" : "Jobs API"
+        } ],
+        "tags" : "Element,Container",
+        "technology" : "Python, NiceGUI"
+      }, {
+        "description" : "Each web app's drafts.",
+        "documentation" : { },
+        "id" : "9",
+        "name" : "Web apps' database",
+        "properties" : {
+          "structurizr.dsl.identifier" : "webApps.database"
+        },
+        "tags" : "Element,Container,Store",
+        "technology" : "Lakebase Postgres"
+      } ],
+      "description" : "The forms the readings are entered and checked in.",
+      "documentation" : { },
+      "id" : "7",
+      "name" : "Web apps",
+      "properties" : {
+        "structurizr.dsl.identifier" : "webApps"
+      },
+      "relationships" : [ {
+        "description" : "Checks and submits drafts in",
+        "destinationId" : "10",
+        "id" : "19",
+        "sourceId" : "7",
+        "tags" : "Relationship",
+        "technology" : "Databricks APIs"
+      }, {
+        "description" : "Reads rooms from, and compares drafts with",
+        "destinationId" : "16",
+        "id" : "29",
+        "linkedRelationshipId" : "27",
+        "sourceId" : "7",
+        "technology" : "SQL"
+      }, {
+        "description" : "Reads the checks of a draft from",
+        "destinationId" : "18",
+        "id" : "31",
+        "linkedRelationshipId" : "30",
+        "sourceId" : "7",
+        "technology" : "Files API"
+      }, {
+        "description" : "Starts a draft's load with",
+        "destinationId" : "11",
+        "id" : "33",
+        "linkedRelationshipId" : "32",
+        "sourceId" : "7",
+        "technology" : "Jobs API"
+      } ],
+      "tags" : "Element,Software System"
+    }, {
+      "containers" : [ {
+        "description" : "Loads one delivery of one dataset: ingest, audit, publish, record_outcome.",
+        "documentation" : { },
+        "id" : "11",
+        "name" : "load_dataset",
+        "properties" : {
+          "structurizr.dsl.identifier" : "warehouse.loadDataset"
+        },
+        "relationships" : [ {
+          "description" : "Reads submitted drafts from",
+          "destinationId" : "9",
+          "id" : "36",
+          "sourceId" : "11",
+          "tags" : "Relationship",
+          "technology" : "Unity Catalog"
+        }, {
+          "description" : "Reads submitted drafts from",
+          "destinationId" : "7",
+          "id" : "37",
+          "linkedRelationshipId" : "36",
+          "sourceId" : "11",
+          "technology" : "Unity Catalog"
+        }, {
+          "description" : "Reads files from",
+          "destinationId" : "14",
+          "id" : "39",
+          "sourceId" : "11",
+          "tags" : "Relationship",
+          "technology" : "Spark"
+        }, {
+          "description" : "Copies the delivery to, and tests it in",
+          "destinationId" : "15",
+          "id" : "40",
+          "sourceId" : "11",
+          "tags" : "Relationship",
+          "technology" : "Spark, dbt"
+        }, {
+          "description" : "Publishes accepted rows to",
+          "destinationId" : "16",
+          "id" : "41",
+          "sourceId" : "11",
+          "tags" : "Relationship",
+          "technology" : "dbt"
+        }, {
+          "description" : "Rebuilds",
+          "destinationId" : "17",
+          "id" : "42",
+          "sourceId" : "11",
+          "tags" : "Relationship",
+          "technology" : "dbt"
+        }, {
+          "description" : "Records the load's states in",
+          "destinationId" : "18",
+          "id" : "43",
+          "sourceId" : "11",
+          "tags" : "Relationship",
+          "technology" : "Spark, SQL"
+        } ],
+        "tags" : "Element,Container",
+        "technology" : "Lakeflow Job: Python, dbt, SQL"
+      }, {
+        "description" : "Makes every table and view, and the web apps' checks and grants.",
+        "documentation" : { },
+        "id" : "12",
+        "name" : "setup_warehouse",
+        "properties" : {
+          "structurizr.dsl.identifier" : "warehouse.setupWarehouse"
+        },
+        "relationships" : [ {
+          "description" : "Refuses to run during a run of",
+          "destinationId" : "11",
+          "id" : "44",
+          "sourceId" : "12",
+          "tags" : "Relationship",
+          "technology" : "Jobs API"
+        }, {
+          "description" : "Makes the drafts' tables in",
+          "destinationId" : "9",
+          "id" : "45",
+          "sourceId" : "12",
+          "tags" : "Relationship",
+          "technology" : "Postgres protocol"
+        }, {
+          "description" : "Makes the drafts' tables in",
+          "destinationId" : "7",
+          "id" : "46",
+          "linkedRelationshipId" : "45",
+          "sourceId" : "12",
+          "technology" : "Postgres protocol"
+        }, {
+          "description" : "Makes the tables and views of",
+          "destinationId" : "15",
+          "id" : "47",
+          "sourceId" : "12",
+          "tags" : "Relationship",
+          "technology" : "SQL, dbt"
+        }, {
+          "description" : "Makes the tables and views of",
+          "destinationId" : "16",
+          "id" : "48",
+          "sourceId" : "12",
+          "tags" : "Relationship",
+          "technology" : "dbt"
+        }, {
+          "description" : "Makes the tables of",
+          "destinationId" : "17",
+          "id" : "49",
+          "sourceId" : "12",
+          "tags" : "Relationship",
+          "technology" : "dbt"
+        }, {
+          "description" : "Makes the tables of, and compiles the checks into",
+          "destinationId" : "18",
+          "id" : "50",
+          "sourceId" : "12",
+          "tags" : "Relationship",
+          "technology" : "SQL, dbt"
+        } ],
+        "tags" : "Element,Container",
+        "technology" : "Lakeflow Job: Python, dbt, SQL"
+      }, {
+        "description" : "Empties the warehouse and the web apps' tables, in dev only.",
+        "documentation" : { },
+        "id" : "13",
+        "name" : "reset_database",
+        "properties" : {
+          "structurizr.dsl.identifier" : "warehouse.resetDatabase"
+        },
+        "relationships" : [ {
+          "description" : "Refuses to run during a run of",
+          "destinationId" : "11",
+          "id" : "51",
+          "sourceId" : "13",
+          "tags" : "Relationship",
+          "technology" : "Jobs API"
+        }, {
+          "description" : "Runs, as its last task",
+          "destinationId" : "12",
+          "id" : "52",
+          "sourceId" : "13",
+          "tags" : "Relationship",
+          "technology" : "Run Job task"
+        }, {
+          "description" : "Empties the drafts' tables in",
+          "destinationId" : "9",
+          "id" : "53",
+          "sourceId" : "13",
+          "tags" : "Relationship",
+          "technology" : "Postgres protocol"
+        }, {
+          "description" : "Empties the drafts' tables in",
+          "destinationId" : "7",
+          "id" : "54",
+          "linkedRelationshipId" : "53",
+          "sourceId" : "13",
+          "technology" : "Postgres protocol"
+        }, {
+          "description" : "Deletes the files of",
+          "destinationId" : "14",
+          "id" : "55",
+          "sourceId" : "13",
+          "tags" : "Relationship",
+          "technology" : "Python"
+        }, {
+          "description" : "Drops the tables and views of",
+          "destinationId" : "15",
+          "id" : "56",
+          "sourceId" : "13",
+          "tags" : "Relationship",
+          "technology" : "SQL"
+        }, {
+          "description" : "Drops the tables and views of",
+          "destinationId" : "16",
+          "id" : "57",
+          "sourceId" : "13",
+          "tags" : "Relationship",
+          "technology" : "SQL"
+        }, {
+          "description" : "Drops the tables of",
+          "destinationId" : "17",
+          "id" : "58",
+          "sourceId" : "13",
+          "tags" : "Relationship",
+          "technology" : "SQL"
+        }, {
+          "description" : "Drops the tables and views of",
+          "destinationId" : "18",
+          "id" : "59",
+          "sourceId" : "13",
+          "tags" : "Relationship",
+          "technology" : "SQL"
+        } ],
+        "tags" : "Element,Container",
+        "technology" : "Lakeflow Job: Python, SQL"
+      }, {
+        "description" : "The files to load, one volume per dataset.",
+        "documentation" : { },
+        "id" : "14",
+        "name" : "Landing",
+        "properties" : {
+          "structurizr.dsl.identifier" : "warehouse.landing"
+        },
+        "tags" : "Element,Container,Store",
+        "technology" : "Unity Catalog volumes"
+      }, {
+        "description" : "Every delivery as it arrived, append only, and staging's views.",
+        "documentation" : { },
+        "id" : "15",
+        "name" : "Bronze",
+        "properties" : {
+          "structurizr.dsl.identifier" : "warehouse.bronze"
+        },
+        "tags" : "Element,Container,Store",
+        "technology" : "Unity Catalog schema"
+      }, {
+        "description" : "The rows that passed their data tests, and the reference data.",
+        "documentation" : { },
+        "id" : "16",
+        "name" : "Silver",
+        "properties" : {
+          "structurizr.dsl.identifier" : "warehouse.silver"
+        },
+        "tags" : "Element,Container,Store",
+        "technology" : "Unity Catalog schema"
+      }, {
+        "description" : "The data model, for the readers.",
+        "documentation" : { },
+        "id" : "17",
+        "name" : "Gold",
+        "properties" : {
+          "structurizr.dsl.identifier" : "warehouse.gold"
+        },
+        "tags" : "Element,Container,Store",
+        "technology" : "Unity Catalog schema"
+      }, {
+        "description" : "The loads' states, and the web apps' compiled checks of a draft.",
+        "documentation" : { },
+        "id" : "18",
+        "name" : "Control",
+        "properties" : {
+          "structurizr.dsl.identifier" : "warehouse.control"
+        },
+        "tags" : "Element,Container,Store",
+        "technology" : "Unity Catalog schema and volume"
+      } ],
+      "description" : "Takes each delivery, refuses one that fails its data tests, and keeps the rest as reports read it.",
+      "documentation" : { },
+      "id" : "10",
+      "name" : "Data Warehouse",
+      "properties" : {
+        "structurizr.dsl.identifier" : "warehouse"
+      },
+      "relationships" : [ {
+        "description" : "Reads submitted drafts from",
+        "destinationId" : "7",
+        "id" : "20",
+        "sourceId" : "10",
+        "tags" : "Relationship",
+        "technology" : "Unity Catalog"
+      }, {
+        "description" : "Reads submitted drafts from",
+        "destinationId" : "9",
+        "id" : "38",
+        "linkedRelationshipId" : "36",
+        "sourceId" : "10",
+        "technology" : "Unity Catalog"
+      } ],
+      "tags" : "Element,Software System"
+    } ]
+  },
+  "name" : "Data Warehouse",
+  "properties" : {
+    "structurizr.inspection.error" : "0",
+    "structurizr.inspection.workspace.scope" : "ignore",
+    "structurizr.inspection.model.softwaresystem.documentation" : "ignore",
+    "structurizr.dsl" : "d29ya3NwYWNlICJEYXRhIFdhcmVob3VzZSIgIlRoZSBncm93aW5nIHJvb21zJyBtZWFzdXJlbWVudHMsIGZyb20gdGhlIGdyb3dlciB0byB0aGUgcmVwb3J0cy4iIHsKCiAgICAhaWRlbnRpZmllcnMgaGllcmFyY2hpY2FsCgogICAgIyBpbnNwZWN0J3MgcnVsZXMgdGhhdCBkbyBub3QgZml0OiB0aGlzIGlzIG9uZSBtb2RlbCBvZiB0d28gc3lzdGVtcywgYW5kIGl0cyBkb2NzIGFuZCBkZWNpc2lvbnMgYXJlIGluIGRvY3MvCiAgICBwcm9wZXJ0aWVzIHsKICAgICAgICAic3RydWN0dXJpenIuaW5zcGVjdGlvbi53b3Jrc3BhY2Uuc2NvcGUiICJpZ25vcmUiCiAgICAgICAgInN0cnVjdHVyaXpyLmluc3BlY3Rpb24ubW9kZWwuc29mdHdhcmVzeXN0ZW0uZG9jdW1lbnRhdGlvbiIgImlnbm9yZSIKICAgICAgICAic3RydWN0dXJpenIuaW5zcGVjdGlvbi5tb2RlbC5zb2Z0d2FyZXN5c3RlbS5kZWNpc2lvbnMiICJpZ25vcmUiCiAgICB9CgogICAgbW9kZWwgewogICAgICAgIGdyb3dlciA9IHBlcnNvbiAiR3Jvd2VyIiAiRW50ZXJzIHRoZSBkYXkncyByZWFkaW5ncy4iCiAgICAgICAgZW5naW5lZXIgPSBwZXJzb24gIkVuZ2luZWVyIiAiTG9hZHMgZmlsZXMsIGFuZCBsb29rcyBhZnRlciB0aGUgbG9hZHMuIgogICAgICAgIG1hbmFnZXIgPSBwZXJzb24gIk1hbmFnZXIiICJSZWFkcyB0aGUgcmVwb3J0cy4iCgogICAgICAgIHNlbnNvcnMgPSBzb2Z0d2FyZVN5c3RlbSAiU2Vuc29ycyIgIk1lYXN1cmluZyBkZXZpY2VzIHRoYXQgc3RyZWFtIGxpdmUgdmFsdWVzOyB0b2RheSwgYSBCbHVlbGFiIE9uZVBlbi4iICJFeHRlcm5hbCIKICAgICAgICBleGNlbCA9IHNvZnR3YXJlU3lzdGVtICJFeGNlbCIgIldvcmtib29rcyBidWlsdCBvbiBnb2xkLiIgIkV4dGVybmFsIgogICAgICAgIHBvd2VyQmkgPSBzb2Z0d2FyZVN5c3RlbSAiUG93ZXIgQkkiICJSZXBvcnRzIGJ1aWx0IG9uIGdvbGQsIGluIFBvd2VyIEJJIERlc2t0b3AuIiAiRXh0ZXJuYWwiCgogICAgICAgIHdlYkFwcHMgPSBzb2Z0d2FyZVN5c3RlbSAiV2ViIGFwcHMiICJUaGUgZm9ybXMgdGhlIHJlYWRpbmdzIGFyZSBlbnRlcmVkIGFuZCBjaGVja2VkIGluLiIgewogICAgICAgICAgICBzZXJ2ZXIgPSBjb250YWluZXIgIldlYiBhcHBzIHNlcnZlciIgIkhvc3RzIGV2ZXJ5IHdlYiBhcHA6IGEgRGF0YWJyaWNrcyBBcHAgcGVyIGVudmlyb25tZW50LCBhbmQgYSBsb2NhbCBzZXJ2ZXIgaW4gZGV2LiIgIlB5dGhvbiwgTmljZUdVSSIKICAgICAgICAgICAgZGF0YWJhc2UgPSBjb250YWluZXIgIldlYiBhcHBzJyBkYXRhYmFzZSIgIkVhY2ggd2ViIGFwcCdzIGRyYWZ0cy4iICJMYWtlYmFzZSBQb3N0Z3JlcyIgIlN0b3JlIgogICAgICAgIH0KCiAgICAgICAgd2FyZWhvdXNlID0gc29mdHdhcmVTeXN0ZW0gIkRhdGEgV2FyZWhvdXNlIiAiVGFrZXMgZWFjaCBkZWxpdmVyeSwgcmVmdXNlcyBvbmUgdGhhdCBmYWlscyBpdHMgZGF0YSB0ZXN0cywgYW5kIGtlZXBzIHRoZSByZXN0IGFzIHJlcG9ydHMgcmVhZCBpdC4iIHsKICAgICAgICAgICAgbG9hZERhdGFzZXQgPSBjb250YWluZXIgImxvYWRfZGF0YXNldCIgIkxvYWRzIG9uZSBkZWxpdmVyeSBvZiBvbmUgZGF0YXNldDogaW5nZXN0LCBhdWRpdCwgcHVibGlzaCwgcmVjb3JkX291dGNvbWUuIiAiTGFrZWZsb3cgSm9iOiBQeXRob24sIGRidCwgU1FMIgogICAgICAgICAgICBzZXR1cFdhcmVob3VzZSA9IGNvbnRhaW5lciAic2V0dXBfd2FyZWhvdXNlIiAiTWFrZXMgZXZlcnkgdGFibGUgYW5kIHZpZXcsIGFuZCB0aGUgd2ViIGFwcHMnIGNoZWNrcyBhbmQgZ3JhbnRzLiIgIkxha2VmbG93IEpvYjogUHl0aG9uLCBkYnQsIFNRTCIKICAgICAgICAgICAgcmVzZXREYXRhYmFzZSA9IGNvbnRhaW5lciAicmVzZXRfZGF0YWJhc2UiICJFbXB0aWVzIHRoZSB3YXJlaG91c2UgYW5kIHRoZSB3ZWIgYXBwcycgdGFibGVzLCBpbiBkZXYgb25seS4iICJMYWtlZmxvdyBKb2I6IFB5dGhvbiwgU1FMIgoKICAgICAgICAgICAgbGFuZGluZyA9IGNvbnRhaW5lciAiTGFuZGluZyIgIlRoZSBmaWxlcyB0byBsb2FkLCBvbmUgdm9sdW1lIHBlciBkYXRhc2V0LiIgIlVuaXR5IENhdGFsb2cgdm9sdW1lcyIgIlN0b3JlIgogICAgICAgICAgICBicm9uemUgPSBjb250YWluZXIgIkJyb256ZSIgIkV2ZXJ5IGRlbGl2ZXJ5IGFzIGl0IGFycml2ZWQsIGFwcGVuZCBvbmx5LCBhbmQgc3RhZ2luZydzIHZpZXdzLiIgIlVuaXR5IENhdGFsb2cgc2NoZW1hIiAiU3RvcmUiCiAgICAgICAgICAgIHNpbHZlciA9IGNvbnRhaW5lciAiU2lsdmVyIiAiVGhlIHJvd3MgdGhhdCBwYXNzZWQgdGhlaXIgZGF0YSB0ZXN0cywgYW5kIHRoZSByZWZlcmVuY2UgZGF0YS4iICJVbml0eSBDYXRhbG9nIHNjaGVtYSIgIlN0b3JlIgogICAgICAgICAgICBnb2xkID0gY29udGFpbmVyICJHb2xkIiAiVGhlIGRhdGEgbW9kZWwsIGZvciB0aGUgcmVhZGVycy4iICJVbml0eSBDYXRhbG9nIHNjaGVtYSIgIlN0b3JlIgogICAgICAgICAgICBjb250cm9sID0gY29udGFpbmVyICJDb250cm9sIiAiVGhlIGxvYWRzJyBzdGF0ZXMsIGFuZCB0aGUgd2ViIGFwcHMnIGNvbXBpbGVkIGNoZWNrcyBvZiBhIGRyYWZ0LiIgIlVuaXR5IENhdGFsb2cgc2NoZW1hIGFuZCB2b2x1bWUiICJTdG9yZSIKICAgICAgICB9CgogICAgICAgICMgYmV0d2VlbiBzeXN0ZW1zLCBmb3IgdGhlIGxhbmRzY2FwZTogZWFjaCBzdW1zIHVwIHRoZSBjb250YWluZXJzJyBvd24sIGJlbG93CiAgICAgICAgd2ViQXBwcyAtPiB3YXJlaG91c2UgIkNoZWNrcyBhbmQgc3VibWl0cyBkcmFmdHMgaW4iICJEYXRhYnJpY2tzIEFQSXMiCiAgICAgICAgd2FyZWhvdXNlIC0+IHdlYkFwcHMgIlJlYWRzIHN1Ym1pdHRlZCBkcmFmdHMgZnJvbSIgIlVuaXR5IENhdGFsb2ciCiAgICAgICAgZW5naW5lZXIgLT4gd2FyZWhvdXNlICJMb2FkcyBmaWxlcyBpbnRvIiAiRGF0YWJyaWNrcyBVSSBvciBDTEkiCgogICAgICAgICMgZW50ZXJpbmcgZGF0YQogICAgICAgIGdyb3dlciAtPiB3ZWJBcHBzLnNlcnZlciAiRW50ZXJzIHJlYWRpbmdzIGluIiAiSFRUUFMiCiAgICAgICAgc2Vuc29ycyAtPiB3ZWJBcHBzLnNlcnZlciAiU2VuZHMgbGl2ZSB2YWx1ZXMgdG8iICJCbHVldG9vdGggTEUsIHRocm91Z2ggdGhlIGJyb3dzZXIiCiAgICAgICAgd2ViQXBwcy5zZXJ2ZXIgLT4gd2ViQXBwcy5kYXRhYmFzZSAiUmVhZHMgYW5kIHNhdmVzIGRyYWZ0cyBpbiIgIlBvc3RncmVzIHByb3RvY29sIgogICAgICAgIHdlYkFwcHMuc2VydmVyIC0+IHdhcmVob3VzZS5zaWx2ZXIgIlJlYWRzIHJvb21zIGZyb20sIGFuZCBjb21wYXJlcyBkcmFmdHMgd2l0aCIgIlNRTCIKICAgICAgICB3ZWJBcHBzLnNlcnZlciAtPiB3YXJlaG91c2UuY29udHJvbCAiUmVhZHMgdGhlIGNoZWNrcyBvZiBhIGRyYWZ0IGZyb20iICJGaWxlcyBBUEkiCiAgICAgICAgd2ViQXBwcy5zZXJ2ZXIgLT4gd2FyZWhvdXNlLmxvYWREYXRhc2V0ICJTdGFydHMgYSBkcmFmdCdzIGxvYWQgd2l0aCIgIkpvYnMgQVBJIgogICAgICAgIGVuZ2luZWVyIC0+IHdhcmVob3VzZS5sYW5kaW5nICJQdXRzIGZpbGVzIGluIiAiRGF0YWJyaWNrcyBVSSBvciBDTEkiCiAgICAgICAgZW5naW5lZXIgLT4gd2FyZWhvdXNlLmxvYWREYXRhc2V0ICJTdGFydHMgYSBmaWxlJ3MgbG9hZCB3aXRoIiAiRGF0YWJyaWNrcyBVSSBvciBDTEkiCgogICAgICAgICMgYSBsb2FkCiAgICAgICAgd2FyZWhvdXNlLmxvYWREYXRhc2V0IC0+IHdlYkFwcHMuZGF0YWJhc2UgIlJlYWRzIHN1Ym1pdHRlZCBkcmFmdHMgZnJvbSIgIlVuaXR5IENhdGFsb2ciCiAgICAgICAgd2FyZWhvdXNlLmxvYWREYXRhc2V0IC0+IHdhcmVob3VzZS5sYW5kaW5nICJSZWFkcyBmaWxlcyBmcm9tIiAiU3BhcmsiCiAgICAgICAgd2FyZWhvdXNlLmxvYWREYXRhc2V0IC0+IHdhcmVob3VzZS5icm9uemUgIkNvcGllcyB0aGUgZGVsaXZlcnkgdG8sIGFuZCB0ZXN0cyBpdCBpbiIgIlNwYXJrLCBkYnQiCiAgICAgICAgd2FyZWhvdXNlLmxvYWREYXRhc2V0IC0+IHdhcmVob3VzZS5zaWx2ZXIgIlB1Ymxpc2hlcyBhY2NlcHRlZCByb3dzIHRvIiAiZGJ0IgogICAgICAgIHdhcmVob3VzZS5sb2FkRGF0YXNldCAtPiB3YXJlaG91c2UuZ29sZCAiUmVidWlsZHMiICJkYnQiCiAgICAgICAgd2FyZWhvdXNlLmxvYWREYXRhc2V0IC0+IHdhcmVob3VzZS5jb250cm9sICJSZWNvcmRzIHRoZSBsb2FkJ3Mgc3RhdGVzIGluIiAiU3BhcmssIFNRTCIKCiAgICAgICAgIyBzZXR1cAogICAgICAgIHdhcmVob3VzZS5zZXR1cFdhcmVob3VzZSAtPiB3YXJlaG91c2UubG9hZERhdGFzZXQgIlJlZnVzZXMgdG8gcnVuIGR1cmluZyBhIHJ1biBvZiIgIkpvYnMgQVBJIgogICAgICAgIHdhcmVob3VzZS5zZXR1cFdhcmVob3VzZSAtPiB3ZWJBcHBzLmRhdGFiYXNlICJNYWtlcyB0aGUgZHJhZnRzJyB0YWJsZXMgaW4iICJQb3N0Z3JlcyBwcm90b2NvbCIKICAgICAgICB3YXJlaG91c2Uuc2V0dXBXYXJlaG91c2UgLT4gd2FyZWhvdXNlLmJyb256ZSAiTWFrZXMgdGhlIHRhYmxlcyBhbmQgdmlld3Mgb2YiICJTUUwsIGRidCIKICAgICAgICB3YXJlaG91c2Uuc2V0dXBXYXJlaG91c2UgLT4gd2FyZWhvdXNlLnNpbHZlciAiTWFrZXMgdGhlIHRhYmxlcyBhbmQgdmlld3Mgb2YiICJkYnQiCiAgICAgICAgd2FyZWhvdXNlLnNldHVwV2FyZWhvdXNlIC0+IHdhcmVob3VzZS5nb2xkICJNYWtlcyB0aGUgdGFibGVzIG9mIiAiZGJ0IgogICAgICAgIHdhcmVob3VzZS5zZXR1cFdhcmVob3VzZSAtPiB3YXJlaG91c2UuY29udHJvbCAiTWFrZXMgdGhlIHRhYmxlcyBvZiwgYW5kIGNvbXBpbGVzIHRoZSBjaGVja3MgaW50byIgIlNRTCwgZGJ0IgogICAgICAgIHdhcmVob3VzZS5yZXNldERhdGFiYXNlIC0+IHdhcmVob3VzZS5sb2FkRGF0YXNldCAiUmVmdXNlcyB0byBydW4gZHVyaW5nIGEgcnVuIG9mIiAiSm9icyBBUEkiCiAgICAgICAgd2FyZWhvdXNlLnJlc2V0RGF0YWJhc2UgLT4gd2FyZWhvdXNlLnNldHVwV2FyZWhvdXNlICJSdW5zLCBhcyBpdHMgbGFzdCB0YXNrIiAiUnVuIEpvYiB0YXNrIgogICAgICAgIHdhcmVob3VzZS5yZXNldERhdGFiYXNlIC0+IHdlYkFwcHMuZGF0YWJhc2UgIkVtcHRpZXMgdGhlIGRyYWZ0cycgdGFibGVzIGluIiAiUG9zdGdyZXMgcHJvdG9jb2wiCiAgICAgICAgd2FyZWhvdXNlLnJlc2V0RGF0YWJhc2UgLT4gd2FyZWhvdXNlLmxhbmRpbmcgIkRlbGV0ZXMgdGhlIGZpbGVzIG9mIiAiUHl0aG9uIgogICAgICAgIHdhcmVob3VzZS5yZXNldERhdGFiYXNlIC0+IHdhcmVob3VzZS5icm9uemUgIkRyb3BzIHRoZSB0YWJsZXMgYW5kIHZpZXdzIG9mIiAiU1FMIgogICAgICAgIHdhcmVob3VzZS5yZXNldERhdGFiYXNlIC0+IHdhcmVob3VzZS5zaWx2ZXIgIkRyb3BzIHRoZSB0YWJsZXMgYW5kIHZpZXdzIG9mIiAiU1FMIgogICAgICAgIHdhcmVob3VzZS5yZXNldERhdGFiYXNlIC0+IHdhcmVob3VzZS5nb2xkICJEcm9wcyB0aGUgdGFibGVzIG9mIiAiU1FMIgogICAgICAgIHdhcmVob3VzZS5yZXNldERhdGFiYXNlIC0+IHdhcmVob3VzZS5jb250cm9sICJEcm9wcyB0aGUgdGFibGVzIGFuZCB2aWV3cyBvZiIgIlNRTCIKCiAgICAgICAgIyByZWFkaW5nCiAgICAgICAgZXhjZWwgLT4gd2FyZWhvdXNlLmdvbGQgIlJlYWRzIiAiT0RCQyIKICAgICAgICBwb3dlckJpIC0+IHdhcmVob3VzZS5nb2xkICJSZWFkcyIgIkRhdGFicmlja3MgY29ubmVjdG9yIgogICAgICAgIG1hbmFnZXIgLT4gZXhjZWwgIlJlYWRzIHJlcG9ydHMgaW4iICJEZXNrdG9wIGFwcCIKICAgICAgICBtYW5hZ2VyIC0+IHBvd2VyQmkgIlJlYWRzIHJlcG9ydHMgaW4iICJEZXNrdG9wIGFwcCIKICAgIH0KCiAgICB2aWV3cyB7CiAgICAgICAgc3lzdGVtTGFuZHNjYXBlICJMYW5kc2NhcGUiICJFdmVyeSBwZXJzb24gYW5kIHN5c3RlbS4iIHsKICAgICAgICAgICAgaW5jbHVkZSAqCiAgICAgICAgICAgIGF1dG9MYXlvdXQgbHIKICAgICAgICB9CgogICAgICAgIGNvbnRhaW5lciB3ZWJBcHBzICJXZWJBcHBzIiAiVGhlIHdlYiBhcHBzLCBhbmQgd2hhdCB0aGV5IHVzZSBvZiB0aGUgd2FyZWhvdXNlLiIgewogICAgICAgICAgICBpbmNsdWRlIGdyb3dlciBzZW5zb3JzIHdlYkFwcHMuc2VydmVyIHdlYkFwcHMuZGF0YWJhc2UKICAgICAgICAgICAgaW5jbHVkZSB3YXJlaG91c2UubG9hZERhdGFzZXQgd2FyZWhvdXNlLnNpbHZlciB3YXJlaG91c2UuY29udHJvbAogICAgICAgICAgICBleGNsdWRlICJ3YXJlaG91c2UubG9hZERhdGFzZXQgLT4gd2FyZWhvdXNlLnNpbHZlciIKICAgICAgICAgICAgZXhjbHVkZSAid2FyZWhvdXNlLmxvYWREYXRhc2V0IC0+IHdhcmVob3VzZS5jb250cm9sIgogICAgICAgICAgICBhdXRvTGF5b3V0IHRiCiAgICAgICAgfQoKICAgICAgICBjb250YWluZXIgd2FyZWhvdXNlICJMb2FkcyIgIkhvdyBhIGRlbGl2ZXJ5IHJlYWNoZXMgdGhlIHJlcG9ydHMuIiB7CiAgICAgICAgICAgIHRpdGxlICJEYXRhIFdhcmVob3VzZTogYSBsb2FkIgogICAgICAgICAgICBpbmNsdWRlIGVuZ2luZWVyIHdlYkFwcHMuc2VydmVyIHdlYkFwcHMuZGF0YWJhc2UKICAgICAgICAgICAgaW5jbHVkZSB3YXJlaG91c2UubG9hZERhdGFzZXQKICAgICAgICAgICAgaW5jbHVkZSB3YXJlaG91c2UubGFuZGluZyB3YXJlaG91c2UuYnJvbnplIHdhcmVob3VzZS5zaWx2ZXIgd2FyZWhvdXNlLmdvbGQgd2FyZWhvdXNlLmNvbnRyb2wKICAgICAgICAgICAgaW5jbHVkZSBleGNlbCBwb3dlckJpCiAgICAgICAgICAgICMgaW4gdGhlIHdlYiBhcHBzJyB2aWV3CiAgICAgICAgICAgIGV4Y2x1ZGUgIndlYkFwcHMuc2VydmVyIC0+IHdhcmVob3VzZS5zaWx2ZXIiCiAgICAgICAgICAgIGV4Y2x1ZGUgIndlYkFwcHMuc2VydmVyIC0+IHdhcmVob3VzZS5jb250cm9sIgogICAgICAgICAgICBhdXRvTGF5b3V0IGxyCiAgICAgICAgfQoKICAgICAgICBjb250YWluZXIgd2FyZWhvdXNlICJTZXR1cCIgIlRoZSBqb2JzIHRoYXQgbWFrZSB0aGUgd2FyZWhvdXNlIGFuZCBlbXB0eSBpdC4iIHsKICAgICAgICAgICAgdGl0bGUgIkRhdGEgV2FyZWhvdXNlOiBzZXR1cCBhbmQgcmVzZXQiCiAgICAgICAgICAgIGluY2x1ZGUgd2FyZWhvdXNlLnNldHVwV2FyZWhvdXNlIHdhcmVob3VzZS5yZXNldERhdGFiYXNlIHdhcmVob3VzZS5sb2FkRGF0YXNldAogICAgICAgICAgICBpbmNsdWRlIHdhcmVob3VzZS5sYW5kaW5nIHdhcmVob3VzZS5icm9uemUgd2FyZWhvdXNlLnNpbHZlciB3YXJlaG91c2UuZ29sZCB3YXJlaG91c2UuY29udHJvbAogICAgICAgICAgICBpbmNsdWRlIHdlYkFwcHMuZGF0YWJhc2UKICAgICAgICAgICAgZXhjbHVkZSAid2FyZWhvdXNlLmxvYWREYXRhc2V0IC0+ICoiCiAgICAgICAgICAgIGF1dG9MYXlvdXQgbHIKICAgICAgICB9CgogICAgICAgIHN0eWxlcyB7CiAgICAgICAgICAgIGVsZW1lbnQgIkVsZW1lbnQiIHsKICAgICAgICAgICAgICAgIGNvbG9yICNmZmZmZmYKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzExNjhiZAogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIlBlcnNvbiIgewogICAgICAgICAgICAgICAgc2hhcGUgUGVyc29uCiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICMwODQyN2IKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJDb250YWluZXIiIHsKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzJlN2ViZgogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIlN0b3JlIiB7CiAgICAgICAgICAgICAgICBzaGFwZSBDeWxpbmRlcgogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIkV4dGVybmFsIiB7CiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICM2YjZiNmIKICAgICAgICAgICAgfQogICAgICAgIH0KICAgIH0KfQ==",
+    "structurizr.inspection.model.softwaresystem.decisions" : "ignore",
+    "structurizr.inspection.info" : "0",
+    "structurizr.inspection.ignore" : "7",
+    "structurizr.inspection.warning" : "0"
+  },
+  "views" : {
+    "configuration" : {
+      "lastSavedView" : "Landscape",
+      "metadataSymbols" : "SquareBrackets",
+      "styles" : {
+        "elements" : [ {
+          "background" : "#2e7ebf",
+          "tag" : "Container"
+        }, {
+          "background" : "#1168bd",
+          "color" : "#ffffff",
+          "tag" : "Element"
+        }, {
+          "background" : "#6b6b6b",
+          "tag" : "External"
+        }, {
+          "background" : "#08427b",
+          "shape" : "Person",
+          "tag" : "Person"
+        }, {
+          "shape" : "Cylinder",
+          "tag" : "Store"
+        } ]
+      },
+      "terminology" : { }
+    },
+    "containerViews" : [ {
+      "description" : "The web apps, and what they use of the warehouse.",
+      "dimensions" : {
+        "height" : 1700,
+        "width" : 2550
+      },
+      "elements" : [ {
+        "id" : "1",
+        "x" : 100,
+        "y" : 150
+      }, {
+        "id" : "4",
+        "x" : 100,
+        "y" : 800
+      }, {
+        "id" : "8",
+        "x" : 950,
+        "y" : 500
+      }, {
+        "id" : "9",
+        "x" : 950,
+        "y" : 1200
+      }, {
+        "id" : "11",
+        "x" : 2000,
+        "y" : 1000
+      }, {
+        "id" : "16",
+        "x" : 2000,
+        "y" : 550
+      }, {
+        "id" : "18",
+        "x" : 2000,
+        "y" : 100
+      } ],
+      "externalSoftwareSystemBoundariesVisible" : false,
+      "key" : "WebApps",
+      "name" : "Container View: Web apps",
+      "order" : 2,
+      "relationships" : [ {
+        "id" : "22"
+      }, {
+        "id" : "24"
+      }, {
+        "id" : "26"
+      }, {
+        "id" : "27"
+      }, {
+        "id" : "30"
+      }, {
+        "id" : "32"
+      }, {
+        "id" : "36"
+      } ],
+      "softwareSystemId" : "7"
+    }, {
+      "description" : "How a delivery reaches the reports.",
+      "dimensions" : {
+        "height" : 2700,
+        "width" : 3550
+      },
+      "elements" : [ {
+        "id" : "2",
+        "x" : 100,
+        "y" : 1150
+      }, {
+        "id" : "5",
+        "x" : 3000,
+        "y" : 1400
+      }, {
+        "id" : "6",
+        "x" : 3000,
+        "y" : 1900
+      }, {
+        "id" : "8",
+        "x" : 100,
+        "y" : 150
+      }, {
+        "id" : "9",
+        "x" : 1000,
+        "y" : 150
+      }, {
+        "id" : "11",
+        "x" : 1000,
+        "y" : 1200
+      }, {
+        "id" : "14",
+        "x" : 1000,
+        "y" : 1950
+      }, {
+        "id" : "15",
+        "x" : 2000,
+        "y" : 750
+      }, {
+        "id" : "16",
+        "x" : 2000,
+        "y" : 1200
+      }, {
+        "id" : "17",
+        "x" : 2000,
+        "y" : 1650
+      }, {
+        "id" : "18",
+        "x" : 2000,
+        "y" : 2100
+      } ],
+      "externalSoftwareSystemBoundariesVisible" : false,
+      "key" : "Loads",
+      "name" : "Container View: Data Warehouse",
+      "order" : 3,
+      "relationships" : [ {
+        "id" : "26"
+      }, {
+        "id" : "32"
+      }, {
+        "id" : "34"
+      }, {
+        "id" : "35"
+      }, {
+        "id" : "36"
+      }, {
+        "id" : "39"
+      }, {
+        "id" : "40"
+      }, {
+        "id" : "41"
+      }, {
+        "id" : "42"
+      }, {
+        "id" : "43"
+      }, {
+        "id" : "60"
+      }, {
+        "id" : "62"
+      } ],
+      "softwareSystemId" : "10",
+      "title" : "Data Warehouse: a load"
+    }, {
+      "description" : "The jobs that make the warehouse and empty it.",
+      "dimensions" : {
+        "height" : 3500,
+        "width" : 3100
+      },
+      "elements" : [ {
+        "id" : "9",
+        "x" : 1300,
+        "y" : 2950
+      }, {
+        "id" : "11",
+        "x" : 1300,
+        "y" : 100
+      }, {
+        "id" : "12",
+        "x" : 2500,
+        "y" : 1050
+      }, {
+        "id" : "13",
+        "x" : 100,
+        "y" : 1050
+      }, {
+        "id" : "14",
+        "x" : 100,
+        "y" : 1900
+      }, {
+        "id" : "15",
+        "x" : 1300,
+        "y" : 550
+      }, {
+        "id" : "16",
+        "x" : 1300,
+        "y" : 1450
+      }, {
+        "id" : "17",
+        "x" : 1300,
+        "y" : 1900
+      }, {
+        "id" : "18",
+        "x" : 1300,
+        "y" : 2350
+      } ],
+      "externalSoftwareSystemBoundariesVisible" : false,
+      "key" : "Setup",
+      "name" : "Container View: Data Warehouse",
+      "order" : 4,
+      "relationships" : [ {
+        "id" : "44"
+      }, {
+        "id" : "45"
+      }, {
+        "id" : "47"
+      }, {
+        "id" : "48"
+      }, {
+        "id" : "49"
+      }, {
+        "id" : "50"
+      }, {
+        "id" : "51"
+      }, {
+        "id" : "52"
+      }, {
+        "id" : "53"
+      }, {
+        "id" : "55"
+      }, {
+        "id" : "56"
+      }, {
+        "id" : "57"
+      }, {
+        "id" : "58"
+      }, {
+        "id" : "59"
+      } ],
+      "softwareSystemId" : "10",
+      "title" : "Data Warehouse: setup and reset"
+    } ],
+    "systemLandscapeViews" : [ {
+      "description" : "Every person and system.",
+      "dimensions" : {
+        "height" : 1650,
+        "width" : 4500
+      },
+      "elements" : [ {
+        "id" : "1",
+        "x" : 100,
+        "y" : 100
+      }, {
+        "id" : "2",
+        "x" : 2125,
+        "y" : 1100
+      }, {
+        "id" : "3",
+        "x" : 3955,
+        "y" : 400
+      }, {
+        "id" : "4",
+        "x" : 75,
+        "y" : 750
+      }, {
+        "id" : "5",
+        "x" : 3005,
+        "y" : 150
+      }, {
+        "id" : "6",
+        "x" : 3005,
+        "y" : 750
+      }, {
+        "id" : "7",
+        "x" : 1015,
+        "y" : 450
+      }, {
+        "id" : "10",
+        "x" : 2100,
+        "y" : 450
+      } ],
+      "enterpriseBoundaryVisible" : true,
+      "key" : "Landscape",
+      "name" : "System Landscape View",
+      "order" : 1,
+      "relationships" : [ {
+        "id" : "19",
+        "vertices" : [ {
+          "x" : 1765,
+          "y" : 540
+        } ]
+      }, {
+        "id" : "20",
+        "vertices" : [ {
+          "x" : 1765,
+          "y" : 680
+        } ]
+      }, {
+        "id" : "21"
+      }, {
+        "id" : "23"
+      }, {
+        "id" : "25"
+      }, {
+        "id" : "61"
+      }, {
+        "id" : "63"
+      }, {
+        "id" : "64"
+      }, {
+        "id" : "65"
+      } ]
+    } ]
+  }
+}

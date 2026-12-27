@@ -42,6 +42,8 @@ After `git status --short` and before `git add -A`, show the user, together in o
 
 Run `git add -A` and the rest only once the user confirms. If they change the message, use theirs, corrected the same way, and confirm again. When the branch had to be asked about or confirmed above, this can be the same question.
 
+Skip this question when the user has already asked for the commit, in this request or the message before it (such as "commit", or "commit, no need to ask"): run the commands, and show the branch, the files and the message in the summary instead. Ask all the same when `git status --short` lists something that looks unintended (secrets, build output, large files), when the message had to be corrected in its meaning, or when the branch had to be asked about.
+
 ## Running the commands
 
 - Run the commands in the dev container's bash shell, where the git config and hooks of the guide are set up, in the order written, substituting the arguments above for the placeholders.

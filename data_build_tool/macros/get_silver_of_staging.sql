@@ -1,9 +1,4 @@
-{#
-    the silver of a staging model (stg_<dataset> gives slvr_<dataset>): its graph node, relation and unique_key
-    - silver's table must exist: a load audited before the setup build stops here, and is refused
-    - unique_key is always a list
-    - none while dbt parses, since the graph is empty
-#}
+{# silver's table must exist: a load audited before the setup build stops here, and is refused #}
 {% macro get_silver_of_staging(model) %}
     {% if not execute %} {{ return(none) }} {% endif %}
 
@@ -32,7 +27,7 @@
         }}
     {% endif %}
 
-    {# unique_key is a list, or a single column name #}
+    {# a list, or a single column name #}
     {% set unique_key = node.config.unique_key %}
 
     {{

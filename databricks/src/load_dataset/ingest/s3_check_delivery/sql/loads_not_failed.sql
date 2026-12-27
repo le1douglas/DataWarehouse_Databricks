@@ -1,0 +1,8 @@
+-- a delivery ingest refused never reached bronze, so it can be sent again
+select
+    ctl_loads__current.load_id,
+    ctl_loads__current.state
+from identifier(:schema_prefix || '_control.ctl_loads__current') as ctl_loads__current
+where
+    ctl_loads__current.content_hash = :content_hash
+    and ctl_loads__current.state not in ('failed', 'refused_at_ingest')

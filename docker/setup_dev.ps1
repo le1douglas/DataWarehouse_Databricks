@@ -1,10 +1,4 @@
-# dev setup: builds the images and starts the web apps
-# - safe to run again
-# - builds nothing in databricks: the warehouse's relations are the job setup_warehouse's, run from the dev container
-#   (databricks/README.md)
-# needs the env file docker/.env (from docker/.env.example) and Docker Desktop running
-# double-click docker\setup_dev.cmd, or from the repo root:
-#   powershell -ExecutionPolicy Bypass -File docker\setup_dev.ps1
+# needs docker/.env (from docker/.env.example) and Docker Desktop running
 $ErrorActionPreference = 'Stop'
 
 $dev = @("compose", "-f", "docker/compose.yaml")
@@ -22,7 +16,6 @@ function Test-Docker {
     return $LASTEXITCODE -eq 0
 }
 
-# the paths below are from the repo root
 Push-Location (Resolve-Path "$PSScriptRoot\..")
 try {
     if (-not (Test-Path 'docker\.env')) {
@@ -37,7 +30,6 @@ try {
     & docker @dev --profile dev build webapps dev
     Assert-Ok 'the build'
 
-    # --wait returns once the web apps' container runs, and fails when it does not
     Write-Host 'starting the web apps'
     & docker @dev up -d --wait
     Assert-Ok 'docker compose up'

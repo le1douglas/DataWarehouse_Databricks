@@ -2,7 +2,7 @@
 // open with "Dev Containers: Reopen in Container"
 {
   "name": "dev",
-  // relative to this file: the service and the project's name, dw-dev
+  // relative to this file: the service and the project's name, dw-databricks-dev
   "dockerComposeFile": ["../../docker/compose.yaml"],
   "service": "dev",
   // only this service: it depends on none
@@ -12,9 +12,21 @@
   "overrideCommand": true,
   // closing the window leaves the containers running: the web apps' is shared with the windows side
   "shutdownAction": "none",
-  // the databricks extension's sign-in, which it reads from this file only, never from the environment: the profile dev,
-  // written at each rebuild from docker/.env's values. after a new secret: docker/.env, then a rebuild
-  "postCreateCommand": "umask 077 && printf '[dev]\\nhost = %s\\nauth_type = oauth-m2m\\nclient_id = %s\\nclient_secret = %s\\n' \"$DATABRICKS_HOST\" \"$DATABRICKS_CLIENT_ID\" \"$DATABRICKS_CLIENT_SECRET\" > ~/.databrickscfg",
+  "postCreateCommand": {
+    // the databricks extension's sign-in, which it reads from this file only, never from the environment: the profile
+    // dev, written at each rebuild from docker/.env's values. after a new secret: docker/.env, then a rebuild
+    "databrickscfg": "umask 077 && printf '[dev]\\nhost = %s\\nauth_type = oauth-m2m\\nclient_id = %s\\nclient_secret = %s\\n' \"$DATABRICKS_HOST\" \"$DATABRICKS_CLIENT_ID\" \"$DATABRICKS_CLIENT_SECRET\" > ~/.databrickscfg",
+    // the altimate-code cli, which the plugin altimate-code (.claude/settings.json) runs as its mcp server. here, not in
+    // the image: node comes from the feature below. pinned, 0.12.15 or later for the plugin's /savings: changed
+    // here by hand
+    "altimate-code": "npm install -g @altimateai/altimate-code@0.12.16",
+    // the plugin reads dbt's artifacts only from the project's target/ and the packages only from its dbt_packages/,
+    // never from DBT_ENGINE_TARGET_PATH or DBT_PACKAGES_INSTALL_PATH: both become links to where dbt writes them. a
+    // target/ folder there holds only local dbt output, ignored by git, so it is replaced. its mcp server runs in the
+    // repo's root and looks for target/ there, so the root has the link too: a real folder there is not deleted, ln
+    // fails instead (-T: it never links inside the folder)
+    "altimate-code-links": "cd /usr/app/data_build_tool && { [ -L target ] || { rm -rf target && ln -s /dbt-state/target target; }; } && { [ -e dbt_packages ] || ln -s /opt/dbt-packages dbt_packages; } && { [ -L /usr/app/target ] || ln -sT /dbt-state/target /usr/app/target; }"
+  },
   // Claude Code's command line needs node
   "features": {
     "ghcr.io/devcontainers/features/node:1": {},
@@ -31,9 +43,8 @@
         // python, and pytest in the testing panel
         "ms-python.python",
         "charliermarsh.ruff",
-        // dbt labs' extension, on the image's dbt v2 (dbt.dbtPath below). the colours of the jinja in the sql
+        // dbt labs' extension, on the image's dbt v2 (dbt.dbtPath below). it also colours the jinja in the sql
         "dbtLabsInc.dbt",
-        "samuelcolvin.jinjahtml",
         // compose files and dbt's yml
         "redhat.vscode-yaml",
         // csv files as a table
@@ -43,6 +54,7 @@
         // databricks' own: the pipeline's python run on serverless as a one-off job (Run File as Workflow), with the
         // bundle in databricks/ chosen as its project folder
         "databricks.databricks",
+        "GitHub.vscode-github-actions",
         "anthropic.claude-code"
       ],
       "settings": {
@@ -51,6 +63,9 @@
         "terminal.integrated.detectLocale": "off",
         // the web apps' python, where pytest is
         "python.defaultInterpreterPath": "/opt/venvs/webapps/bin/python",
+        // pylance checks every file, not only the open ones. what it checks, and how strictly: [tool.pyright] in
+        // pyproject.toml
+        "python.analysis.diagnosticMode": "workspace",
         // the dbt of docker/pipeline/requirements-dbt.txt, the jobs' version: without it the extension downloads its own
         // into ~/.local/bin. a python script, not the binary: its "dbt lsp" is the language server the extension starts
         // - dbtPath, not the fusionPath of dbt's docs: the setting extension 0.132.0 declares
@@ -58,6 +73,10 @@
         "dbt.dbtPath": "/opt/venvs/dbt/bin/dbt",
         // the databricks extension never makes a .venv of its own in the repo: every venv is the image's, from its lock
         "databricks.python.environmentSetup": "manual",
+        // a databricks notebook (a .py file) split into its cells. the databricks extension writes these two into
+        // .vscode/settings.json when they are missing
+        "jupyter.interactiveWindow.cellMarker.codeRegex": "^# COMMAND ----------|^# Databricks notebook source|^(#\\s*%%|#\\s*\\<codecell\\>|#\\s*In\\[\\d*?\\]|#\\s*In\\[ \\])",
+        "jupyter.interactiveWindow.cellMarker.default": "# COMMAND ----------",
         "python.testing.pytestEnabled": true,
         "python.testing.unittestEnabled": false,
         "python.testing.pytestArgs": ["python/tests"],

@@ -355,47 +355,8 @@ Every other text file is on LF too (`* text=auto eol=lf`), whatever `core.autocr
 
 | Hook | Blocks |
 | --- | --- |
-| `pre-commit` | Direct commits on `main` or `dev`; finishing a conflicted merge into a `feature-*` or `hotfix-*` branch |
+| `pre-commit` | An env file (`.env`, `.env.prod`), but `.env.example`; a secret in any file (gitleaks, `.gitleaks.toml`), in the dev container only; direct commits on `main` or `dev`; finishing a conflicted merge into a `feature-*` or `hotfix-*` branch |
 | `pre-merge-commit` | A conflict-free merge into a `feature-*` or `hotfix-*` branch |
-
-`.githooks/pre-commit`:
-
-```sh
-#!/bin/sh
-# Runs on every commit, including the one that finishes a conflicted merge.
-branch=$(git symbolic-ref --short HEAD 2>/dev/null)
-git_dir=$(git rev-parse --git-dir)
-
-if [ -f "$git_dir/MERGE_HEAD" ]; then
-    case "$branch" in
-        feature-*|hotfix-*)
-            echo "Merging into $branch is not allowed. Rebase feature branches onto dev; hotfix branches never receive merges."
-            echo "Undo with: git merge --abort"
-            exit 1 ;;
-    esac
-    exit 0
-fi
-
-if [ "$branch" = "main" ] || [ "$branch" = "dev" ]; then
-    echo "Direct commits on $branch are not allowed. Use feature-* or hotfix-*."
-    exit 1
-fi
-```
-
-`.githooks/pre-merge-commit`:
-
-```sh
-#!/bin/sh
-# Runs before a merge that completes without conflicts creates its merge commit.
-branch=$(git symbolic-ref --short HEAD 2>/dev/null)
-
-case "$branch" in
-    feature-*|hotfix-*)
-        echo "Merging into $branch is not allowed. Rebase feature branches onto dev; hotfix branches never receive merges."
-        echo "Undo with: git merge --abort"
-        exit 1 ;;
-esac
-```
 
 Limits:
 - A fast-forward creates no commit, so no hook runs. A fast-forward of `dev` into a hotfix branch is caught by the check in step 1 of the hotfix action instead.
@@ -528,6 +489,12 @@ gh api "repos/$REPO/rulesets" --jq '.[] | "\(.id)  \(.name)  \(.enforcement)"'
 
 The script is safe to run again: each ruleset is matched by its name and replaced with the JSON above, so it never creates duplicates. To change a rule, edit the JSON here and rerun the script. Changes made in the web UI are overwritten on the next run.
 
+#### CI's sign-in to `dev`
+
+CI checks the code, then tries the release on `dev`: it deploys the bundle there from the pull request, runs `setup_warehouse` and starts the web apps, the steps prod's deploy runs. That replaces what is deployed on `dev`, and fails while a load runs there: start no load on `dev` meanwhile, and once it has ended, re-run the failed jobs.
+
+It signs in as `dev`'s service principal with an OAuth secret, which the maintainer adds once: **Settings → Environments → New environment**, named `dev`, no protection rule, then **Add environment secret**, `DATABRICKS_CLIENT_SECRET`. Without it CI fails, and nothing merges into `main`.
+
 #### Pull requests
 
 In the repository: **Settings → General → Pull Requests**: leave **Automatically delete head branches** off, as a release's head branch is `dev`. Auto-merge is not used: the release and the hotfix wait for CI, then merge with `gh`.
@@ -548,7 +515,7 @@ In the repository: **Settings → General → Pull Requests**: leave **Automatic
 | Release tag | `vX.Y.0`, annotated | `v4.0.0` |
 | Hotfix tag | `vX.Y.Z`, annotated (patch +1) | `v4.0.1` |
 
-Tags follow [semantic versioning](https://semver.org) and end in `-alpha` while the warehouse is not in real use
+Tags follow [semantic versioning](https://semver.org).
 
 ## 7. Remember
 
@@ -556,7 +523,7 @@ What no command, hook or ruleset can enforce:
 
 - **As maintainer, GitHub stops you only on `main`'s pull request and CI.** Your bypass covers the other rules, force pushes to `dev` and deletions too. Never force-push `main` or `dev`.
 - **Never move or delete a pushed tag.** If a release is wrong, release a new version.
-- **`dev` must stay releasable.** CI (`.github/workflows/ci.yml`) runs only on a pull request into `main`, and checks nothing yet: test before every `merge-feature`.
+- **`dev` must stay releasable.** CI (`.github/workflows/ci.yml`) runs only on a pull request into `main`, so a mistake merged into `dev` shows only at the release: test before every `merge-feature`.
 - **Only the maintainer can release or hotfix.** If the maintainer is away, both wait.
 - **One owner per feature branch.** Don't commit to someone else's feature branch or branch off it; wait until it is in `dev`.
 - **Set up every new clone.** Git config and `core.hooksPath` are not cloned: run the config block in section 6 on every machine.

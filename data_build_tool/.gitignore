@@ -1,6 +1,6 @@
 
-target/
-dbt_packages/
+target
+dbt_packages
 logs/
 .env
 .user.yml
