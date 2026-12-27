@@ -4,7 +4,7 @@
     {
       "ordinal": 0,
       "scrollPosition": {
-        "x": 1069,
+        "x": 446,
         "y": 0
       },
       "nodes": [
@@ -95,6 +95,19 @@
           "nodeLineageTag": "983dfcb9-ada0-4161-a5cb-373f65220712",
           "size": {
             "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1752.9007947762454,
+            "y": 380.73806284462944
+          },
+          "nodeIndex": "dates",
+          "nodeLineageTag": "b83dfcfb-6560-436e-a2dc-5fc3805fea8c",
+          "size": {
+            "height": 128,
             "width": 234
           },
           "zIndex": 0

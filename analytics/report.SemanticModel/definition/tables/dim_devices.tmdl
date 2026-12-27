@@ -17,15 +17,6 @@ table dim_devices
 
 		annotation SummarizationSetBy = Automatic
 
-	column is_working
-		dataType: boolean
-		formatString: """TRUE"";""TRUE"";""FALSE"""
-		lineageTag: 92c1bb61-b6a5-417b-a23f-47333035769a
-		summarizeBy: none
-		sourceColumn: is_working
-
-		annotation SummarizationSetBy = Automatic
-
 	partition dim_devices = m
 		mode: import
 		source =

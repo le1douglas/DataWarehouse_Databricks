@@ -35,8 +35,6 @@ relationship ccefc624-ed04-47a9-839f-a28cc1975e6d
 	annotation PBI_IsFromSource = FS
 
 relationship cb5d2bd1-0fa2-4942-8ed5-808ed0eabd30
-	crossFilteringBehavior: bothDirections
-	fromCardinality: one
 	fromColumn: fct_journal_entries.absolute_position
 	toColumn: dim_absolute_positions.absolute_position
 

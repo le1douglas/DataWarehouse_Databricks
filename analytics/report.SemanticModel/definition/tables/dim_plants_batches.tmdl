@@ -1,6 +1,93 @@
 table dim_plants_batches
 	lineageTag: c6b911e4-ed8e-412a-8395-34f28600252e
 
+	/// The flowering rooms times the days of the dates table.
+	measure Room-days = CALCULATE ( COUNTROWS ( 'dim_rooms' ), KEEPFILTERS ( 'dim_rooms'[assigned_stage] = "flowering" ) ) * COUNTROWS ( 'dates' )
+		formatString: #,0
+		lineageTag: 4da77cca-af5b-4785-86bd-ea69bb3b00a7
+
+	/// The days of the dates table, the whole of it or one week, on which a flowering room has no batch flowering, by the planned dates, summed over the rooms. A filter on the batches, such as a strain, does not change it.
+	measure 'Empty room-days' =
+			// a room has one flowering batch at a time, so the days of its batches do not overlap
+			[Room-days]
+			    - CALCULATE (
+			        SUMX (
+			            'dim_plants_batches',
+			            COUNTROWS (
+			                FILTER (
+			                    VALUES ( 'dates'[date] ),
+			                    'dates'[date] >= 'dim_plants_batches'[date_flower_start]
+			                        && 'dates'[date] <= 'dim_plants_batches'[date_flower_end]
+			                )
+			            )
+			        ),
+			        REMOVEFILTERS ( 'dim_plants_batches' ),
+			        TREATAS ( VALUES ( 'dim_rooms'[room] ), 'dim_plants_batches'[room] )
+			    )
+		formatString: #,0
+		lineageTag: 0fc9d99d-8189-4619-a2b7-e0695264bbea
+
+	/// The share of the room-days on which a batch is flowering, by the planned dates.
+	measure 'Occupancy (%)' = DIVIDE ( [Room-days] - [Empty room-days], [Room-days] )
+		formatString: 0.0%
+		lineageTag: f0faa161-d211-4afc-a030-ea26e08f3a80
+
+	/// The empty days between a batch that ends on one of the days of the dates table and the next one in the same room, on average, by the planned dates. The next one may start later than those days.
+	measure 'Average days between batches' =
+			CALCULATE (
+			    [Average empty days after harvest],
+			    REMOVEFILTERS ( 'dim_plants_batches' ),
+			    TREATAS ( VALUES ( 'dim_rooms'[room] ), 'dim_plants_batches'[room] )
+			)
+		formatString: 0.0
+		lineageTag: 65fa2b0e-9d27-4d12-85ff-fc6efa3dac60
+
+	/// The batches whose flowering stage is planned to end on one of the days of the dates table. 0 when there are none, so that every week shows.
+	measure 'Batches finishing' =
+			COALESCE (
+			    CALCULATE (
+			        COUNTROWS ( 'dim_plants_batches' ),
+			        TREATAS ( VALUES ( 'dates'[date] ), 'dim_plants_batches'[date_flower_end] )
+			    ),
+			    0
+			)
+		formatString: #,0
+		lineageTag: 3fde775c-4f11-4ff8-aa02-777e6d26ca3a
+
+	/// The plants of the batches whose flowering stage is planned to end on one of the days of the dates table.
+	measure 'Plants finishing' =
+			COALESCE (
+			    CALCULATE (
+			        SUM ( 'dim_plants_batches'[plants_number] ),
+			        TREATAS ( VALUES ( 'dates'[date] ), 'dim_plants_batches'[date_flower_end] )
+			    ),
+			    0
+			)
+		formatString: #,0
+		lineageTag: f83ec5c3-6811-4451-b39f-1780ececc11a
+
+	/// The empty days between a batch that ends on one of the days of the dates table and the next one in the same room, on average, by the planned dates. Unlike the average days between batches, it follows a filter on the batches, so that by strain it is the strain just harvested.
+	measure 'Average empty days after harvest' =
+			CALCULATE (
+			    AVERAGEX (
+			        'dim_plants_batches',
+			        VAR _room = 'dim_plants_batches'[room]
+			        VAR _end = 'dim_plants_batches'[date_flower_end]
+			        VAR _next =
+			            CALCULATE (
+			                MIN ( 'dim_plants_batches'[date_flower_start] ),
+			                REMOVEFILTERS ( 'dim_plants_batches' ),
+			                'dim_plants_batches'[room] = _room,
+			                'dim_plants_batches'[date_flower_start] > _end
+			            )
+			        RETURN
+			            IF ( NOT ISBLANK ( _next ), INT ( _next - _end ) - 1 )
+			    ),
+			    TREATAS ( VALUES ( 'dates'[date] ), 'dim_plants_batches'[date_flower_end] )
+			)
+		formatString: 0.0
+		lineageTag: 40a118f5-074d-405e-9cb7-e4c0aa43bb33
+
 	column row_id
 		dataType: string
 		lineageTag: 9e5e26b7-64ac-40ef-aad6-0fbfbba05864

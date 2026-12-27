@@ -1,0 +1,39 @@
+/// The days the room occupancy covers: the ISO year 2026, its weeks 1 to 53, so from 29 December 2025 to 3 January 2027. Change the year here, from the Monday of its week 1 to the Sunday of its last week. Not related to the other tables: the measures read it.
+table dates
+	lineageTag: b83dfcfb-6560-436e-a2dc-5fc3805fea8c
+	dataCategory: Time
+
+	column date
+		isUnique
+		formatString: d mmm yyyy
+		lineageTag: 24cddc29-8e81-431c-bf9e-2d24a1a6ef01
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [date]
+
+	/// The Monday of the day's week.
+	column week
+		formatString: d mmm yyyy
+		lineageTag: dc5b772e-4afc-4244-b8d0-53baaab49fa8
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [week]
+
+	/// The ISO week of the day, Monday to Sunday, 1 to 53.
+	column iso_week
+		formatString: 0
+		lineageTag: b10d857b-d6e5-4aed-bef1-cb770ec162bb
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [iso_week]
+
+	partition dates = calculated
+		mode: import
+		source =
+				SELECTCOLUMNS (
+				    CALENDAR ( DATE ( 2025, 12, 29 ), DATE ( 2027, 1, 3 ) ),
+				    "date", [Date],
+				    "week", [Date] - WEEKDAY ( [Date], 3 ),
+				    "iso_week", WEEKNUM ( [Date], 21 )
+				)
+
