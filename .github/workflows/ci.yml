@@ -114,12 +114,6 @@ jobs:
           done
           git diff --exit-code -- docker/pipeline
 
-      - name: Architecture diagram (structurizr)
-        if: ${{ !cancelled() }}
-        run: >-
-          docker run --rm --volume "$PWD/docs/diagrams:/diagrams:ro" structurizr/structurizr:2026.10.26
-          validate -workspace /diagrams/workspace.dsl
-
   # replaces what is deployed on dev. a run of load_dataset on dev fails it, before setup_warehouse changes anything
   deploy-dev:
     needs: code

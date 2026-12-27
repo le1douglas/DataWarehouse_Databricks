@@ -15,7 +15,7 @@ class RefusedAtIngest(Exception):
 
 @dataclass(frozen=True)
 class Delivery:
-    # explain_failure: the refusal's reason when the delivery is at fault, otherwise None and the task fails
+    # explain_failure: the refusal's reason when the submission is at fault, otherwise None and the task fails
     uri: str
     content_hash: str
     columns: list[str]

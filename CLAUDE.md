@@ -38,11 +38,6 @@ This file holds only what the code does not show: rules, permissions and traps. 
 - Decided by the owner: a draft stays editable while its load runs, and the web apps never read a load. One that is not published is the engineer's to spot in `load_dataset`'s runs, and the user is not told.
 - Read NiceGUI's own guide before changing the interface: `/opt/venvs/webapps/lib/python3.14/site-packages/nicegui/llms.md` in the dev container, the installed version's, or https://nicegui.io/llms.txt. The full documentation is one JSON file, https://nicegui.io/static/sitewide_index.json: look an API up there, do not guess it.
 
-## Architecture diagram
-- `docs/diagrams/workspace.dsl` is the C4 model of the system: its people, systems and containers, no components. The owner arranges its boxes by hand at `http://localhost:18081`, which writes their places to `docs/diagrams/workspace.json`. Never edit that file, and add no `autoLayout` to a view: say which new boxes are to be placed.
-- It changes with the code: a change that adds, removes or renames a job, an app, a database, a schema or an outside system, or a connection between them, updates `workspace.dsl` in the same change, without being asked. A new dataset, model, task or page does not.
-- After each edit, check it with the MCP server `structurizr`: `validate`, reading its answer, as an error may come back as a normal result, then `inspect`. If the server does not answer, say so: it is the user's to start, on Windows.
-
 ## Docs
 - `docs/CODING_STANDARDS.md`: the naming conventions, the programming style, and how the dbt project, the jobs, the web apps and their drafts are built.
 - `docs/GIT_STANDARDS.md`: the branches, the actions that move changes between them, and the guardrails.

@@ -35,7 +35,7 @@
 - **If it is a file**: it is not.
 - **How often**, and is there a time it must be in by? Once a day, on the day itself, and again when something is corrected. No time it must be in by.
 - **How much at once?** Always the whole day: 2 rows per flowering room, 40 today (20 rooms).
-- **Can a delivery be late, incomplete or missing?** A day can have every room, some, or none. A day nobody sends has no readings. It cannot be sent late: what is sent belongs to the day it is sent.
+- **Can a submission be late, incomplete or missing?** A day can have every room, some, or none. A day nobody sends has no readings. It cannot be sent late: what is sent belongs to the day it is sent.
 - **Is there older data to bring in too?** Open question 2.
 
 ## 4. What one row is
@@ -91,7 +91,7 @@
 | 8 | a measured room side has EC or water content | measured, all four empty | the room side was measured, so it needs ec or wc |
 | 9 | what was already sent is replaced only when the person says so | the same day sent again | 40 readings of 2026-12-09 were submitted already. Overwrite them? |
 
-- **Who corrects a refused delivery?** The person at the web app, before anything is sent: it checks first, and shows what is wrong on the cells.
+- **Who corrects a refused submission?** The person at the web app, before anything is sent: it checks first, and shows what is wrong on the cells.
 - **Unusual but possible**: open question 3.
 - **Different spellings that mean the same**:
 

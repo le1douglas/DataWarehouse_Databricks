@@ -36,7 +36,7 @@
 - **If it is a file**: it is not.
 - **How often**, and is there a time it must be in by? One sending per walk, and again when it is corrected. How often each walk is done, and by when: open question 2.
 - **How much at once?** Always a whole walk: 40 rows, in each of the three.
-- **Can a delivery be late, incomplete or missing?** It is always complete: what was not measured is skipped. A day without a walk has no readings, and shows as missing in the daily sheet.
+- **Can a submission be late, incomplete or missing?** It is always complete: what was not measured is skipped. A day without a walk has no readings, and shows as missing in the daily sheet.
 - **Is there older data to bring in too?** Open question 3.
 
 ## 4. What one row is
@@ -99,7 +99,7 @@
 | 12 | the pen is a known one, and is named unless the reading is skipped | a pen not in the list | device is not in seed_devices |
 | 13 | what was already sent is replaced only when the person says so | the same walk sent again that day | 40 readings of 2026-12-09 were submitted already. Overwrite them? |
 
-- **Who corrects a refused delivery?** The person at the web app, before anything is sent: it checks first, and shows what is wrong on the cells of the review page.
+- **Who corrects a refused submission?** The person at the web app, before anything is sent: it checks first, and shows what is wrong on the cells of the review page.
 - **Unusual but possible**: no runoff, so no drain to measure: skipped, with a remark. Others: open question 6.
 - **Different spellings that mean the same**: none. The web app writes the values itself.
 

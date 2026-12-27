@@ -100,7 +100,7 @@ One kind of data received from a source, such as the journal entries. It is the 
 _Avoid_: Token
 
 **Bronze**:
-The store of every delivery, exactly as received from the sources, refused ones too.
+The store of every submission, exactly as received from the sources, refused ones too.
 
 **Staging**:
 Bronze with its values converted to their types, and whatever a source needs mapped or fixed automatically. A value that cannot be converted is empty here, so a data test reports it.
@@ -109,7 +109,7 @@ Bronze with its values converted to their types, and whatever a source needs map
 The published result. It changes only when staging passes every data test, and until then keeps its last good version.
 
 **Audit**:
-What failed in a load: which data tests, and on how many rows, in its run's task logs; why ingest refused a delivery in its `ingest` task's log. Nothing of it is stored. A web app's draft is checked before it is sent (Check), so its user never reads a load's audit.
+What failed in a load: which data tests, and on how many rows, in its run's task logs; why ingest refused a submission in its `ingest` task's log. Nothing of it is stored. A web app's draft is checked before it is sent (Check), so its user never reads a load's audit.
 
 ### Checking a file
 
@@ -125,8 +125,12 @@ _Avoid_: Walk, which is journal entries' only; form, submission
 A web app's draft judged at Submit by the warehouse's own data tests of its staging, on the warehouse's engine, before anything is sent: each failing row shown on the draft, the draft as a whole for a test that names no row. Only a draft that passes becomes a load, which judges it again with the same tests. It advises; the load decides.
 _Avoid_: Validation, which suggests rules of the web app's own
 
+**Submission**:
+What a source sends to the warehouse at one time, for one dataset: a file, or a web app's draft once it passes the check. It does not change after it is sent: a correction is a new submission. Each one goes through a load, which accepts or refuses it whole.
+_Avoid_: Delivery; draft, which is still being edited
+
 **Load**:
-One delivery of one dataset going into the warehouse, a file in its landing volume or a web app's draft: it is landed in bronze, judged, and either accepted or refused. Each load has a `load_id`, and its states are in `control.ctl_loads`, one row each: the latest is its current state, in `control.ctl_loads__current`.
+One submission going into the warehouse: it is landed in bronze, judged, and either accepted or refused. Each load has a `load_id`, and its states are in `control.ctl_loads`, one row each: the latest is its current state, in `control.ctl_loads__current`.
 _Avoid_: Upload
 
 **Load metadata columns**:
@@ -134,8 +138,8 @@ The columns bronze adds to every row of every dataset, which the source never se
 _Avoid_: Generated columns, system columns (Postgres terms for something else), audit columns, load columns
 
 **Refused**:
-What happens to a delivery that fails a data test: none of it reaches silver, and it is fixed where it came from. A web app's draft was checked first, so its refusal is a bug for the engineer, and its user is not told. One bad row refuses the whole delivery. Bronze keeps it, as the record of what arrived. A delivery ingest cannot take (a name that is not a file in the dataset's landing volume or a draft's table, content sent before, a file not parsable, columns that do not match bronze) is refused before bronze, state `refused_at_ingest`: it has a `load_id` and no rows, the reason in the `ingest` task's log.
+What happens to a submission that fails a data test: none of it reaches silver, and it is fixed where it came from. A web app's draft was checked first, so its refusal is a bug for the engineer, and its user is not told. One bad row refuses the whole submission. Bronze keeps it, as the record of what arrived. A submission ingest cannot take (a name that is not a file in the dataset's landing volume or a draft's table, content sent before, a file not parsable, columns that do not match bronze) is refused before bronze, state `refused_at_ingest`: it has a `load_id` and no rows, the reason in the `ingest` task's log.
 _Avoid_: Rejected, flagged
 
 **File failure**:
-A failure of the delivery as a whole, such as too few rows, with no line to point at: a test that returns no `row_id`. In a check, it shows above the draft.
+A failure of the submission as a whole, such as too few rows, with no line to point at: a test that returns no `row_id`. In a check, it shows above the draft.

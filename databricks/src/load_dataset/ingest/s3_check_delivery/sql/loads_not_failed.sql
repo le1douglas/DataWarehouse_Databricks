@@ -1,4 +1,4 @@
--- a delivery ingest refused never reached bronze, so it can be sent again
+-- a submission ingest refused never reached bronze, so it can be sent again
 select
     ctl_loads__current.load_id,
     ctl_loads__current.state

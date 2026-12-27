@@ -18,6 +18,6 @@ sources:
     tables:
       - name: ctl_loads
         description: one row per state a load reaches (landed, accepted, refused, published, failed), append only,
-                     with its dataset and file. A delivery ingest refused has one row, refused_at_ingest, and why is in
-                     the log of the ingest task. A load's current state is its latest row (recorded_at), in
+                     with its dataset and file. A submission ingest refused has one row, refused_at_ingest, and why is
+                     in the log of the ingest task. A load's current state is its latest row (recorded_at), in
                      ctl_loads__current.

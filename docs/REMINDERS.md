@@ -16,7 +16,7 @@ Unfinished business. The user parks these deliberately: mention the relevant one
 
 - **Replaying a load from bronze:** bronze keeps every load, but no supported path publishes one again. Sending the content again is refused at ingest (sha256) unless the load allows overwrites. The same path would rebuild a lost silver, which has `full_refresh` off: every `published` load, in order. To build: a job that takes an existing `load_id`, skips `ingest`, runs `audit` and `publish`, and records the outcome. Open: `ctl_loads` holds one row per state of a load, so one `published`.
 - **A load left open is silent:** an outage between a dbt task and `record_outcome` leaves it `landed`. Only the same content sent again is refused, until a person adds a `failed` or `refused` row to `ctl_loads`.
-- **A connection blip refuses a good delivery:** `audit` has no retries, so any dbt error refuses the load. A possible fix: retries on `audit` only.
+- **A connection blip refuses a good submission:** `audit` has no retries, so any dbt error refuses the load. A possible fix: retries on `audit` only.
 - **Journal entries' row count is written by hand:** the `40` in `stg_journal_entries.yml` does not follow `seed_rooms.csv`, as GroSens' does. A change of the rooms fails every Submit until the yml follows.
 - **Absolute position tests are weak:** they check that each `absolute_position` exists, not that each one expected is there exactly once.
 - **Observability:** a failure names its row only when its test returns whole rows, so every data test is an Elementary `_with_context` test, `dbt_utils.accepted_range` or one of ours. A plain test, such as dbt's own, returns only the value, and its failure shows on the draft as a whole. Find a way to use any test as it ships.
@@ -26,7 +26,7 @@ Unfinished business. The user parks these deliberately: mention the relevant one
 ## Later
 
 - **Test suite for the pipeline, end to end.** pytest covers the Python only; a load's outcomes are checked by hand. The scenarios: accepted, refused, a good load after a refused one, the same file again, a walk submitted again the same day, an empty warehouse after `reset_database`, a failed publish, a load left open by an outage. With it, **the test helpers**, which live in the scratchpad and are lost with it: a script that writes the test files from one good file, one bad value per rule, and a loop that runs each load and waits for it.
-- **Source 2 and 3:** Excel, and a source that is not ours, such as an API. Source 3 has nobody to correct it: refuse the delivery, fix staging's code, then judge again what bronze holds, which needs the replay above. Setting bad rows aside, or keeping them flagged, is only worth it for a dataset where late is worse than incomplete.
+- **Source 2 and 3:** Excel, and a source that is not ours, such as an API. Source 3 has nobody to correct it: refuse the submission, fix staging's code, then judge again what bronze holds, which needs the replay above. Setting bad rows aside, or keeping them flagged, is only worth it for a dataset where late is worse than incomplete.
 - **Date parsing is a regex per column** in `stg_plants_batches.sql`: a macro or a library once a second dataset or format needs it.
 - **A faster check at Submit:** a stopped SQL warehouse adds about 6 s. The review page could wake it as it opens, for some quota.
 - **An edit between Submit's check and `ingest`** is judged only by the load. Submit could pass on the hash of the rows it checked, for `ingest` to refuse others.

@@ -34,7 +34,7 @@
 - **If it is a file**: a csv with a header row, a comma between the columns, UTF-8. The program that makes it, and whether its layout can change: open question 2.
 - **How often**, and is there a time it must be in by? Open question 3.
 - **How much at once?** At least one row. The usual number: open question 3.
-- **Can a delivery be late, incomplete or missing?** Until a batch is delivered, the readings of its room have no batch. They get it once it is, the older ones too.
+- **Can a submission be late, incomplete or missing?** Until a batch is sent, the readings of its room have no batch. They get it once it is, the older ones too.
 - **Is there older data to bring in too?** Open question 3.
 
 ## 4. What one row is
@@ -92,7 +92,7 @@
 | 11 | every column is filled in | no `strain` | strain is missing (the same for each column) |
 | 12 | a batch already in the warehouse is replaced only when the load is told that it may | the same PP number in a later file | this row overwrites the row with the same key in silver |
 
-- **Who corrects a refused delivery?** The person who keeps the file. They do not see the message themselves: the engineer reads it in the load's log and passes it on.
+- **Who corrects a refused submission?** The person who keeps the file. They do not see the message themselves: the engineer reads it in the load's log and passes it on.
 - **Unusual but possible**: open question 5.
 - **Different spellings that mean the same**:
 

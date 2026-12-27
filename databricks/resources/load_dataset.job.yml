@@ -31,7 +31,7 @@ resources:
               - dbt==${var.dbt_version}
 
       tasks:
-        # never retried or repaired: a second try could write the rows twice. send the delivery again, as a new run
+        # never retried or repaired: a second try could write the rows twice. send the submission again, as a new run
         - task_key: ingest
           environment_key: python
           max_retries: 0

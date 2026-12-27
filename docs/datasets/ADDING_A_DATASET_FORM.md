@@ -36,7 +36,7 @@ Bring real ones: they answer many of the questions below.
 - **If it is a file**: which program makes it, and can its layout be changed?
 - **How often**, and is there a time it must be in by?
 - **How much at once?** About how many rows, and the fewest and the most that are normal.
-- **Can a delivery be late, incomplete or missing?** What does that mean when it happens?
+- **Can a submission be late, incomplete or missing?** What does that mean when it happens?
 - **Is there older data to bring in too?** From when, and is it in the same layout?
 
 ## 4. What one row is
@@ -76,7 +76,7 @@ One line per column, in the order of the example.
 
 ## 8. What is right and what is wrong
 
-A delivery that breaks a rule is refused as a whole, and corrected by whoever sent it. So a rule is something that must **never** happen, not something unusual.
+A submission that breaks a rule is refused as a whole, and corrected by whoever sent it. So a rule is something that must **never** happen, not something unusual.
 
 Think of: a value too low or too high, a value that must be filled in, dates in the wrong order, two columns that only make sense together, two rows that cannot both be true, too few or too many rows.
 
@@ -84,7 +84,7 @@ Think of: a value too low or too high, a value that must be filled in, dates in 
 |---|---|---|---|
 | 1 | | | |
 
-- **Who corrects a refused delivery?**
+- **Who corrects a refused submission?**
 - **Unusual but possible**: values that look wrong and are not, and must be accepted:
 - **Different spellings that mean the same** and may be corrected without asking anyone:
 

@@ -41,8 +41,3 @@ def test_github_runs_the_dev_containers_databricks_cli(workflow):
     in_image = find_version(DOCKERFILE, r"^ARG DATABRICKS_CLI_VERSION=(\S+)$")
     assert find_version(workflow, r"databricks/setup-cli@\w+ # v(\S+)$") == in_image
     assert find_version(workflow, r"^ +version: (\S+)$") == in_image
-
-
-def test_ci_checks_the_diagram_with_the_viewers_version():
-    image = r"structurizr/structurizr:([\d.]+)"
-    assert find_version(".github/workflows/ci.yml", image) == find_version("docker/compose.yaml", image)

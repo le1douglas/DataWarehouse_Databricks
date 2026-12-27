@@ -64,7 +64,7 @@ What to listen for, and what each answer decides:
 - **a person**: only what is unambiguous is mapped (a missing hyphen in a code, `dd/mm/yyyy` to ISO), anything else is refused and fixed in the file.
 - **a program that is not ours** and cannot be fixed at its end: see [Not covered yet](#not-covered-yet).
 
-**Explain the refusal to the domain expert**: one row that breaks a rule refuses the whole delivery. A rule they describe as "usually" is not a rule.
+**Explain the refusal to the domain expert**: one row that breaks a rule refuses the whole submission. A rule they describe as "usually" is not a rule.
 
 ### 1.2 The design
 
@@ -314,6 +314,6 @@ The first real file in `/Volumes/prod/prod_landing/<dataset>/`, or the first Sub
 
 To work out when a dataset needs it, then added here:
 - **A file that is not a csv**, such as Excel (`docs/REMINDERS.md`, Source 2 and 3): another `read_files` format in `databricks/src/load_dataset/ingest/s2_read_delivery/sql/read_file_rows.sql`, and a way for `load_dataset` to pick it: today every file is read as csv.
-- **A delivery other than the landing volume or a draft**, such as an API: another source of `ingest`, a module next to `file.py` and `lakebase.py` (`databricks/src/load_dataset/ingest/s2_read_delivery/`), its name in the job's `source`.
+- **A submission other than the landing volume or a draft**, such as an API: another source of `ingest`, a module next to `file.py` and `lakebase.py` (`databricks/src/load_dataset/ingest/s2_read_delivery/`), its name in the job's `source`.
 - **A source whose faults are fixed in staging**, not refused (`docs/REMINDERS.md`, Source 2 and 3).
 - **Changing a dataset already in prod**: a column added or renamed (bronze is `IF NOT EXISTS`, silver has `on_schema_change: fail` and `full_refresh: false`), a new business key.

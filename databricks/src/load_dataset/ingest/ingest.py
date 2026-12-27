@@ -46,6 +46,6 @@ def ingest(spark: SparkSession, request: LoadRequest) -> None:
         record_state(spark, request, "refused_at_ingest", uri, content_hash)
         raise RefusedAtIngest(f"{request.dataset}: {uri} refused: {refusal}") from refusal
 
-    # landed only after bronze: if this fails, the orphaned rows are never read and the delivery can be sent again
+    # landed only after bronze: if this fails, the orphaned rows are never read and the submission can be sent again
     record_state(spark, request, "landed", delivery.uri, delivery.content_hash)
     print(f"{request.dataset}: {delivery.uri} landed as {request.load_id}, {rows} rows")
