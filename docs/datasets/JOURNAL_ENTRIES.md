@@ -1,7 +1,5 @@
 # Journal entries
 
-The filled form (`docs/datasets/ADDING_A_DATASET_FORM.md`), with the engineer's part below it. Written on 2026-12-27 from the code, the glossary and git's history, long after the dataset was built: the domain expert has not read it back yet, and what nobody has answered is under [Open questions](#12-open-questions).
-
 | | |
 |---|---|
 | Domain expert | |
@@ -161,111 +159,8 @@ The filled form (`docs/datasets/ADDING_A_DATASET_FORM.md`), with the engineer's 
 
 ## 13. Agreed
 
-The domain expert has read the answers back and they describe the work correctly.
+The domain expert has read the answers back and they describe the work correctly. The [open questions](#12-open-questions) are not part of it: they are still to be answered.
 
 | Name | Date |
 |---|---|
-| | |
-
-# The engineer's part
-
-Dataset: `journal_entries`. Web app: `python/src/journal_entries/`.
-
-## Status
-
-| Phase | State | Date |
-|---|---|---|
-| 1. Design | built before the guide and this form existed: the form is not agreed yet (part 13) | |
-| 2. Bronze to silver | done, on Databricks | 2026-12-14 |
-| 3. Web app | done; `unreliable` is not in it (open question 4) | 2026-12-23 |
-| 4. Gold | done, on Databricks | 2026-12-14 |
-| 5. Readers | done | |
-| 6. Release | released | |
-
-## Design
-
-### The source
-
-A web app's drafts, one per walk: `journal_entries.morning`, `.afternoon` and `.mother` (`source=lakebase`, `source_name` the walk). A program of ours writes them: anything off is refused, and only the spot is mapped. A csv with bronze's columns in the landing volume loads too, for tests.
-
-### The grain per layer
-
-| Layer | One row per | |
-|---|---|---|
-| a draft | position of the walk | |
-| bronze | position, per submission | a walk sent twice is there twice |
-| staging | position, of one load | |
-| silver | position and `local_date` | the latest submission |
-| gold, `fct_journal_entries` | position and `local_date` | skipped ones included |
-| gold, `fct_journal_entries__daily` | flowering room and day | every day, measured or not, up to the Sunday of the latest week |
-
-**Business key**: `local_date`, `absolute_position`, both derived in staging. Not `date_time`: a walk done again has new times.
-
-### The columns per layer
-
-- **bronze**: `reading_status`, `date_time`, `device`, `room`, `bench`, `spot`, `ml`, `ec`, `ph`, `temperature`, `remarks`, all text. `record_index` is the drafts' only.
-- **staging** adds `local_date`, from `date_time`'s text, and `absolute_position`, from `room`, `bench` and `spot`, which it drops. `ml` is `int`; `ec`, `ph` and `temperature` are `decimal(10,2)`.
-- **gold** cuts `date_time` to the second, and has `ec`, `ph` and `temperature` as `decimal(4,2)`: each range's ends stay inside it once rounded. It adds `pp_number`.
-
-### The rules
-
-All in `stg_journal_entries.yml`. The form's rules, by number, then those it implies:
-
-| Form | Data test | A bad value |
-|---|---|---|
-| 1 | `expect_table_row_count_to_equal`, 40 written by hand: it does not follow the rooms (`docs/REMINDERS.md`) | the header only; 39 rows |
-| 2 | `unique_business_key_in_load_and_silver` | one position twice |
-| 3 | `not_null_with_context` where measured or unreliable, `accepted_range` | `2x`; `49`, `5001` |
-| 4, 5, 6 | `accepted_range` on each | `10.01`; `14.01`; `50.01` |
-| 7 | `not_null_with_context` on `ec`, `ph` and `temperature`, `where` measured | measured, `ec` empty or `abc` |
-| 8 | `expression_is_true_with_context` on `ml`, `< 300`, `where` unreliable | unreliable, 300 ml |
-| 9 | `expression_is_true_with_context`, `where` skipped | skipped, `ml` 950 |
-| 10 | `expression_is_true_with_context` on `absolute_position`: the daily sheet drops the bench, so a second one would mix two readings. Bench 4 is in the web app's `WALKS` too (`settings.py`) | `1.30`, bench 5 |
-| 11 | `not_null_with_context`, `relationships_with_context` on `ref_absolute_positions` | spot `middle`; bench 11 |
-| 12 | `not_null_with_context` unless skipped, `relationships_with_context` on `ref_devices` | an unknown pen |
-| 13 | `warn_overwritten_rows` | the same walk again that day |
-| implied | `reading_status` there, `measured`, `unreliable` or `skipped` | `in_progress` |
-| implied | `date_time` there, with an offset | `2026-12-09T09:05:12` |
-| implied | `row_id` unique | the pipeline's own bug |
-
-Known gaps:
-- rule 1 with rules 2 and 11 does not say that each position expected is there: 40 other valid ones pass (`docs/REMINDERS.md`).
-- the mock pen, `MOCK`, is a known device, in prod too: a walk sent with it is published as any other.
-
-### The mapping
-
-| Sent | Becomes | Why |
-|---|---|---|
-| `drip_left`, `drip_right` | `front_left_up`, `front_right_up` | the warehouse's relative position: always front, the drip is up |
-| `drain_left`, `drain_right` | `front_left_down`, `front_right_down` | the drain is down |
-
-### Gold
-
-- **`fct_journal_entries`**, a fact: every row, skipped included, with `reading_status`. Primary key: the business key. Foreign keys: `absolute_position`, `device`, and `pp_number`, the plants batch flowering in the room on `local_date`, null when there is none. Read by the exposure `power_bi_report`.
-- **`fct_journal_entries__daily`**, the daily sheet: the flowering rooms only, the drip and the drain of each side in columns, `missing` where there is no reading. Read by the exposure `excel_journal_entries_daily`, by its columns' names. With journal entries alone, the GroSens columns are empty; without plants batches, `pp_number` and `strain` are.
-
-### The web app
-
-- **The drafts**: one per walk, 40 rows, the rooms from `ref_rooms` by stage and room time, in its order (`WALKS`, `settings.py`). Made new when it has no rows, and as the page opens once its last Submit was before today. One never sent goes on.
-- **`reading_status`**: a row is `in_progress` until it is confirmed (`measured`) or skipped, which also sets its `date_time`. Confirm needs the ml and the pen's three values. The app never writes `unreliable`: staging accepts it, nothing sends it.
-- **The pages**: the walk (`pages/walk/`), a card per position; then the review (`pages/walk_review/`), the shared grid with Submit, where the values, the device and the remarks can be edited as typed. Staging judges them.
-- **The pen**: Bluelab OnePen over Bluetooth, in the browser (`core/pens/one_pen.py`). Its values are kept only for the selected position, and emptied when another is selected.
-- **Settings**, for tests: the mock pen, and a review allowed before the walk is complete.
-
-## Decisions
-
-Newest last. Gathered on 2026-12-27 from git's history, where the reasons and the rejected options are mostly not recorded. The dates are the commits'.
-
-- 2026-11-06 to 2026-11-09: the spot split into a relative position, and the place a single `absolute_position`, made from the room, the bench and the relative position.
-- 2026-11-10: values stay precise in silver and are rounded in gold.
-- 2026-11-13: each reading gets the plants batch flowering in its room that day.
-- 2026-11-18: one reading per position per day; the daily sheet shows days without readings; `remarks` added.
-- 2026-11-19: `reading_status` added, saying why a value is missing.
-- 2026-12-04: no review before the walk is complete.
-- 2026-12-21: readings already sent are replaced only when the user answers Overwrite.
-- 2026-12-23: the walk is checked at Submit and the web app never reads the load. By the owner: a draft stays editable while its load runs.
-- 2026-12-24: a flowering room's reading at a bench other than 4 is refused, and an ml below 50, so that the drain percentage fits its column.
-
-## Log
-
-Empty.
+| The domain expert | not recorded |

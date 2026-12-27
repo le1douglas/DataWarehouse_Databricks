@@ -1,7 +1,5 @@
 # GroSens readings
 
-The filled form (`docs/datasets/ADDING_A_DATASET_FORM.md`), with the engineer's part below it. Moved to this format on 2026-12-27 from the dataset's earlier doc and the code: the domain expert has not read it back yet, and what nobody has answered is under [Open questions](#12-open-questions).
-
 | | |
 |---|---|
 | Domain expert | |
@@ -152,113 +150,8 @@ The filled form (`docs/datasets/ADDING_A_DATASET_FORM.md`), with the engineer's 
 
 ## 13. Agreed
 
-The domain expert has read the answers back and they describe the work correctly.
+The domain expert has read the answers back and they describe the work correctly. The [open questions](#12-open-questions) are not part of it: they are still to be answered.
 
 | Name | Date |
 |---|---|
-| | |
-
-# The engineer's part
-
-Dataset: `grosens_readings`. Web app: `python/src/grosens_readings/`.
-
-## Status
-
-| Phase | State | Date |
-|---|---|---|
-| 1. Design | built before this form existed: the form is not agreed yet (part 13) | 2026-12-09 |
-| 2. Bronze to silver | done | 2026-12-09 |
-| 3. Web app | done | 2026-12-23 |
-| 4. Gold | done | 2026-12-09 |
-| 5. Readers | done | 2026-12-09 |
-| 6. Release | in each release since `v2.0.0`; the first Submit on prod is not recorded here | 2026-12-20 |
-
-## Design
-
-### The source
-
-A web app's draft, `grosens_readings.grosens`, one draft whatever the day (`source=lakebase`, `source_name=grosens`). A program of ours writes it: anything off is refused. A csv with bronze's columns in the landing volume loads too, for tests.
-
-### The grain per layer
-
-| Layer | One row per | |
-|---|---|---|
-| the draft | room side | the day being typed |
-| bronze | room side, per submission | a day sent twice is there twice |
-| staging | room side, of one load | |
-| silver | room side and `local_date` | the latest submission |
-| gold, `fct_grosens_readings` | room side and `local_date` | skipped ones included |
-| gold, `fct_journal_entries__daily` | room and day | the two sides side by side |
-
-**Business key**: `local_date`, `room`, `room_side`.
-
-### The columns per layer
-
-- **bronze**: part 5's columns, in that order, all text. `record_index` is the draft's only.
-- **staging** adds `local_date`, from `date_time`'s text, and drops nothing. The four values are `decimal(10,2)`.
-- **gold** drops `date_time`, as it says when the values were typed, not measured. The four values are `decimal(4,2)`: 0.01 to 99 stays inside the range once rounded, so gold never shows `0.00`.
-
-### The rules
-
-All in `stg_grosens_readings.yml`. The form's rules, by number, then those it implies:
-
-| Form | Data test | A bad value |
-|---|---|---|
-| 1 | `expect_table_row_count_to_equal_other_table`, against the flowering rooms of `ref_rooms`, `factor: 2`: a change of the rooms needs nothing here | the header only; 39 rows |
-| 2 | `unique_business_key_in_load_and_silver` | one room side twice |
-| 3, 4 | `not_null_with_context` on each value, `where` its pair is there | `ec_max` empty or `abc`, with `ec_min` there |
-| 5 | `accepted_range` on each value | `0`, `0.004`, `100.5` |
-| 6 | `expect_column_pair_values_A_to_be_greater_than_B_with_context`, `or_equal` | `ec_min` above `ec_max` |
-| 7, 8 | `expression_is_true_with_context`, `where` skipped, `where` measured | skipped with a value; measured without |
-| 9 | `warn_overwritten_rows` | the same day again |
-| implied | `reading_status` there, `measured` or `skipped` | `in_progress` |
-| implied | `date_time` there, with an offset | `2026-12-09T14:05:12` |
-| implied | `room` there, a flowering room of `ref_rooms` | `0.14`, a mother room |
-| implied | `room_side` there, `left` or `right` | `middle` |
-| implied | `row_id` unique | the pipeline's own bug |
-
-Known hole: a value that cannot be cast passes as null when its pair is null too, such as `.` in both (`docs/REMINDERS.md`). The web app refuses it at the keystroke.
-
-### The mapping
-
-Staging maps nothing. The web app writes a `,` as `.`.
-
-### Gold
-
-- **`fct_grosens_readings`**, a fact: every row, skipped included, with `reading_status`. Primary key: the business key. Foreign key: `room` to `dim_rooms`. Read by the exposure `power_bi_report`.
-- **`fct_journal_entries__daily`**, which it changes: `<side>_grosens_ec_min`, `_ec_max`, `_wc_min` and `_wc_max`. Its days start at the first day of either dataset, so with GroSens readings alone it has their rows, the journal entries' columns empty. Read by the exposure `excel_journal_entries_daily`.
-
-### The web app
-
-- **The draft**: 2 rows per flowering room of `ref_rooms`, in its order. Made new when it has no rows, and as the page opens once its last Submit was before today. One never sent is kept, and its next Submit is that day's.
-- **`reading_status`**: every row `in_progress` until the first Submit, which sets `measured` with a value and `skipped` without, and `date_time` to one moment on every row. Set again at each Submit.
-- **The page**: one grid, every column shown, only the four values editable, each cell saved as it is edited.
-- **Keystrokes**: digits `0` to `9` and one separator, with at least one digit (`core/decimal_input.py`). Anything else puts the cell back as it was.
-
-## Decisions
-
-Newest last. By the user unless said otherwise. Only those that still hold, with what they replaced.
-
-- 2026-12-09:
-  - EC in mS/cm, water content in %. `left` is benches 1 to 3, `right` benches 5 to 7.
-  - written by the web app on the day itself, at any time.
-  - one grain, the room side, up to `fct_grosens_readings`; the sides side by side only in the daily sheet. Rejected: one row per room, split in staging (two silver rows would share one `row_id`).
-  - the day sent whole, empty room sides included, so that a side emptied replaces its earlier row. Rejected: empty rooms left out.
-  - the columns `min` and `max`, not `low` and `high`; `room_side`, not `side` or `horizontal`.
-  - gold: a fact of its own, with `local_date` and no `date_time`.
-  - the range 0.01 to 99 for every value, so gold never shows `0.00`. Rejected: above 0 and below 100; below 99.
-  - the daily sheet's days start at the first day of any dataset it shows.
-  - the web app takes the digits 0 to 9 only.
-  - by Claude, confirmed: the messages; both or neither as a `not_null` on each value, which names the cell; a refused keystroke put back.
-- 2026-12-10:
-  - `reading_status` and `date_time` set by Submit, on every row. Rejected: set on each value typed, as nothing reads them before Submit.
-  - one draft, kept after a Submit. Rejected: one per day; emptied after a Submit (a second Submit would replace the day with skipped rows).
-  - a draft typed before midnight and sent after belongs to the day of the Submit.
-  - gold keeps skipped rows, with `reading_status`. Before: rows with a value only.
-  - the daily sheet shows no GroSens `reading_status`. Rejected: one column per side.
-- 2026-12-21: a day sent again is replaced only when the user answers Overwrite. Before: replaced without a question.
-- 2026-12-23: the draft is checked at Submit and the web app never reads the load.
-
-## Log
-
-Empty: folded into `docs/datasets/ADDING_A_DATASET.md`. The test loads and sessions of 2026-12-09 are in this file's git history.
+| The domain expert | not recorded |

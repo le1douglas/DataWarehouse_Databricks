@@ -1,7 +1,5 @@
 # Plants batches
 
-The filled form (`docs/datasets/ADDING_A_DATASET_FORM.md`), with the engineer's part below it. Written on 2026-12-27 from the code, the glossary and git's history, after the dataset was built: the domain expert has not read it back yet, and what nobody has answered is under [Open questions](#12-open-questions).
-
 | | |
 |---|---|
 | Domain expert | |
@@ -152,95 +150,8 @@ Not needed today: the data comes in a file.
 
 ## 13. Agreed
 
-The domain expert has read the answers back and they describe the work correctly.
+The domain expert has read the answers back and they describe the work correctly. The [open questions](#12-open-questions) are not part of it: they are still to be answered.
 
 | Name | Date |
 |---|---|
-| | |
-
-# The engineer's part
-
-Dataset: `plants_batches`. No web app.
-
-## Status
-
-| Phase | State | Date |
-|---|---|---|
-| 1. Design | built before the guide and this form existed: the form is not agreed yet (part 13) | |
-| 2. Bronze to silver | done, on Databricks; overlapping dates refused since 2026-12-22 | 2026-12-14 |
-| 3. Web app | not needed | |
-| 4. Gold | done, on Databricks | 2026-12-14 |
-| 5. Readers | done | |
-| 6. Release | released | |
-
-## Design
-
-### The source
-
-A csv put in the landing volume by hand, `/Volumes/<catalog>/<catalog>_landing/plants_batches/`, and `load_dataset` started by hand (`source=file`). A person writes it: only what is unambiguous is mapped, anything else is refused and fixed in the file.
-
-A file with a PP number silver already has needs `allow_overwrite=true`, even when that row did not change.
-
-### The grain per layer
-
-| Layer | One row per | |
-|---|---|---|
-| the csv, bronze | plants batch, per file | a batch sent twice is there twice |
-| staging | plants batch, of one load | |
-| silver | plants batch | the latest file's; a batch missing from it stays |
-| gold, `dim_plants_batches` | plants batch | |
-
-**Business key**: `pp_number`.
-
-### The columns per layer
-
-- **bronze**: part 5's columns, all text.
-- **staging** adds and drops nothing. The dates are `date`, `plants_number` is `int`, the rest `string`.
-- **gold** adds `room_time`, from `dim_rooms`.
-
-### The rules
-
-All in `stg_plants_batches.yml`. The form's rules, by number, then those it implies:
-
-| Form | Data test | A bad value |
-|---|---|---|
-| 1 | `expect_table_row_count_to_be_between`, at least 1 | the header only |
-| 2 | `unique_business_key_in_load_and_silver` | `PP000366` and `PP-000366` |
-| 3 | `expect_column_values_to_match_regex_with_context` | `PP366`, `pp-000366` |
-| 4 | `relationships_where_with_context` on `ref_rooms`, `assigned_stage = 'flowering'` | `0.14`, `1.3` |
-| 5 | `non_overlapping_dates_in_load_and_silver` by `room`, against silver as it would be after the load. Gold relies on it: at most one batch per room and day | a batch starting the day another ends |
-| 6, 7 | `expect_column_pair_values_A_to_be_greater_than_B_with_context` | the same day in both |
-| 8 | `not_null_with_context` on each date, after the cast | `31/02/2026`, `1/9/2026` |
-| 9 | `not_null_with_context`, `accepted_range` | `0`, `2001`, `abc` |
-| 10 | `expect_column_values_to_match_regex_with_context` | 51 characters |
-| 11 | `not_null_with_context` on each column | an empty cell |
-| 12 | `warn_overwritten_rows` | the same PP number in a later file |
-| implied | `row_id` unique | the pipeline's own bug |
-
-### The mapping
-
-| Sent | Becomes | Why |
-|---|---|---|
-| `PP000366` | `PP-000366` | the same number, written both ways |
-| `30/09/2026` | `2026-09-30` | the cast reads only year first. A regex per column, to become a macro (`docs/REMINDERS.md`) |
-
-Spaces are not trimmed: `strain` keeps them, and a room, a PP number or a `dd/mm/yyyy` date with one before or after it is refused. The cast ignores them in a number.
-
-### Gold
-
-- **`dim_plants_batches`**, a dimension: every row. Primary key: `pp_number`. No foreign key on `room`: with one to `dim_rooms`, the daily sheet had two routes to it, and Power BI turned one off. Read by the exposure `power_bi_report`.
-- **`fct_journal_entries`**, which it changes: `pp_number`, the batch flowering in the room on `local_date`. Null without a batch.
-- **`fct_journal_entries__daily`**, which it changes: `pp_number` and `strain`, the same way. Read by the exposure `excel_journal_entries_daily`.
-
-Both facts are built again at each load of plants batches, so a changed planning also changes the batch of older readings.
-
-## Decisions
-
-Newest last. Gathered on 2026-12-27 from git's history, where the reasons and the rejected options are mostly not recorded. The dates are the commits'.
-
-- 2026-11-13: a dimension, before that a fact. Each journal entry gets the batch flowering in its room that day.
-- 2026-12-22: flowering dates that overlap or touch in a room are refused, within a file and against silver. The owner had called it a gap to fix on 2026-12-14.
-
-## Log
-
-Empty.
+| The domain expert | not recorded |

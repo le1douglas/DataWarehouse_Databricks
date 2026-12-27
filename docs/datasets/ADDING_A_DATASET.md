@@ -23,25 +23,17 @@ This guide names no real dataset. The models, the apps and the tests in the repo
 | [5. Readers](#phase-5-readers) | the gold models it changes, exposures, Excel, Power BI | the sheets and reports on dev |
 | [6. Release](#phase-6-release) | docs, commit, merge, release, first load on prod | the first load on prod |
 
-**At each gate**, bring the dataset's doc up to date, and move what the phase showed about this guide into the guide.
+**At each gate**, bring the dataset's form up to date, and correct this guide where the phase showed it wrong.
 
 ### Who does what
 
 - **The domain expert**: what the data means, its rules, the words of its messages, and whether the result is right. They are asked again at the gates of phases 2 (the messages), 3 (the page) and 5 (the sheets and reports).
 - **The engineer**: everything else. What runs on Windows (the setup scripts, Excel, Power BI), anything on prod, and every commit, merge and release are always the engineer's own.
-- **Claude**, when the engineer works with it: the code and the docs, the deploys and job runs on dev and reading their results, in the dev container, on a `feature-*` branch. A phase runs from the engineer's go to its gate: the go is the OK for every change its steps name. Claude stops earlier only for a decision the dataset's doc does not hold, or a change outside the phase's steps. At the gate it reports, and the next phase waits for a new go.
+- **Claude**, when the engineer works with it: the code and the docs, the deploys and job runs on dev and reading their results, in the dev container, on a `feature-*` branch. A phase runs from the engineer's go to its gate: the go is the OK for every change its steps name. Claude stops earlier only for a decision neither the form nor the agreed design holds, or a change outside the phase's steps. At the gate it reports, and the next phase waits for a new go.
 
-### The dataset's doc
+### The dataset's form
 
-`docs/datasets/<DATASET>.md`, tracked by git: a copy of the form, with the engineer's part added below it.
-
-The form's part holds what is true now. A changed answer is rewritten in place, agreed again with the domain expert, and the old one goes to the decisions.
-
-The engineer's part:
-- **Status**: one line per phase, not started, building, at the gate or done, with its date.
-- **Design**: how the answers become layers (step 1.2).
-- **Decisions**: dated, with who decided and the options rejected.
-- **Log**: what went unexpectedly, and what this guide could say. Emptied into the guide at each gate.
+`docs/datasets/<DATASET>.md`, tracked by git: the form, filled in, and nothing else. It holds what is true now: a changed answer is rewritten in place, and agreed again with the domain expert. What the engineer wants to note about an answer goes with that answer.
 
 ## Phase 1: Design
 
@@ -76,7 +68,7 @@ What to listen for, and what each answer decides:
 
 ### 1.2 The design
 
-Written in the dataset's doc, under the form:
+How the form's answers become layers, agreed by the engineer before anything is built. It has no document of its own: once built, the code holds it. It settles:
 
 - **The source**: a file (a csv with a header row, `,`, UTF-8, `"` as quote), or a web app's draft. Anything else is not covered yet.
 - **The grain per layer**: what one row is in bronze, staging, silver and gold. It can change: per submission in bronze, per day in silver.
@@ -224,7 +216,7 @@ Each test load stays in dev's bronze (append only). `reset_database` (dev only) 
 
 ### 2.8 Odd input
 
-The rules table tests what was thought of; this tries what was not, as a person or a careless writer would send it. Each value in a file of its own or one per row, each outcome written in the dataset's log:
+The rules table tests what was thought of; this tries what was not, as a person or a careless writer would send it. Each value in a file of its own or one per row, each outcome reported at the gate:
 - each range's ends, just inside and just outside, and with more decimals than gold keeps.
 - digits of other scripts (`３`, `٤٥`), a lone separator (`.`), `1e5`, `-1`, `00045`, a leading or trailing space, markup (`<b>5</b>`).
 - each of these in a column that may be empty, alone and with its pair empty: where it passes as null, the writer must refuse it (`docs/REMINDERS.md`).
@@ -307,7 +299,7 @@ What reads the new gold models from outside the dataset. Gate: the domain expert
 - `docs/GLOSSARY.md`: the terms (step 1.3), checked against what was built.
 - `CLAUDE.md`, Data rules: only a rule of the dataset that holds across the pipeline.
 - `docs/REMINDERS.md`: what was parked on the way.
-- The dataset's doc: its status done, its log emptied into this guide.
+- The dataset's form: its answers match what was built.
 
 ### 6.2 Commit, merge, release
 

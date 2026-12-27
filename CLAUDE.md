@@ -49,5 +49,5 @@ This file holds only what the code does not show: rules, permissions and traps. 
 - `docs/GLOSSARY.md`: the domain modeling names. They live only there, never in a root `GLOSSARY.md`.
 - `databricks/README.md`: the setup of an environment, its deploys and its readers.
 - `docs/datasets/ADDING_A_DATASET.md`: the engineer's guide to a new dataset or source, and `docs/datasets/ADDING_A_DATASET_FORM.md` the form the domain expert and the engineer fill in together. Follow the guide, and correct it where it turns out wrong. Neither names a real dataset.
-- `docs/datasets/<DATASET>.md`: a dataset's spec and decisions, a copy of the form with the engineer's part below it, not in `.scratch/`.
+- `docs/datasets/<DATASET>.md`: a dataset's form, filled in, and nothing else, not in `.scratch/`.
 - `.scratch/<feature-slug>/`: issues and specs, as markdown files.
