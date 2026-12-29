@@ -1,0 +1,37 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "name": "3528bf7314a9eb7c1004",
+  "position": {
+    "x": 24,
+    "y": 30,
+    "z": 7000,
+    "height": 112,
+    "width": 816,
+    "tabOrder": 6000
+  },
+  "visual": {
+    "visualType": "textbox",
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "Room occupancy in 2026",
+                    "textStyle": {
+                      "fontFamily": "DIN",
+                      "fontSize": "60pt",
+                      "color": "#242424"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
