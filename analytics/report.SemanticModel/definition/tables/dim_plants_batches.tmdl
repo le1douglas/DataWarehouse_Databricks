@@ -88,6 +88,70 @@ table dim_plants_batches
 		formatString: 0.0
 		lineageTag: 40a118f5-074d-405e-9cb7-e4c0aa43bb33
 
+	/// The pp_number of the batch flowering in the room on the most of the days of the dates table, such as a week, by the planned dates. Blank when the room is empty on more of them. On a tie, the batch that starts later.
+	measure 'Batch in flower' =
+			VAR _batches =
+			    ADDCOLUMNS (
+			        CALCULATETABLE (
+			            'dim_plants_batches',
+			            TREATAS ( VALUES ( 'dim_rooms'[room] ), 'dim_plants_batches'[room] )
+			        ),
+			        "@days",
+			            COUNTROWS (
+			                FILTER (
+			                    VALUES ( 'dates'[date] ),
+			                    'dates'[date] >= 'dim_plants_batches'[date_flower_start]
+			                        && 'dates'[date] <= 'dim_plants_batches'[date_flower_end]
+			                )
+			            )
+			    )
+			VAR _shown = FILTER ( _batches, [@days] > 0 && [@days] >= [Empty room-days] )
+			RETURN
+			    MAXX (
+			        TOPN ( 1, _shown, [@days], DESC, 'dim_plants_batches'[date_flower_start], DESC ),
+			        'dim_plants_batches'[pp_number]
+			    )
+		displayFolder: Year calendar
+		lineageTag: 0c712153-e598-4e1d-90e5-7b0fe198aca4
+
+	/// The strain and the pp_number of Batch in flower, the text of a cell of the year calendar.
+	measure 'Calendar batch' =
+			VAR _pp_number = [Batch in flower]
+			RETURN
+			    CALCULATE (
+			        MAXX ( 'dim_plants_batches', 'dim_plants_batches'[strain] & " (" & 'dim_plants_batches'[pp_number] & ")" ),
+			        KEEPFILTERS ( 'dim_plants_batches'[pp_number] = _pp_number )
+			    )
+		displayFolder: Year calendar
+		lineageTag: 5d6678e8-7eff-4bb1-a2f4-7294c80743a8
+
+	/// The color of the strain of Batch in flower, gray for a strain without one. The pie chart Strain mix has the same colors, set by hand: change them together.
+	measure 'Calendar color' =
+			VAR _pp_number = [Batch in flower]
+			VAR _strain =
+			    CALCULATE (
+			        MAX ( 'dim_plants_batches'[strain] ),
+			        KEEPFILTERS ( 'dim_plants_batches'[pp_number] = _pp_number )
+			    )
+			RETURN
+			    SWITCH (
+			        _strain,
+			        BLANK (), "#FFFFFF",
+			        "Amnesia Haze", "#118DFF",
+			        "White Widow", "#12239E",
+			        "OG Kush", "#E66C37",
+			        "Northern Lights", "#6B007B",
+			        "Blue Dream", "#E044A7",
+			        "Critical Kush", "#744EC2",
+			        "Gorilla Glue", "#D9B300",
+			        "Girl Scout Cookies", "#D64550",
+			        "Super Silver Haze", "#197278",
+			        "Jack Herer", "#1AAB40",
+			        "#A6A6A6"
+			    )
+		displayFolder: Year calendar
+		lineageTag: d8468fc4-9e6a-4cc0-b2ef-337bc2898592
+
 	column row_id
 		dataType: string
 		lineageTag: 9e5e26b7-64ac-40ef-aad6-0fbfbba05864
