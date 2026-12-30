@@ -4,10 +4,10 @@
   "position": {
     "x": 25,
     "y": 502,
-    "z": 4000,
+    "z": 2000,
     "height": 550,
     "width": 1448,
-    "tabOrder": 3000
+    "tabOrder": 2000
   },
   "visual": {
     "visualType": "pivotTable",

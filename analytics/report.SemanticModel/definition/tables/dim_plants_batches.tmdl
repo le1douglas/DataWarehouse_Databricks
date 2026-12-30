@@ -185,6 +185,15 @@ table dim_plants_batches
 
 		annotation SummarizationSetBy = Automatic
 
+	/// The batch with its room and the ISO week its flowering starts in, such as 1.19 - WK 52 (PP-000222). Sorted by the start of the flowering, not as text.
+	column batch_label = 'dim_plants_batches'[room] & " - WK " & WEEKNUM ( 'dim_plants_batches'[date_flower_start], 21 ) & " (" & 'dim_plants_batches'[pp_number] & ")"
+		dataType: string
+		lineageTag: 5f642e7f-0248-4c75-82d0-1a2373b6e5dd
+		summarizeBy: none
+		sortByColumn: date_flower_start
+
+		annotation SummarizationSetBy = Automatic
+
 	partition dim_plants_batches = m
 		mode: import
 		source =

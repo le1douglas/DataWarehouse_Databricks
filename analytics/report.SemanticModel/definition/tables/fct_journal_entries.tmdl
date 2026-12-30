@@ -1,6 +1,326 @@
 table fct_journal_entries
 	lineageTag: 983dfcb9-ada0-4161-a5cb-373f65220712
 
+	/// The EC of the drain, on average over the readings: per batch and day, those of the left and the right side.
+	measure 'Drain EC' =
+			CALCULATE (
+			    AVERAGE ( 'fct_journal_entries'[ec] ),
+			    KEEPFILTERS ( 'dim_absolute_positions'[vertical] = "down" )
+			)
+		formatString: 0.00
+		lineageTag: 0baee7fb-55c8-4f91-a56e-032a425853f9
+
+	/// The pH of the drain, on average over the readings: per batch and day, those of the left and the right side.
+	measure 'Drain pH' =
+			CALCULATE (
+			    AVERAGE ( 'fct_journal_entries'[ph] ),
+			    KEEPFILTERS ( 'dim_absolute_positions'[vertical] = "down" )
+			)
+		formatString: 0.00
+		lineageTag: 1f5e74f7-59db-48ac-8353-219b99527f92
+
+	/// The drain EC of the newest of the batches selected that have readings, by the start of the flowering; on the same day, the highest pp_number is the newest. A measure per batch, because a line chart takes no legend with a second y axis.
+	measure 'Drain EC, newest' =
+			VAR _batches =
+			    CALCULATETABLE (
+			        FILTER ( 'dim_plants_batches', NOT ISBLANK ( [Drain EC] ) ),
+			        REMOVEFILTERS ( 'fct_journal_entries'[flowering_day] )
+			    )
+			RETURN
+			    CALCULATE (
+			        [Drain EC],
+			        INDEX (
+			            1,
+			            _batches,
+			            ORDERBY ( 'dim_plants_batches'[date_flower_start], DESC, 'dim_plants_batches'[pp_number], DESC )
+			        )
+			    )
+		formatString: 0.00
+		displayFolder: Latest batches
+		lineageTag: 366e9057-18bd-4aae-b85a-8f56ad27fc4a
+
+	/// The drain EC of the 2nd newest of the batches selected that have readings, by the start of the flowering; on the same day, the highest pp_number is the newest. A measure per batch, because a line chart takes no legend with a second y axis.
+	measure 'Drain EC, 2nd newest' =
+			VAR _batches =
+			    CALCULATETABLE (
+			        FILTER ( 'dim_plants_batches', NOT ISBLANK ( [Drain EC] ) ),
+			        REMOVEFILTERS ( 'fct_journal_entries'[flowering_day] )
+			    )
+			RETURN
+			    CALCULATE (
+			        [Drain EC],
+			        INDEX (
+			            2,
+			            _batches,
+			            ORDERBY ( 'dim_plants_batches'[date_flower_start], DESC, 'dim_plants_batches'[pp_number], DESC )
+			        )
+			    )
+		formatString: 0.00
+		displayFolder: Latest batches
+		lineageTag: aad8f694-0ef4-4cdf-bd7a-58e466a56b20
+
+	/// The drain EC of the 3rd newest of the batches selected that have readings, by the start of the flowering; on the same day, the highest pp_number is the newest. A measure per batch, because a line chart takes no legend with a second y axis.
+	measure 'Drain EC, 3rd newest' =
+			VAR _batches =
+			    CALCULATETABLE (
+			        FILTER ( 'dim_plants_batches', NOT ISBLANK ( [Drain EC] ) ),
+			        REMOVEFILTERS ( 'fct_journal_entries'[flowering_day] )
+			    )
+			RETURN
+			    CALCULATE (
+			        [Drain EC],
+			        INDEX (
+			            3,
+			            _batches,
+			            ORDERBY ( 'dim_plants_batches'[date_flower_start], DESC, 'dim_plants_batches'[pp_number], DESC )
+			        )
+			    )
+		formatString: 0.00
+		displayFolder: Latest batches
+		lineageTag: eb0fe5df-3e29-4644-b8ba-5d56430a76b4
+
+	/// The drain EC of the 4th newest of the batches selected that have readings, by the start of the flowering; on the same day, the highest pp_number is the newest. A measure per batch, because a line chart takes no legend with a second y axis.
+	measure 'Drain EC, 4th newest' =
+			VAR _batches =
+			    CALCULATETABLE (
+			        FILTER ( 'dim_plants_batches', NOT ISBLANK ( [Drain EC] ) ),
+			        REMOVEFILTERS ( 'fct_journal_entries'[flowering_day] )
+			    )
+			RETURN
+			    CALCULATE (
+			        [Drain EC],
+			        INDEX (
+			            4,
+			            _batches,
+			            ORDERBY ( 'dim_plants_batches'[date_flower_start], DESC, 'dim_plants_batches'[pp_number], DESC )
+			        )
+			    )
+		formatString: 0.00
+		displayFolder: Latest batches
+		lineageTag: 79516b13-ec80-4cf8-a63d-e7d9d71a2564
+
+	/// The drain EC of the 5th newest of the batches selected that have readings, by the start of the flowering; on the same day, the highest pp_number is the newest. A measure per batch, because a line chart takes no legend with a second y axis.
+	measure 'Drain EC, 5th newest' =
+			VAR _batches =
+			    CALCULATETABLE (
+			        FILTER ( 'dim_plants_batches', NOT ISBLANK ( [Drain EC] ) ),
+			        REMOVEFILTERS ( 'fct_journal_entries'[flowering_day] )
+			    )
+			RETURN
+			    CALCULATE (
+			        [Drain EC],
+			        INDEX (
+			            5,
+			            _batches,
+			            ORDERBY ( 'dim_plants_batches'[date_flower_start], DESC, 'dim_plants_batches'[pp_number], DESC )
+			        )
+			    )
+		formatString: 0.00
+		displayFolder: Latest batches
+		lineageTag: 584a901e-b60c-4cfc-b3a9-7a8a08922875
+
+	/// The drain pH of the newest of the batches selected that have readings, by the start of the flowering; on the same day, the highest pp_number is the newest. A measure per batch, because a line chart takes no legend with a second y axis.
+	measure 'Drain pH, newest' =
+			VAR _batches =
+			    CALCULATETABLE (
+			        FILTER ( 'dim_plants_batches', NOT ISBLANK ( [Drain EC] ) ),
+			        REMOVEFILTERS ( 'fct_journal_entries'[flowering_day] )
+			    )
+			RETURN
+			    CALCULATE (
+			        [Drain pH],
+			        INDEX (
+			            1,
+			            _batches,
+			            ORDERBY ( 'dim_plants_batches'[date_flower_start], DESC, 'dim_plants_batches'[pp_number], DESC )
+			        )
+			    )
+		formatString: 0.00
+		displayFolder: Latest batches
+		lineageTag: 61c359ee-acbc-46da-86cc-fb942c0502cd
+
+	/// The drain pH of the 2nd newest of the batches selected that have readings, by the start of the flowering; on the same day, the highest pp_number is the newest. A measure per batch, because a line chart takes no legend with a second y axis.
+	measure 'Drain pH, 2nd newest' =
+			VAR _batches =
+			    CALCULATETABLE (
+			        FILTER ( 'dim_plants_batches', NOT ISBLANK ( [Drain EC] ) ),
+			        REMOVEFILTERS ( 'fct_journal_entries'[flowering_day] )
+			    )
+			RETURN
+			    CALCULATE (
+			        [Drain pH],
+			        INDEX (
+			            2,
+			            _batches,
+			            ORDERBY ( 'dim_plants_batches'[date_flower_start], DESC, 'dim_plants_batches'[pp_number], DESC )
+			        )
+			    )
+		formatString: 0.00
+		displayFolder: Latest batches
+		lineageTag: fab6e19d-f274-44e3-886c-45f9653d0ce5
+
+	/// The drain pH of the 3rd newest of the batches selected that have readings, by the start of the flowering; on the same day, the highest pp_number is the newest. A measure per batch, because a line chart takes no legend with a second y axis.
+	measure 'Drain pH, 3rd newest' =
+			VAR _batches =
+			    CALCULATETABLE (
+			        FILTER ( 'dim_plants_batches', NOT ISBLANK ( [Drain EC] ) ),
+			        REMOVEFILTERS ( 'fct_journal_entries'[flowering_day] )
+			    )
+			RETURN
+			    CALCULATE (
+			        [Drain pH],
+			        INDEX (
+			            3,
+			            _batches,
+			            ORDERBY ( 'dim_plants_batches'[date_flower_start], DESC, 'dim_plants_batches'[pp_number], DESC )
+			        )
+			    )
+		formatString: 0.00
+		displayFolder: Latest batches
+		lineageTag: f440dfdc-780b-4498-bae5-1b3f19b22631
+
+	/// The drain pH of the 4th newest of the batches selected that have readings, by the start of the flowering; on the same day, the highest pp_number is the newest. A measure per batch, because a line chart takes no legend with a second y axis.
+	measure 'Drain pH, 4th newest' =
+			VAR _batches =
+			    CALCULATETABLE (
+			        FILTER ( 'dim_plants_batches', NOT ISBLANK ( [Drain EC] ) ),
+			        REMOVEFILTERS ( 'fct_journal_entries'[flowering_day] )
+			    )
+			RETURN
+			    CALCULATE (
+			        [Drain pH],
+			        INDEX (
+			            4,
+			            _batches,
+			            ORDERBY ( 'dim_plants_batches'[date_flower_start], DESC, 'dim_plants_batches'[pp_number], DESC )
+			        )
+			    )
+		formatString: 0.00
+		displayFolder: Latest batches
+		lineageTag: 780c717b-82c2-4f63-8c23-ed37b841452f
+
+	/// The drain pH of the 5th newest of the batches selected that have readings, by the start of the flowering; on the same day, the highest pp_number is the newest. A measure per batch, because a line chart takes no legend with a second y axis.
+	measure 'Drain pH, 5th newest' =
+			VAR _batches =
+			    CALCULATETABLE (
+			        FILTER ( 'dim_plants_batches', NOT ISBLANK ( [Drain EC] ) ),
+			        REMOVEFILTERS ( 'fct_journal_entries'[flowering_day] )
+			    )
+			RETURN
+			    CALCULATE (
+			        [Drain pH],
+			        INDEX (
+			            5,
+			            _batches,
+			            ORDERBY ( 'dim_plants_batches'[date_flower_start], DESC, 'dim_plants_batches'[pp_number], DESC )
+			        )
+			    )
+		formatString: 0.00
+		displayFolder: Latest batches
+		lineageTag: fff40715-2c0c-4c5f-b6e4-274f52031361
+
+	/// The label of the newest of the batches selected that have drain readings: the one in full color in the chart of the page Drain EC and pH by strain.
+	measure 'Newest batch' =
+			VAR _batches = FILTER ( 'dim_plants_batches', NOT ISBLANK ( [Drain EC] ) )
+			RETURN
+			    CALCULATE (
+			        MAX ( 'dim_plants_batches'[batch_label] ),
+			        INDEX (
+			            1,
+			            _batches,
+			            ORDERBY ( 'dim_plants_batches'[date_flower_start], DESC, 'dim_plants_batches'[pp_number], DESC )
+			        )
+			    )
+		displayFolder: Latest batches
+		lineageTag: 82fea6d5-4807-40d9-aae4-40e41ea582c5
+
+	/// The share of the drip that drains, per plant, as in fct_journal_entries__daily: per batch, day and side, then on average. A side without its drip or its drain is left out.
+	measure 'Drain (%)' =
+			AVERAGEX (
+			    SUMMARIZE (
+			        'fct_journal_entries',
+			        'fct_journal_entries'[pp_number],
+			        'fct_journal_entries'[local_date],
+			        'dim_absolute_positions'[horizontal]
+			    ),
+			    // the drain is measured on 3 plants, the drip on 1
+			    VAR _drain = CALCULATE ( AVERAGE ( 'fct_journal_entries'[ml] ), KEEPFILTERS ( 'dim_absolute_positions'[vertical] = "down" ) ) / 3
+			    VAR _drip = CALCULATE ( AVERAGE ( 'fct_journal_entries'[ml] ), KEEPFILTERS ( 'dim_absolute_positions'[vertical] = "up" ) )
+			    RETURN
+			        DIVIDE ( _drain, _drip )
+			)
+		formatString: 0.0%
+		lineageTag: d4dc153e-4976-4922-a727-4e5175ef2513
+
+	/// The drain pH of the newest of the batches selected, on its last day with one, up to today.
+	measure 'Latest drain pH' =
+			VAR _batches = FILTER ( 'dim_plants_batches', NOT ISBLANK ( [Drain EC] ) )
+			VAR _newest =
+			    INDEX (
+			        1,
+			        _batches,
+			        ORDERBY ( 'dim_plants_batches'[date_flower_start], DESC, 'dim_plants_batches'[pp_number], DESC )
+			    )
+			VAR _days =
+			    CALCULATETABLE (
+			        FILTER (
+			            VALUES ( 'fct_journal_entries'[local_date] ),
+			            'fct_journal_entries'[local_date] <= TODAY () && NOT ISBLANK ( [Drain pH] )
+			        ),
+			        _newest
+			    )
+			RETURN
+			    CALCULATE ( [Drain pH], _newest, TOPN ( 1, _days, 'fct_journal_entries'[local_date], DESC ) )
+		formatString: 0.00
+		displayFolder: Latest batches
+		lineageTag: 3a0d68cb-899c-49b1-bc5c-9ab5c71556c0
+
+	/// The drain EC of the newest of the batches selected, on its last day with one, up to today.
+	measure 'Latest drain EC' =
+			VAR _batches = FILTER ( 'dim_plants_batches', NOT ISBLANK ( [Drain EC] ) )
+			VAR _newest =
+			    INDEX (
+			        1,
+			        _batches,
+			        ORDERBY ( 'dim_plants_batches'[date_flower_start], DESC, 'dim_plants_batches'[pp_number], DESC )
+			    )
+			VAR _days =
+			    CALCULATETABLE (
+			        FILTER (
+			            VALUES ( 'fct_journal_entries'[local_date] ),
+			            'fct_journal_entries'[local_date] <= TODAY () && NOT ISBLANK ( [Drain EC] )
+			        ),
+			        _newest
+			    )
+			RETURN
+			    CALCULATE ( [Drain EC], _newest, TOPN ( 1, _days, 'fct_journal_entries'[local_date], DESC ) )
+		formatString: 0.00
+		displayFolder: Latest batches
+		lineageTag: e12e809c-73c4-4c9d-a623-f4fd12c241ee
+
+	/// Drain (%) of the newest of the batches selected, on its last day with one, up to today.
+	measure 'Latest drain %' =
+			VAR _batches = FILTER ( 'dim_plants_batches', NOT ISBLANK ( [Drain EC] ) )
+			VAR _newest =
+			    INDEX (
+			        1,
+			        _batches,
+			        ORDERBY ( 'dim_plants_batches'[date_flower_start], DESC, 'dim_plants_batches'[pp_number], DESC )
+			    )
+			VAR _days =
+			    CALCULATETABLE (
+			        FILTER (
+			            VALUES ( 'fct_journal_entries'[local_date] ),
+			            'fct_journal_entries'[local_date] <= TODAY () && NOT ISBLANK ( [Drain (%)] )
+			        ),
+			        _newest
+			    )
+			RETURN
+			    CALCULATE ( [Drain (%)], _newest, TOPN ( 1, _days, 'fct_journal_entries'[local_date], DESC ) )
+		formatString: 0.0%
+		displayFolder: Latest batches
+		lineageTag: 5ce5a1cc-d7a9-48c1-aac6-269e56ac4d76
+
 	column row_id
 		dataType: string
 		lineageTag: 66fbdcba-8d66-4142-9ca9-9f55d79ea36c
@@ -117,6 +437,15 @@ table fct_journal_entries
 		sourceColumn: remarks
 
 		annotation SummarizationSetBy = Automatic
+
+	/// The day of the batch's flowering stage, 1 on date_flower_start.
+	column flowering_day = INT ( 'fct_journal_entries'[local_date] - RELATED ( 'dim_plants_batches'[date_flower_start] ) ) + 1
+		dataType: int64
+		formatString: 0
+		lineageTag: 44433e95-becd-41bb-8515-7b62ebbc03b9
+		summarizeBy: none
+
+		annotation SummarizationSetBy = User
 
 	partition fct_journal_entries = m
 		mode: import
